@@ -320,13 +320,18 @@ const SAYFA = `<!doctype html>
 </style></head><body>
 <div>GPT'nin cevabını (kod blokları dahil) yapıştır. Cevap birkaç mesajdaysa hepsini art arda ekle.</div>
 <textarea id="m" placeholder="---\nfilm_id: ...\n\n\`\`\`html index.html\n..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-<div class="bilgi" id="b"></div>
-<button class="ana" id="g" onclick="gonder()" disabled>🚀 Gönder</button><button onclick="pano()">Panodan ekle</button><button onclick="m.value='';goster()">Temizle</button>
+<div class="bilgi" id="b">Sayfa yükleniyor…</div>
+<button class="ana" id="g" type="button">🚀 Gönder</button><button id="p" type="button">Panodan ekle</button><button id="t" type="button">Temizle</button>
+<div id="h" class="kotu" style="font-size:12px;white-space:pre-wrap;margin-top:8px"></div>
+<div style="font-size:11px;opacity:.5;margin-top:6px">sayfa sürümü 3</div>
 <script>
+var gidiyor = false, tw = null;
+window.onerror = function (msg, kaynak, satir) {
+  var h = document.getElementById('h');
+  if (h) h.textContent += 'Betik hatası: ' + msg + ' (satır ' + satir + ')\\n';
+};
 const incele = ${incele.toString()};
-const tw = window.Telegram && Telegram.WebApp;
-const m = document.getElementById('m'), b = document.getElementById('b'), g = document.getElementById('g');
-if (tw) { tw.ready(); tw.expand(); tw.MainButton.setText('GitHub\\'a gönder'); tw.MainButton.onClick(gonder); }
+const m = document.getElementById('m'), b = document.getElementById('b'), g = document.getElementById('g'), h = document.getElementById('h');
 function neden(v, x) {
   const cit = (v.match(/^\`{3,}/gm) || []).length;
   if (!cit) return "Metinde \`\`\` işareti yok: kod blokları kopyalanırken düşmüş. ChatGPT'de cevabın EN ALTINDAKİ Kopyala düğmesini kullan (fareyle seçip kopyalama).";
@@ -334,36 +339,46 @@ function neden(v, x) {
   return "Film kimliği (film_id) bulunamadı: cevabın başındaki --- film_id: ... --- satırları kopyalanmamış.";
 }
 function goster(ek) {
-  const v = m.value, x = incele(v);
+  const v = m.value;
+  let x = { dosyalar: [], film: '', islem: '' };
+  try { x = incele(v); } catch (e) { h.textContent += 'İnceleme hatası: ' + e.message + '\\n'; }
   const tamam = !!(x.dosyalar.length && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x.film));
-  b.innerHTML = (!v.trim() ? '' : tamam
+  b.innerHTML = (!v.trim() ? 'Hazır: GPT cevabını kutuya yapıştır, sonra Gönder.' : tamam
     ? '<span class="ok">✓ ' + x.film + ' · ' + x.islem + ' · ' + x.dosyalar.join(', ') + ' — Gönder\\'e bas.</span>'
     : '<span class="kotu">✗ ' + neden(v, x) + '</span>')
     + (v.trim() ? '<br><small>' + v.length + ' karakter</small>' : '')
-    + (ek ? '<br>' + ek : '');
-  g.disabled = !v.trim();
-  if (tw) tamam ? tw.MainButton.show() : tw.MainButton.hide();
+    + (typeof ek === 'string' ? '<br>' + ek : '');
   return tamam;
 }
 async function pano() {
   try { const t = await navigator.clipboard.readText(); m.value += (m.value ? '\\n\\n' : '') + t; goster(); }
-  catch { goster('Pano okunamadı: kutuya tıklayıp Ctrl+V (telefonda uzun basıp Yapıştır).'); }
+  catch (e) { goster('Pano okunamadı: kutuya tıklayıp Ctrl+V (telefonda uzun basıp Yapıştır).'); }
 }
-let gidiyor = false;
 async function gonder() {
   if (gidiyor) return;
-  if (!goster()) { tw && tw.HapticFeedback && tw.HapticFeedback.notificationOccurred('error'); b.scrollIntoView(); return; }
+  if (!goster()) { b.scrollIntoView(); return; }
   gidiyor = true; g.disabled = true; g.textContent = 'Gönderiliyor…';
-  tw && tw.MainButton.showProgress();
+  let initData = '';
+  try { initData = (tw && tw.initData) || ''; } catch (e) { /* boş */ }
   try {
     const r = await fetch('/yukle', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ initData: tw ? tw.initData : '', metin: m.value }) });
+      body: JSON.stringify({ initData: initData, metin: m.value }) });
     const j = await r.json();
-    if (j.ok) { b.innerHTML = '<span class="ok">✓ ' + j.mesaj + '</span>'; setTimeout(() => tw && tw.close(), 900); }
-    else b.innerHTML = '<span class="kotu">' + j.mesaj + '</span>';
-  } catch (e) { b.innerHTML = '<span class="kotu">Gönderilemedi: ' + e.message + '</span>'; }
-  tw && tw.MainButton.hideProgress();
+    if (j.ok) { b.innerHTML = '<span class="ok">✓ ' + j.mesaj + ' Sonuç sohbete gelecek.</span>'; setTimeout(function () { try { tw && tw.close(); } catch (e) { /* boş */ } }, 1500); }
+    else b.innerHTML = '<span class="kotu">✗ ' + j.mesaj + '</span>';
+  } catch (e) { b.innerHTML = '<span class="kotu">✗ Gönderilemedi: ' + e.message + '</span>'; }
   gidiyor = false; g.textContent = '🚀 Gönder'; g.disabled = false;
 }
-m.addEventListener('input', goster);
+// Önce kendi düğmelerimiz: Telegram tarafında bir hata olsa da sayfa çalışsın.
+m.addEventListener('input', function () { goster(); });
+m.addEventListener('paste', function () { setTimeout(function () { goster(); }, 0); });
+g.addEventListener('click', function () { gonder(); });
+document.getElementById('p').addEventListener('click', function () { pano(); });
+document.getElementById('t').addEventListener('click', function () { m.value = ''; goster(); });
+goster();
+try {
+  tw = (window.Telegram && window.Telegram.WebApp) || null;
+  if (tw) { tw.ready(); tw.expand(); }
+  else h.textContent += 'Telegram betiği yüklenmedi: sayfayı bottaki 📋 Yapıştır düğmesinden aç.\\n';
+} catch (e) { h.textContent += 'Telegram: ' + e.message + '\\n'; }
 </script></body></html>`;
