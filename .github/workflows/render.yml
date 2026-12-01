@@ -1,0 +1,125 @@
+name: render
+
+# Every heavy step runs here, never on the user's PC.
+# What to render comes from render-request.json (film, composition, mode, frames).
+# Results go to the orphan branch `renders/<film>` (force-pushed, history does not grow) and to a run artifact.
+# scripts/render.sh writes the request, pushes, waits and downloads the result into teslim/<film>/.
+
+on:
+  push:
+    branches: [main]
+    paths: ['render-request.json']
+  workflow_dispatch:
+
+concurrency:
+  group: render
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: System libraries for headless Chrome + ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libxrandr2 \
+            libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 \
+            libcairo2 libcups2 libasound2t64
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Read request
+        id: req
+        run: |
+          echo "film=$(jq -r .film render-request.json)" >> "$GITHUB_OUTPUT"
+          echo "comp=$(jq -r .composition render-request.json)" >> "$GITHUB_OUTPUT"
+          echo "mode=$(jq -r .mode render-request.json)" >> "$GITHUB_OUTPUT"
+          echo "frames=$(jq -r '.frames // ""' render-request.json)" >> "$GITHUB_OUTPUT"
+          echo "cores=$(nproc)" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          { echo "commit: $GITHUB_SHA"; echo "cores: $(nproc)"; cat render-request.json; } > out/REPORT.txt
+
+      - name: Stills
+        if: steps.req.outputs.frames != ''
+        run: |
+          s=$(date +%s.%N)
+          npx remotion render src/index.ts "${{ steps.req.outputs.comp }}" out/stills \
+            --frames="${{ steps.req.outputs.frames }}" --image-format=jpeg --jpeg-quality=90 \
+            --gl=swiftshader --concurrency=${{ steps.req.outputs.cores }} --log=info
+          e=$(date +%s.%N)
+          n=$(ls out/stills | wc -l)
+          echo "stills: $n frames in $(echo "$e - $s" | bc) s" >> out/REPORT.txt
+
+      - name: Video
+        if: steps.req.outputs.mode != 'stills'
+        run: |
+          case "${{ steps.req.outputs.mode }}" in
+            draft) SCALE=0.5 ;;
+            final) SCALE=1.5 ;;
+            *) SCALE=1 ;;
+          esac
+          s=$(date +%s.%N)
+          npx remotion render src/index.ts "${{ steps.req.outputs.comp }}" out/raw.mp4 \
+            --scale=$SCALE --codec=h264 --crf=14 --gl=swiftshader \
+            --concurrency=${{ steps.req.outputs.cores }} --log=info
+          e=$(date +%s.%N)
+          frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 out/raw.mp4)
+          secs=$(echo "$e - $s" | bc)
+          echo "video: scale $SCALE, $frames frames in $secs s = $(echo "scale=2; $secs / $frames" | bc) s/frame" >> out/REPORT.txt
+
+      - name: "Finish (CPU on the runner) - downscale, grain, loudness, encode"
+        if: steps.req.outputs.mode != 'stills'
+        run: |
+          HAS_AUDIO=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 out/raw.mp4 | head -1)
+          VF="scale=1920:1080:flags=lanczos,noise=alls=5:allf=t,format=yuv420p"
+          [ "${{ steps.req.outputs.mode }}" = "draft" ] && VF="format=yuv420p"
+          if [ -n "$HAS_AUDIO" ]; then
+            ffmpeg -y -v error -i out/raw.mp4 -vf "$VF" -c:v libx264 -crf 16 -preset slow \
+              -af loudnorm=I=-14:TP=-1:LRA=11 -c:a aac -b:a 192k -movflags +faststart out/film.mp4
+          else
+            ffmpeg -y -v error -i out/raw.mp4 -vf "$VF" -c:v libx264 -crf 16 -preset slow -an -movflags +faststart out/film.mp4
+          fi
+          rm out/raw.mp4
+
+      - name: "Checks - black, freeze, loudness, contact sheet"
+        if: steps.req.outputs.mode != 'stills'
+        run: |
+          {
+            echo "--- blackdetect"; ffmpeg -v info -i out/film.mp4 -vf blackdetect=d=0.3:pix_th=0.04 -an -f null - 2>&1 | grep -o 'black_start.*' || echo none
+            echo "--- freezedetect"; ffmpeg -v info -i out/film.mp4 -vf freezedetect=n=0.002:d=1.5 -an -f null - 2>&1 | grep -o 'freeze_.*' || echo none
+            echo "--- loudness"; ffmpeg -v info -i out/film.mp4 -af ebur128 -f null - 2>&1 | grep -A4 'Summary' || echo "no audio"
+          } >> out/REPORT.txt
+          dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/film.mp4)
+          ffmpeg -y -v error -i out/film.mp4 -vf "fps=$(echo "20/$dur" | bc -l),scale=480:-2,tile=5x4" -frames:v 1 out/contact.jpg
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ github.run_number }}
+          path: out
+          retention-days: 14
+
+      - name: Publish to branch `renders`
+        working-directory: out
+        run: |
+          git init -q
+          git checkout -q -b "renders/${{ steps.req.outputs.film }}"
+          git config user.name "render-bot"
+          git config user.email "render-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "render ${{ github.run_number }} of ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "renders/${{ steps.req.outputs.film }}"

@@ -1,0 +1,7 @@
+{
+  "film": "kabustan-sabaha",
+  "composition": "kabustan-sabaha-test",
+  "mode": "test",
+  "frames": "0,36,71",
+  "note": "First cloud run: measure seconds per frame with SwiftShader at 1080p."
+}

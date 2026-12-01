@@ -1,0 +1,12 @@
+# local-only skill texts and tool docs (recreate with scripts/skills-kur.sh)
+.claude/
+araclar/
+
+# installs and renders happen in the cloud; downloads land in teslim/
+node_modules/
+out/
+teslim/
+*.log
+
+# original package folder (its copy lives in filmler/kabustan-sabaha/)
+Kabus_Claude_Paketi/
