@@ -1,0 +1,17 @@
+commit: d7a14553a6ab167c567aa5725ea25fbb215921d1
+cores: 4
+{
+  "film": "kabustan-sabaha",
+  "composition": "kabustan-sabaha-test",
+  "mode": "test",
+  "frames": "0,36,71",
+  "requested": "2026-12-01T10:53:40Z"
+}
+stills: 3 frames in 22.783025273 s
+video: scale 1, 72 frames in 50.155330745 s = .69 s/frame
+--- blackdetect
+none
+--- freezedetect
+none
+--- loudness
+no audio
