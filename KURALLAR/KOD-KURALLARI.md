@@ -1,4 +1,4 @@
-# KOD KURALLARI · sürüm 2
+# KOD KURALLARI · sürüm 3
 
 > **Bu dosya bir yapay zekâ asistanı içindir.** Asistan, **SENARYO-KURALLARI.md** ile hazırlanmış ve **"Üretime hazır"** onayı almış bir `senaryo.md`'den film kodunu yazar.
 > Kod GitHub Actions'ta **yapay zekâ kullanılmadan** filme çevrilir: başsız (headless) bir tarayıcı sayfayı açar, `render(t)` fonksiyonunu her kare için çağırır, ekran görüntüsünü alır, sesi koddaki ses olaylarından sentezler ve MP4 üretir.
@@ -6,7 +6,7 @@
 >
 > **Nasıl okunur:** Önce **ÇEKİRDEK** bölümünü baştan sona oku. Ayrıntı gerektiğinde bölümü kimliğiyle ara (ör. "C5.1", "§10", "§15.2"). **Ek A**, hattan geçmiş çalışan bir filmin tam kodudur. Senaryosu SENARYO-KURALLARI **Ek C**'dedir; ikisini yan yana okumak senaryo → kod eşlemesinin en iyi örneğidir.
 
-**Kural dili:** **ZORUNLU** istisnasızdır. **YASAK** asla yapılmaz. **ÖNERİ** varsayılandır. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E20) ve kural kimliği verir.
+**Kural dili:** **ZORUNLU** istisnasızdır. **YASAK** asla yapılmaz. **ÖNERİ** varsayılandır. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E22) ve kural kimliği verir.
 
 ---
 
@@ -16,12 +16,13 @@
 
 ### Akış (tek cevapta, bu sırayla)
 1. **Oku:** onaylı `senaryo.md` (vuruş tablosu, sahne kartları, çekim listesi, ses planı, K08) ve konseptin STYLE.md'si. Senaryoda eksik varsa **dur**, eksiği sahne ve kural kimliğiyle sor (C0.1).
-2. **KOD PLANI** yaz (```` ```text ```` bloğu, ≤ 20 satır; §20): zaman sabitleri, sahne → fonksiyon, `KAMERA` anahtarları, katmanlar ve derinlikleri, ses ve müzik özeti, riskler.
-3. **Kodu yaz:** §4 iskeletinden (3B ise §9). Yapıyı koru, yalnızca işaretli yerleri doldur.
-4. **ÖZ-KONTROL** listesini (§17) her maddeyi işaretleyerek yaz. İşaretleyemediğin madde varsa kodu düzelt.
-5. **Teslim biçimi** (§20): başlık → `senaryo.md` → KOD PLANI → kod dosyaları → ÖZ-KONTROL → tek cümle.
+2. **KOD PLANI** yaz (```` ```text ```` bloğu, ≤ 20 satır; §20): zaman sabitleri, sahne → fonksiyon, `KAMERA` anahtarları, katmanlar ve derinlikleri, **fizik** (ışık kaynakları, benzetilen nesneler), ses ve müzik özeti, riskler.
+3. **Kodu yaz:** §4 iskeletinden (3B ise §9). Yapıyı koru, yalnızca işaretli yerleri doldur. Işık ve fiziksel hareket §21'e göre.
+4. **FİZİK DENETİMİ** yaz (§21.4): senaryodaki her FZ satırını koddaki sabit ya da fonksiyonla eşle; P1–P12'yi kodda tek tek kontrol et. Tutmayan varsa kodu düzelt.
+5. **ÖZ-KONTROL** listesini (§17) her maddeyi işaretleyerek yaz. İşaretleyemediğin madde varsa kodu düzelt.
+6. **Teslim biçimi** (§20): başlık → `senaryo.md` → KOD PLANI → kod dosyaları → FİZİK DENETİMİ → ÖZ-KONTROL → tek cümle. Dosya oluşturabiliyorsan aynı içeriği **`<film_id>.film.md` dosyası** olarak da ver (C20.4).
 
-### On beş değişmez kural
+### On sekiz değişmez kural
 1. `FILM`, `DUR`, `SCENES`, `CHECKS` senaryoyla **birebir** aynı (C2.1–C2.4).
 2. `render(t)` yalnızca **`t`'nin fonksiyonu**: render içinde `Math.random`, `Date`, `performance.now`, `requestAnimationFrame`, `setTimeout` YASAK; kareden kareye durum YASAK (C5.1–C5.2).
 3. Rastgelelik **tohumlu**: `mulberry(sabit)` hazırlıkta, `hash`/`vnoise` render'da (C5.3).
@@ -37,6 +38,9 @@
 13. Toplam kod **≤ 55 KB**; 3B bütçesine uy (C3.2, C9.3).
 14. Kodun başında **STYLE.md özeti** (≤ 12 satır), değişmezler kodda uygulanıyor (C14.1).
 15. Teslimde **tam dosyalar**, kısaltma yok ("…", "aynı kaldı" YASAK) (C0.3).
+16. **Işık tek kaynaktan:** her ışık kaynağının dünya konumu tek bir sabittir (`ISIK`). Lamba resmi, ışık havuzu, sudaki ışık şeridi, aydınlanan yüz ve gölge bu sabitten hesaplanır. Aynı konumu iki ayrı sayıyla yazmak YASAK (C21.1–C21.3).
+17. **Fiziksel hareket benzetimle:** yüzen, düşen, sürüklenen, sallanan nesnelerin konumu ve açısı elle anahtar kareyle değil, **hazırlıkta sabit adımlı benzetimle** (`benzet`) hesaplanır; render yalnızca okur (C21.4–C21.8).
+18. **Sesler doğal:** gerçek bir olayın sesi doğal türlerden seçilir; her tekrar hafif farklıdır (`pitch`, `gain`); büyüklük ve mesafe `pitch`, `gain`, `uzak` ile verilir. Yapay türler (`ding`, `pop`, `quindar`, `parilti`, `drone`) yalnızca kaynak gerçekten zil/elektronik/sihirse ya da `ses_stili: stilize` ise (C15.11–C15.14).
 
 ### En sık hatalar → önlem
 
@@ -48,6 +52,10 @@
 | E10 karanlık/boş kare | Geçişte iki sahneyi çiz; kasıtlı karanlıkta `karanlik: true` |
 | E15 okuma süresi | `TEXTS` tam metni bildirir; süre `(harf ÷ 15) + 1,5` |
 | E07/E17 senaryo uyuşmazlığı | `SCENES` ve `CHECKS`'i senaryodan kopyala, aynı kimlik ve saniye |
+| Işık havuzu lambanın altında değil (P1) | Kaynak konumu tek sabit `ISIK`; havuz, şerit ve lamba resmi ondan (C21.1–C21.2) |
+| Nesne akıntıya ters gidiyor, bir karede savruluyor (P6–P7) | `benzet()`: kaldırma + sürükleme + sönüm; anahtar kare yok (C21.5–C21.7) |
+| Yansıma nesneden farklı açıda (P3) | `scale(1, -1)` sonra **aynı** açıyla `rotate`; ölçek ve konum ayna (C21.3) |
+| E22 yapay "bluup" / bip | Doğal tür + her tekrarda `pitch`/`gain` farkı + `uzak` (C15.11–C15.13) |
 
 </cekirdek>
 
@@ -76,6 +84,7 @@
 18. Actions hata kodları ve düzeltme
 19. Düzeltme turu protokolü
 20. Teslim: tek cevap, Telegram ile gönderim
+21. Fizik ve mantık: tek kaynaktan ışık, benzetimle hareket
 - Ek A: Altın örnek: çalıştığı kanıtlı tam kod
 - Son hatırlatma
 
@@ -600,7 +609,7 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 - **C15.3 ZORUNLU** Konum `pan`: -1 sol … 0 orta … +1 sağ (izleyiciye göre). Görüntüdeki konumla uyumlu; hareket eden kaynakta her olayın `pan`'ı o anki konumdan hesaplanır (`pan: clamp(x / 900, -1, 1)`).
 
 ### 15.2 `EV` — efektler ve ambiyans
-`{ t, type, gain = 1, pan = 0, …parametreler }`. `gain` 0–1,5.
+`{ t, type, gain = 1, pan = 0, uzak = 0, …parametreler }`. `gain` 0–1,5. `uzak` (0 yakın … 1 çok uzak) **her türde** geçerlidir: tizleri keser ve sesi kısar (C15.13). "(yapay)" işaretli türler sentetik tondur (C15.11).
 
 **Kısa efektler (foley):**
 
@@ -614,17 +623,18 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 | `thump` | `f` (40–120 Hz) | Boğuk vuruş, iniş, kapak | 0,7–1,0 |
 | `step` | — | Sert, kısa ayak/tık | 0,4 |
 | `ayak` | `pitch` | Yumuşak ayak sesi (yürüyüş: her adım bir olay) | 0,4–0,6 |
-| `ding` | — | Zil, çan, ışıltılı vuruş | 0,4–0,7 |
-| `pop` | — | Kabarcık patlaması, ortaya çıkış | 0,5 |
-| `quindar` | `f` | Telsiz bip sesi | 0,3 |
+| `ding` | — | Zil, çan, ışıltılı vuruş (yapay: yalnızca gerçek zil/çan) | 0,4–0,7 |
+| `pop` | — | Çizgi film "pop"u, ortaya çıkış (yapay) | 0,5 |
+| `quindar` | `f` | Telsiz bip sesi (yapay: yalnızca gerçek telsiz/cihaz) | 0,3 |
 | `rumble` | `d` | Alçak gümbürtü, deprem, uzak gök | 0,7 |
 | `ignite` | — | Ateşleme, patlama başlangıcı | 0,8 |
 | `roar` | `d` | Uzun kükreme, motor, yangın | 0,6 |
 | `heartbeat` | — | Tek kalp atışı (çift vuruş) | 0,8 |
 | `kagit` | `d` (0,2–1,2) | Kâğıt hışırtısı, kayma | 0,5 |
-| `damla` | `pitch` | Su damlası | 0,5 |
+| `damla` | `pitch`, `buyuk` (true/false) | Suya düşen damla: çarpma tıkırtısı + kısa sıçrama + kabarcık; her olay kendiliğinden hafif farklı. Küçük damla `pitch` 1–1,3; iri damla `buyuk: true`, `pitch` 0,7–1 | 0,2–0,6 |
+| `sicrama` | `d` (0,2–1,2) | Suya düşen/çarpan daha büyük cisim: boğuk gövde + sıçrama + geri düşen damlacıklar | 0,5–0,9 |
 | `cam` | `pitch` | Cam tıngırtısı | 0,4 |
-| `parilti` | `d` (0,5–2,5) | Yükselen ışıltı (ışık yanar, sihir) | 0,4 |
+| `parilti` | `d` (0,5–2,5) | Yükselen ışıltı (yapay: sihir, büyülü ışık) | 0,4 |
 | `nefes` | `d` (0,6–2,5) | Nefes alma/verme | 0,4 |
 
 **Ambiyans yatakları** (sürekli; `d` ZORUNLU, `fade` giriş/çıkış sn, varsayılan 1,0):
@@ -633,13 +643,14 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 |---|---|
 | `amb:oda` | Oda tonu (çok alçak uğultu) |
 | `amb:ruzgar` | Rüzgâr (dalgalanan) |
-| `amb:yagmur` | Yağmur |
+| `amb:yagmur` | Yağmur. `yuzey: 'su'` → suya/birikintiye düşen yağmur (seyrek kabarcık sesleri eklenir) |
+| `amb:akinti` | Akan su: dere, oluk, kanal (gövde + kabarcıklı gurultu) |
 | `amb:kus` | Uzak kuş cıvıltıları |
 | `amb:gece` | Gece, cırcır böceği |
 | `amb:sehir` | Uzak şehir uğultusu |
 | `amb:deniz` | Dalga |
 | `amb:ates` | Çıtırtılı ateş |
-| `drone` | Sürekli alçak ton; `f` (40–220 Hz), gerilim ve zemin |
+| `drone` | Sürekli alçak ton; `f` (40–220 Hz), gerilim ve zemin (yapay) |
 
 - **C15.4 ZORUNLU** Listede olmayan `type` YASAK (E11). Benzer ses yoksa en yakınını seç ve `pitch` / `d` ile ayarla.
 - **C15.5 ZORUNLU** Yürüyüş: her adım ayrı `ayak` olayı, adım karesinde. Aynı anda çalan efekt ≤ 6.
@@ -711,6 +722,23 @@ window.EV = [
 - Çarpanlar 0–2. `oda`: müziğe yankı (0 kuru … 1 büyük salon).
 - Anlatıcı konuşurken müzik otomatik olarak alçalır. Son ses seviyesini Actions -14 LUFS'a getirir.
 
+### 15.8 Doğal ses (SENARYO S9.11–S9.14)
+- **C15.11 ZORUNLU — Doğal tür seç.** Gerçek bir olayın sesi doğal türlerden seçilir:
+  - **Doğal:** `damla`, `sicrama`, `kagit`, `ayak`, `step`, `clack`, `thump`, `creak`, `crash`, `cam`, `nefes`, `heartbeat`, `whoosh` (savrulma, rüzgâr), `rumble`, `roar`, `ignite`, `click` (gerçek plastik/metal tık) ve bütün `amb:*` yatakları.
+  - **Yapay (sentetik ton):** `ding`, `pop`, `quindar`, `parilti`, `drone`. Yalnızca kaynak gerçekten zil, telsiz/elektronik ya da sihirse veya senaryoda `ses_stili: stilize` yazıyorsa. Aksi halde Actions E22 uyarısı verir.
+- **C15.12 ZORUNLU — Her tekrar farklı.** Tekrar eden olaylarda `pitch` (±%5–15) ve `gain` (±%15–25) tohumlu rastgeleyle değişir; aralıklar eşit değildir. Üretici hazırlıkta kurulur (C5.3):
+  ```js
+  const rs = mulberry(77);                                // yalnızca hazırlıkta çağrılır
+  const damlaSesi = (t, ekranX, buyuk = false) => ({
+    t, type: 'damla', buyuk,
+    pitch: (buyuk ? 0.85 : 1.15) * lerp(0.9, 1.1, rs()),  // iri damla daha pes (C15.13)
+    gain: (buyuk ? 0.55 : 0.3) * lerp(0.8, 1.15, rs()),
+    pan: clamp((ekranX / W - 0.5) * 2, -1, 1),            // görüntüdeki yer (C15.3)
+  });
+  ```
+- **C15.13 ZORUNLU — Büyüklük ve mesafe.** Büyük kaynak: düşük `pitch` (0,6–0,9), yüksek `gain`, varsa `buyuk: true` ya da daha uzun `d`. Uzak kaynak: `uzak` 0,3–1. Kamera kaynağa yaklaşınca `gain` artar, uzaklaşınca azalır (`gain`'i olay anındaki `cam(t).z` ile ölçekle).
+- **C15.14 ZORUNLU — Ortam sesi görüntüden.** Yağmur suya düşüyorsa `amb:yagmur` + `yuzey: 'su'`; akan su görünüyorsa `amb:akinti`. Yatağın `gain`'i çizilen yoğunlukla orantılıdır (yağmur çizgisi sayısı, akıntı gücü). Yataklar sahne değişince `fade` ile geçer (C15.6).
+
 ---
 
 ## 16. Performans bütçesi (bulutta GPU yok)
@@ -754,6 +782,13 @@ Asistan kodu verdikten sonra bu listeyi **her maddeyi işaretleyerek** yazar. İ
 [ ] MUSIC enstrümanları izinli listeden, ≤ 2 paket, STYLE.md paletine uygun (C15.7)
 [ ] Senaryodaki her görünür aksiyonun sesi EV'de; pan görüntüyle uyumlu (SENARYO S9.1, C15.3)
 [ ] Sessizlikler gerçekten sessiz (C15.2)
+[ ] Sesler doğal türlerden; tekrar edenler pitch/gain ile değişken; büyüklük ve mesafe pitch/gain/uzak ile (C15.11–C15.13)
+[ ] Ambiyans görüntüyle aynı ortam (suya düşen yağmur, akıntı) ve yoğunlukla orantılı (C15.14)
+[ ] Her ışık kaynağı tek sabit (ISIK); lamba resmi, havuz, şerit, aydınlanan yüz, gölge ondan (C21.1–C21.2)
+[ ] Yansıma ayna: aynı x, su çizgisine göre ters y, scale(1,-1) sonra aynı açı (C21.3)
+[ ] Yüzen/düşen/sürüklenen nesneler benzet() ile hazırlıkta; render yalnızca okuyor; elle anahtar kare yok (C21.5–C21.7)
+[ ] Görsel akıntı ve nesne aynı akis(); nesne akıntıya karşı gitmiyor (C21.8)
+[ ] FİZİK DENETİMİ bloğu yazıldı; senaryodaki her FZ satırı kodda karşılanıyor (C21.9)
 [ ] STYLE.md özeti kodun başında; değişmezler uygulanıyor; demo dosyası import edilmiyor (C14.1–C14.3)
 [ ] (3B ise) tek renderer, render içinde new yok, bütçe içinde (C9.1–C9.3)
 [ ] Toplam boyut ≤ 55 KB; dosyalar ayrı kod bloklarında, kısaltma yok (C0.3, C3.2)
@@ -787,6 +822,8 @@ Actions bir sorun bulursa Telegram'a (ve varsa GitHub Issue'ya) **"HATA RAPORU"*
 | **E18** | Font yüklenemedi ya da Türkçe karakter eksik | §12.1–12.2 |
 | **E19** | Anlatıcı (VO) üretilemedi; film anlatıcısız çıktı (uyarı) | Sonra tekrar dene; metni kısalt |
 | **E20** | Tuval boyutu pencereyle uyuşmuyor (sabit 1920 yazılmış) | `innerWidth` / `innerHeight` ve `U` kullan (C11.1) |
+| **E21** | (uyarı) `senaryo.md`'de "Fizik ve mantık denetimi" tablosu (FZ satırları) yok | SENARYO §18: tabloyu ekle; FİZİK DENETİMİ bloğunu yaz (C21.9) |
+| **E22** | (uyarı) Yapay ses türü (`ding`, `pop`, `quindar`, `parilti`, `drone`) var ama `ses_stili: dogal` | C15.11: doğal türle değiştir ya da gerekçesiyle senaryoya `ses_stili: stilize` yaz |
 
 ---
 
@@ -796,9 +833,10 @@ Actions bir sorun bulursa Telegram'a (ve varsa GitHub Issue'ya) **"HATA RAPORU"*
   1. hatanın kök nedenini tek cümleyle söyler
   2. yalnızca gereken yeri değiştirir
   3. §20 biçiminde cevap verir: başlık + **değişen dosyaların tamamı** (senaryo değişmediyse senaryo bloğu gerekmez; KOD PLANI gerekmez)
-  4. öz-kontrol listesini yeniden yazar
+  4. FİZİK DENETİMİ'ni ve öz-kontrol listesini yeniden yazar
 - **C19.2 YASAK** Hata düzeltirken senaryoyu, sahne zamanlarını ya da kabul ölçütlerini sessizce değiştirmek. Bunlar değişecekse senaryo revizyonu açılır (SENARYO S1.11–S1.12).
 - **C19.3 ZORUNLU** Prova karelerine bakan kullanıcı bir ölçütün tutmadığını ya da bir şeyi beğenmediğini söylerse, asistan ilgili ölçüt ya da plan kimliğini, sorunun nedenini ve düzeltmeyi yazar; sonra C19.1'i uygular.
+- **C19.4 ZORUNLU** Kullanıcı mantık ya da fizik hatası bildirirse ("ışık lambadan gelmiyor", "tekne ters gidiyor", "ses yapay"), asistan bunu ilgili ilkeye (P1–P12, SENARYO §18) bağlar ve yalnız o yeri değil **bütün filmi** o ilkeye göre yeniden denetler. Senaryoya eksik FZ satırını ekler (revizyon artar), kodu §21 ve §15.8'e göre düzeltir.
 
 ---
 
@@ -825,18 +863,150 @@ Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botu
      Kamera: KAMERA = [0–5 sabit] [5–11 yatay-kaydirma +300] [11–13 ice-kayma %12] …
      Katmanlar: gök 0 · uzak 0.25 · köy 0.5 · yakın 0.75 · ön 1
      Ses: EV ~20 olay (amb:gece, kagit ×n, click, parilti, ding); MUSIC 90 BPM synth:bell + synth:pad
+     Fizik: ISIK fener (820,-260) → havuz/parıltı; kuş yolu track (canlı); yaprak benzet (rüzgâr 60/sn)
      Yazılar: yok
      Riskler: karanlık açılış → S01 karanlik: true; büyük katman tuvalleri hazırlıkta
      ```
   4. Kod dosyaları, C0.3'teki gibi dosya adlı bloklarda (`index.html`, gerekirse `film.js`, `film2.js`).
-  5. §17 öz-kontrol listesi (```` ```text ```` bloğu).
-  6. Kod bloklarının dışında tek cümle: **"Bu cevabı tamamen kopyala, Telegram'da 📋 Yapıştır ile gönder."**
+  5. **FİZİK DENETİMİ** (```` ```text ```` bloğu; C21.9).
+  6. §17 öz-kontrol listesi (```` ```text ```` bloğu).
+  7. Kod bloklarının dışında tek cümle: **"`<film_id>.film.md` dosyasını Telegram'daki bota gönder (dosya yoksa bu cevabı tamamen kopyala, 📋 Yapıştır ile gönder)."**
 - **C20.2 ZORUNLU** Başlıktaki `film_id`, senaryodaki `film_id` ve koddaki `FILM.id` **aynıdır**. Aynı film için her turda aynı kimlik; yeni film yeni kimlik.
 - **C20.3 ZORUNLU** Cevap bölünürse (C0.4) **her parça** aynı başlıkla başlar. Kullanıcı parçaları tek kutuda birleştirip bir kez gönderir.
-- **C20.4 ÖNERİ** Asistan dosya oluşturabiliyorsa aynı içeriği `<film_id>.film.md` dosyası olarak da verir. Oluşturamıyorsa yalnızca metin yeterlidir.
+- **C20.4 ZORUNLU** Asistan dosya oluşturabiliyorsa aynı içeriği **`<film_id>.film.md` dosyası** olarak da verir; kullanıcı dosyayı bota atar (en güvenilir yol: kopyalarken hiçbir işaret kaybolmaz). Dosyanın içeriği cevapla birebir aynıdır: başlık, `senaryo.md`, KOD PLANI, kod dosyaları, FİZİK DENETİMİ, ÖZ-KONTROL. Oluşturamıyorsa yalnızca metin yeterlidir.
 - **C20.5 YASAK** Kullanıcıya GitHub, Issue, dosya yolu ya da komut anlatmak.
 - **C20.6 YASAK** Kodu düz Telegram mesajı olarak göndermeyi önermek: Telegram ters tırnak, `**` ve `__` işaretlerini biçimlendirmeye çevirip kodu bozar. Yalnızca 📋 Yapıştır sayfası ya da dosya.
 - **C20.7 Telegram'da kullanıcının görecekleri** (asistan bilmeli, kullanıcı sorarsa anlatır): ⏳ başladı mesajı; bitince kontak sayfası, rapor ve video. Provada **🎬 Finali üret** ve **🔁 Tekrar prova** düğmeleri. Hata varsa **HATA RAPORU** metni (sohbete yapıştırılır, C19.1). Komutlar: `/prova <film>`, `/final <film>`, `/paket <film> [konsept]` (STYLE.md'nin tam metni dosya olarak gelir), `/durum`.
+
+---
+
+## 21. Fizik ve mantık: tek kaynaktan ışık, benzetimle hareket
+
+SENARYO-KURALLARI §18'deki ilkeler (P1–P12) ve senaryodaki **Fizik ve mantık denetimi** tablosu (FZ satırları) koda bu bölümle çevrilir. Amaç: ilişkili iki şeyin (lamba ve ışığı, damla ve halkası, nesne ve yansıması) **asla ayrı sayılarla** yazılmaması ve cansız nesnelerin kuvvetlerle hareket etmesi.
+
+### 21.1 Işık, gölge ve yansıma tek kaynaktan
+- **C21.1 ZORUNLU — Kaynak bir sabittir.** Her ışık kaynağının dünya konumu ve rengi tek bir sabittir. Lamba çizimi, ışık havuzu, sudaki ışık şeridi, aydınlanan yüz ve gölge **bu sabitten hesaplanır**. Aynı konumu iki ayrı sayıyla yazmak YASAK (yanlış: lamba `x = 1338`, havuz `x = 1085`).
+- **C21.2 ZORUNLU — Resmin ışık noktası.** Kaynağı taşıyan nesnenin (lamba, fener, pencere) resmi hazırlıkta çiziliyorsa, resmin içindeki ışık noktası da bir sabittir (`LAMBA_BAS`, resim koordinatında). Resim, ışık noktası `ISIK`'a denk gelecek yere çizilir. Böylece resim kayarsa ışık da onunla kayar.
+- **C21.3 ZORUNLU — Yansıma aynadır.** Su çizgisi `SU.y`'ye göre yansıyan nokta `(x, 2·SU.y − y)`'dir. Nesnenin yansıması aynı x'te, `scale(1, -1)` **sonra aynı açıyla** `rotate(a)` ile çizilir (görünen sonuç ters eğimdir; ayrıca `-a` yazılmaz, açı küçültülmez). Yansıma soluk ve dalgalı olabilir; yeri ve açısı değişmez.
+
+```js
+// ---- Işık: tek kaynak (C21.1–C21.3) ----
+const SU = { y: 170, dalga: 3, boy: 300, periyot: 1.8 };          // su çizgisi ve dalga (dünya birimi)
+const ISIK = { x: 1430, y: -343, menzil: 900 };                   // lamba başının dünya konumu: TEK sayı
+const LAMBA_BAS = { x: 92, y: 52 };                               // LAMBA resminde ışığın çıktığı nokta
+const lambaCiz = (c) => imageAt(LAMBA, c, 1, ISIK.x - LAMBA_BAS.x, ISIK.y - LAMBA_BAS.y, 184, 585);
+const HAVUZ = { x: ISIK.x, y: SU.y, r: 0.9 * (SU.y - ISIK.y) };    // havuz kaynağın düşey izdüşümünde (P1)
+function isikAl(x, y) {                                           // bir noktanın aldığı ışık ve geliş açısı
+  const dx = ISIK.x - x, dy = ISIK.y - y, d = Math.hypot(dx, dy);
+  return { siddet: clamp(1 - d / ISIK.menzil, 0, 1) ** 2, aci: Math.atan2(dy, dx) }; // aydınlanan yüz, gölge yönü
+}
+function havuzCiz(t, c, guc) {                                    // su yüzeyindeki ışık: elips (P1, P11)
+  const p = toScreen(HAVUZ, c);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s * 0.3);                                      // yatay yüzey: aynı yassılık her yerde
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, HAVUZ.r);
+  g.addColorStop(0, PAL.isik);
+  g.addColorStop(1, 'transparent');
+  ctx.globalAlpha = guc;
+  ctx.fillStyle = g;
+  ctx.fillRect(-HAVUZ.r, -HAVUZ.r, 2 * HAVUZ.r, 2 * HAVUZ.r);
+  ctx.restore();
+}
+```
+
+### 21.2 Fiziksel hareket: sabit adımlı benzetim
+- **C21.4 ZORUNLU — Benzetim hazırlıkta.** Yüzen, düşen, sürüklenen, sallanan ya da sekip duran nesnelerin konumu ve açısı **hazırlıkta** hesaplanır: sabit adımla (`dt = 1/240 sn`), 0'dan `DUR`'a bir kez, diziye kaydedilerek. `render(t)` yalnızca diziden okur (ara değerle). Böylece determinizm korunur (C5.1–C5.2): kareler hangi sırayla çizilirse çizilsin sonuç aynıdır. Render içinde benzetim adımı atmak ya da kareden kareye hız taşımak YASAK.
+- **C21.5 ZORUNLU — Kuvvetler senaryodan.** Akıntı hızı, ağırlık (batma, yay sertliği), sönüm ve darbeler (zaman, yer, büyüklük) senaryodaki FZ satırlarından sabit olarak gelir. Darbe anları `T` sabitlerini kullanır (C6.1): damla sesi, halka ve nesnenin tepkisi **aynı sabitten** hesaplanır.
+- **C21.6 YASAK** Cansız fiziksel nesnenin konumunu ya da açısını `monotone`, `track` ya da anahtar kare listesiyle elle yazmak. Kamera, karakter oyunculuğu ve tasarlanmış hareketler (§13) anahtar kareyle yazılır; **cansız nesnenin fiziği benzetimle** hesaplanır.
+- **C21.7 ZORUNLU — Hedefe akıntıyla var.** Nesne belli bir anda belli bir yerde olmalıysa (kabul ölçütü), akıntı hızını ya da başlangıç konumunu ayarla. Nesneye görünmez bir çekme kuvveti ekleme. Ayar hazırlıkta yapılabilir: benzetimi birkaç akıntı hızıyla çalıştırıp hedefe en yakın olanı seç (tamamen belirlenimcidir).
+- **C21.8 ZORUNLU — Görsel akıntı = fiziksel akıntı.** Akıntı çizgileri, köpükler ve sürüklenen yapraklar aynı `akis(x)` fonksiyonuyla hareket eder. Damla halkası, damlanın düştüğü yerde ve anda başlar ve `suY()` içinde sabit hızla yayılır (P8).
+
+```js
+// ---- Fizik: sabit adımlı benzetim (C21.4) ----
+const FZ_DT = 1 / 240;
+function benzet(sure, adim, d0) {                 // adim(durum, t, dt) → yeni durum; hazırlıkta BİR KEZ
+  const n = Math.ceil(sure / FZ_DT), kayit = [d0];
+  let d = d0;
+  for (let i = 0; i < n; i++) { d = adim(d, i * FZ_DT, FZ_DT); kayit.push(d); }
+  return (t) => {                                 // render bunu çağırır: t → durum (ara değer)
+    const f = clamp(t / FZ_DT, 0, n), i = Math.min(Math.floor(f), n - 1), k = f - i;
+    const a = kayit[i], b = kayit[i + 1], o = {};
+    for (const ad in a) o[ad] = a[ad] + (b[ad] - a[ad]) * k;
+    return o;
+  };
+}
+
+// ---- Su yüzeyi, damla halkaları ve akıntı (P5, P6, P8; C21.8) ----
+const DARBE = [{ t: T.damla, x: -111, guc: 1 }, { t: T.sonDamla, x: 1018, guc: 1 }]; // EV ve halka da bunu kullanır
+const HALKA_HIZ = 180;                            // birim/sn: halka sabit hızla büyür
+function suY(x, t) {                              // yüzey yüksekliği (y aşağı doğru artar)
+  let y = SU.y + SU.dalga * Math.sin(TAU * (x / SU.boy - t / SU.periyot));
+  for (const d of DARBE) {
+    const s = t - d.t;
+    if (s <= 0 || s > 2) continue;
+    const r = Math.abs(x - d.x), on = HALKA_HIZ * s;
+    y += d.guc * 8 * Math.exp(-(((r - on) / 40) ** 2)) * Math.exp(-s / 0.6) * Math.cos((r - on) / 14);
+  }
+  return y;
+}
+const GENISLIK = monotone([[-600, 300], [150, 300], [350, 150], [650, 150], [850, 300], [2000, 300]]); // kanal
+const DEBI = 140 * 300;                           // geniş kısımda 140 birim/sn
+const akis = (x) => DEBI / GENISLIK(x);           // daralınca hızlanır: hız = debi / genişlik (P6)
+
+// ---- Kâğıt tekne: kaldırma + sürükleme + eğim (P5–P7) ----
+const TEKNE = { boy: 420, batma: 10, surukle: 2.2, yay: 70, sonum: 11, aciYay: 45, aciSonum: 9 };
+const tekne = benzet(window.DUR, (s, t, dt) => {
+  const vx = s.vx + TEKNE.surukle * (akis(s.x) - s.vx) * dt;                      // suyun hızına yaklaşır
+  const x = s.x + vx * dt;
+  const vy = s.vy + (TEKNE.yay * (suY(x, t) + TEKNE.batma - s.y) - TEKNE.sonum * s.vy) * dt; // yüzeyle iner-çıkar
+  const y = s.y + vy * dt;
+  const egim = Math.atan2(suY(x + TEKNE.boy / 2, t) - suY(x - TEKNE.boy / 2, t), TEKNE.boy);
+  let va = s.va + (TEKNE.aciYay * (egim - s.a) - TEKNE.aciSonum * s.va) * dt;     // eğimi gecikmeli izler
+  for (const d of DARBE) if (d.tekneye && t <= d.t && d.t < t + dt) va += 0.9 * d.guc * Math.sign(d.x - x); // tekneye çarpan damla
+  return { x, vx, y, vy, a: s.a + va * dt, va };
+}, { x: -353, vx: 0, y: SU.y + TEKNE.batma, vy: 0, a: 0, va: 0 });
+
+// ---- render'da yalnızca okunur ----
+function tekneCiz(t, c) {
+  const s = tekne(t), p = toScreen(s, c);
+  ctx.save();                                     // yansıma: aynı x, su çizgisine göre ayna (C21.3)
+  const q = toScreen({ x: s.x, y: 2 * SU.y - s.y }, c);
+  ctx.translate(q.x, q.y);
+  ctx.scale(q.s, -q.s);
+  ctx.rotate(s.a);
+  ctx.globalAlpha = 0.18;
+  ctx.drawImage(BOAT, -250, -248, 504, 348);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s);
+  ctx.rotate(s.a);
+  ctx.drawImage(BOAT, -250, -248, 504, 348);
+  ctx.restore();
+}
+```
+
+Bu örnekte (15 sn) tekne hiç geri gitmez, dar kanalda 140'tan 280 birim/sn'ye hızlanır, çıkışta eylemsizlikle kısa süre sudan hızlı gidip yavaşlar ve açısı saniyede 4°'den hızlı değişmez.
+
+### 21.3 Diğer fiziksel olgular (kısa reçeteler)
+- **Yağmur (P4):** bütün damlalar aynı açıyla ve sabit hızla düşer: tek `RUZGAR` eğimi (`dx = RUZGAR · dy`). Yakın damla büyük ve hızlı, uzak damla küçük ve yavaş görünür (derinlikle ölçek, P11).
+- **Düşen/atılan nesne (P4):** `y = y0 + v0·t + ½·g·t²`; ilk hız ve `g` bir sabit. Yere çarpınca `sicrama`/`thump` aynı anda.
+- **Sallanan nesne (sarkaç, tabela, P7, P9):** `benzet` ile `aa = −(g / boy)·sin(a) − sonum·va`. Uzun olan yavaş salınır.
+- **Gölge (P2):** gölge yönü `isikAl(x, y).aci + π`; uzunluk kaynak alçaldıkça artar.
+- **Halka ve yansıma elipsleri (P11):** aynı yüzeydeki bütün elipsler aynı yassılık oranıyla (`0.3` gibi tek sabit) çizilir.
+
+### 21.4 Teslimde FİZİK DENETİMİ
+- **C21.9 ZORUNLU — FİZİK DENETİMİ bloğu.** Asistan kodu yazdıktan sonra, ÖZ-KONTROL'den önce bir ```` ```text ```` bloğu yazar. Blokta senaryodaki her FZ satırı, koddaki karşılığıyla (sabit ya da fonksiyon) ve sonucuyla yer alır. Ardından P1–P12, sahne sahne işaretlenir. Kod çalıştırabiliyorsan benzetimi çalıştır ve kontrol anlarındaki değerleri yaz; çalıştıramıyorsan elle hesapla ve "hesap" yaz. Tutmayan satır varsa kodu düzelt, bloğu yeniden yaz.
+
+```
+FİZİK DENETİMİ — <film_id> <revizyon>
+FZ-01 P1,P3 lamba ↔ havuz: ISIK.x=1430 → HAVUZ.x=ISIK.x, şerit x=ISIK.x, LAMBA resmi ISIK'tan ✓
+FZ-02 P5–P7 tekne: benzet(), debi 140×300, yay 70, sönüm 11; S02-K08-1 (6,5 sn) x≈665 (hedef 650±50) ✓ çalıştırıldı
+FZ-03 P4,P8,P12 damla: DARBE[0] (T.damla, x=-111) → halka suY(), EV damla aynı t ve pan ✓
+FZ-04 P3 yansıma: scale(1,-1) + aynı açı, x=s.x, y=2·SU.y−s.y ✓
+P1–P12: S01 ✓ · S02 ✓ · S03 ✓ (P9: tekne 420 birim, dalga 3 birim → ölçek uygun)
+```
 
 ---
 
@@ -845,6 +1015,8 @@ Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botu
 > Bu kod hattan geçmiş, prova ve finali üretilmiş gerçek bir filmdir (`ilk-deneme`, 20 sn, `paper-lantern`, Canvas2D). Senaryosu **SENARYO-KURALLARI Ek C**'dedir. **Yapıyı, tek zaman kaynağını (`SC`, `T`), hazırlıkta çizilen katmanları, tek dönüşümü (`donusum`/`ekran`), aynı sabitlerden üretilen `EV`/`MUSIC`'i örnek al; hikâyesini, şekillerini ve sayılarını kopyalama.**
 >
 > Not: Bu film §10'daki `KAMERA` deseninden önce yazıldı; `cam(t)` aynı mantığı (sıralı `lerp` + `eio`) elle uygular. Yeni filmlerde §4/§10'daki `KAMERA` desenini kullan.
+>
+> Not 2: Bu film sürüm 3'ten önce yazıldı: ışık için tek kaynak sabiti, `benzet()` ve FİZİK DENETİMİ yoktur; `parilti` ve `ding` stilize kullanılmıştır. Yeni filmlerde §21 ve §15.8'i uygula.
 
 <!-- ORNEK-KOD:BASLA -->
 ````html index.html
@@ -1257,7 +1429,7 @@ window.READY = true;
 
 ## Son hatırlatma (teslimden önce kontrol et)
 
-1. Cevap sırası: başlık → `senaryo.md` (ilk teslimde) → KOD PLANI → kod dosyaları → ÖZ-KONTROL → tek cümle (§20).
+1. Cevap sırası: başlık → `senaryo.md` (ilk teslimde) → KOD PLANI → kod dosyaları → FİZİK DENETİMİ → ÖZ-KONTROL → tek cümle (§20). Dosya oluşturabiliyorsan aynısı `<film_id>.film.md` (C20.4).
 2. `FILM`, `DUR`, `SCENES`, `CHECKS` senaryoyla birebir aynı mı?
 3. `render` içinde `Math.random`, `Date`, `performance.now`, zamanlayıcı ya da kareden kareye durum yok mu?
 4. Tüm zamanlar `SC` ve `T`'den mi geliyor; `EV`, `MUSIC`, `KAMERA` aynı sabitleri mi kullanıyor?
@@ -1267,5 +1439,8 @@ window.READY = true;
 8. Geçişlerde boş kare yok, kasıtlı karanlık sahneler `karanlik: true` mu?
 9. `READY = true` en son satırda mı?
 10. Dosyalar tam mı, hiçbir yerde "…" ya da "aynı kaldı" yok mu?
+11. Her ışık kaynağı tek sabit mi; havuz, şerit, lamba resmi, gölge ve yansıma ondan mı hesaplanıyor (C21.1–C21.3)?
+12. Yüzen, düşen, sürüklenen nesneler `benzet()` ile mi; akıntıya karşı ya da bir karede savrulan nesne yok mu (C21.4–C21.8)?
+13. Sesler doğal türlerden mi, tekrar edenler değişken mi; yapay tür yalnızca gerekçeli mi (C15.11–C15.14)? FİZİK DENETİMİ bloğu yazıldı mı (C21.9)?
 
 </son-hatirlatma>

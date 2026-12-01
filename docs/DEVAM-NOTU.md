@@ -1,6 +1,6 @@
 # Devam notu: son durum ve sıradaki işler
 
-> Güncelleme: 2026-12-01. Yeni bir sohbette önce bunu, sonra `CLAUDE.md`'yi oku. Ayrıntılı yol haritası `docs/GELISTIRME-PLANI.md`'de.
+> Güncelleme: 2026-12-01 (akşam). Yeni bir sohbette önce bunu, sonra `CLAUDE.md`'yi oku. Ayrıntılı yol haritası `docs/GELISTIRME-PLANI.md`'de.
 
 ## 1. Proje bir bakışta
 
@@ -31,10 +31,13 @@ Değişmez kısıtlar (CLAUDE.md'de de var):
 | Sırlar | ✅ `TELEGRAM_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `KOPRU_GH_TOKEN`, `TELEGRAM_CHAT_ID` eklendi. Not: kopru ilk kez `TELEGRAM_CHAT_ID`'den önce çalışmıştı, Worker sahibi tanımıyordu ("Sohbet kimliğin…" cevabı); 2026-12-01 akşamı yeniden çalıştırıldı |
 | Actions → Telegram bildirimi | ✅ `ilk-deneme` provasında `telegram.py` adımları hatasız; kullanıcının mesajları aldığını teyit etmesi bekleniyor |
 | Kural dosyaları sürüm 2 | ✅ yazıldı; `ilk-deneme` yeni senaryo biçimiyle hattan yeşil geçti |
+| **İlk gerçek film (T7, tur 1)** | ✅ `isiga-dogru` (watercolor, 15 sn): GPT `.film.md` dosyası verdi, kullanıcı bota attı, prova ilk turda yeşil, doğrulama 0 hata 0 uyarı. Kullanıcı bulguları: ışık–lamba uyuşmuyor, tekne fiziğe aykırı, sesler yapay → kurallar sürüm 3 |
+| Telegram belge (dosya) yolu | ✅ 2026-12-01: `isiga-dogru.film.md` → `gelen/` → prova |
 
 **Henüz denenmeyenler:**
-- ChatGPT Free'de yeni kurallarla baştan sona bir film (kullanıcı yapacak).
-- Telegram'dan 📋 Yapıştır ile gerçek bir gönderim.
+- Sürüm 3 kurallarıyla GPT'nin `isiga-dogru` r02'si (FZ tablosu, `benzet()`, doğal ses) — T7 tur 2.
+- Yeni ses türleri (`sicrama`, `amb:akinti`, `amb:yagmur` + `yuzey: 'su'`, `uzak`) Actions'ta; yerelde scipy yok, denenemedi.
+- Telegram'dan 📋 Yapıştır ile gerçek bir gönderim: masaüstü Telegram'da düğme çalışmadı (betik Telegram kurulum satırında duruyordu). Sayfa sürümü 3 (`e0948e3`) yazıldı ama **kopru henüz yeniden çalıştırılmadı** (yayında sürüm 2).
 - **🎬 Finali üret** düğmesi.
 - `/paket`, `/durum` komutları.
 - 50 MB'ı aşan video.
@@ -60,18 +63,25 @@ Değişmez kısıtlar (CLAUDE.md'de de var):
    - `katalog.py`'de Issue formu seçeneklerinde düşen boşluk ("slug —Ad") düzeltildi.
    - `rapor.py` HATA RAPORU metni §20 biçimine uyarlandı.
 
+## 3b. 2026-12-01 akşam oturumu
+
+1. **Köprü:** kopru `TELEGRAM_CHAT_ID`'siz kurulmuştu, yeniden çalıştırıldı. Mini App'e görünür 🚀 Gönder, açık hata mesajları, `no-store`, menü adresinde `?v=<sha>`; sayfa sürümü 3 (Telegram çağrıları `try` içinde, MainButton yok).
+2. **Kurallar sürüm 3** (kullanıcının `isiga-dogru` geri bildirimi):
+   - SENARYO: ÇEKİRDEK kural 13–14; S8.13; S9.11–S9.14 (doğal ses); S11.8; yeni **§18 Fizik ve mantık denetimi** (P1–P12 ilkeleri, S18.1–S18.6, örnek FZ tablosu); Ek A'ya `ses_stili` alanı ve "Fizik ve mantık denetimi" tablosu.
+   - KOD: ÇEKİRDEK kural 16–18; §15.8 doğal ses (C15.11–C15.14); C19.4; C20.4 artık ZORUNLU (`.film.md` dosyası); teslime FİZİK DENETİMİ bloğu; yeni **§21** (C21.1–C21.9: `ISIK` tek kaynak, yansıma, `benzet()` sabit adımlı benzetim, `suY`/`akis`/tekne örneği). §21 kodu Node'da denendi: geri gitme yok, belirlenimci.
+   - `PROJE-TALIMATI.md` güncellendi (1355 karakter).
+3. **Hat:** `ses.py` — `damla` fiziksel model (çarpma + sıçrama + kabarcık, her olay farklı, `buyuk`), yeni `sicrama`, `amb:akinti`, `amb:yagmur` `yuzey: 'su'`, her türde `uzak`. `dogrula.py` — yeni türler; **E21** (FZ tablosu yok, uyarı), **E22** (yapay ses + `ses_stili` doğal, uyarı).
+4. Masaüstü `ChatGPT-film/` güncellendi; `ESKI-SOHBETE-YAPISTIR.txt` GPT'ye r02 isteği.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
-1. **Kullanıcının ilk gerçek filmi:**
-   - ChatGPT projesi kurulur: 2 dosya + talimat.
-   - 15–20 sn'lik 🟢 bir film yazdırılıp Telegram'dan gönderilir.
-   - Sonuç izlenir: ilk turda yeşil mi, kaç düzeltme turu gerekti, hangi hata kodları çıktı, GPT kuralları izledi mi (ÇEKİRDEK, aşamalar, KOD PLANI, `KAMERA`).
-   - Bu, GELISTIRME-PLANI'ndaki **T7 LLM uyum deneyi**dir. Bulgular kurallara işlenir.
-2. Telegram'da denenmeyen yollar: Finali üret, `/paket`, `/durum`, 📋 Yapıştır'da çok parçalı cevap.
-3. Kullanıcının sorduğu **çoklu kullanıcı**: arkadaşları da botu kullanabilsin. Şu an bot tek sahipli.
+1. **T7 tur 2:** kullanıcı yeni dosyaları ChatGPT projesine yükler, `ESKI-SOHBETE-YAPISTIR.txt`'yi eski sohbete yapıştırır, r02'yi bota atar. Bak: FZ tablosu var mı, `benzet()` ve `ISIK` kullanılmış mı, E21/E22 çıktı mı, ses doğal mı.
+2. Mini App sayfa sürümü 3'ü yayına al (Actions › kopru) ve masaüstü/telefon Yapıştır'ı dene.
+3. Telegram'da denenmeyen yollar: Finali üret, `/paket`, `/durum`, 📋 Yapıştır'da çok parçalı cevap.
+4. Kullanıcının sorduğu **çoklu kullanıcı**: arkadaşları da botu kullanabilsin. Şu an bot tek sahipli.
    - Gerekenler: izinli kimlik listesi; sonucun gönderene gitmesi (teslim dosyasına `telegram_chat` alanı, `issue_al` çıktısı, `telegram.py` hedefi); film kimliği çakışması.
    - Uyarılması gerekenler: repo herkese açık, tüm kullanıcılar kullanıcının Actions süresini ve token'ını paylaşır.
-4. GELISTIRME-PLANI Faz 1–2: puan kartı (T6), `testler/` + `test.yml` regresyonu (T2), `ortak/kamera.js` vb., `/animatik`, hazır sahne şablonları ve `.film.json` (GPT'nin önerisi).
+5. GELISTIRME-PLANI Faz 1–2: puan kartı (T6), `testler/` + `test.yml` regresyonu (T2), `ortak/kamera.js` vb., `/animatik`, hazır sahne şablonları ve `.film.json` (GPT'nin önerisi).
 
 ## 5. Bilinen tuzaklar (bu oturumda öğrenilenler)
 

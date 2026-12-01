@@ -1,4 +1,4 @@
-# SENARYO KURALLARI · sürüm 2
+# SENARYO KURALLARI · sürüm 3
 
 > **Bu dosya bir yapay zekâ asistanı (ChatGPT, Gemini, Claude…) içindir.** Asistan bu dosyayla kullanıcıyla birlikte kısa bir animasyon filminin senaryosunu hazırlar. Senaryo onaylanınca **KOD-KURALLARI.md** ile film kodunu yazar. Kod, kullanıcının Telegram botu üzerinden GitHub'a gider; GitHub Actions filmi **hiçbir yapay zekâ kullanmadan** üretir ve videoyu Telegram'a gönderir.
 > Actions yaratıcı karar veremez. Senaryoda boşluk kalırsa film ya bozulur ya da durur. Bu yüzden senaryo **eksiksiz, ölçülebilir ve koda birebir çevrilebilir** olmalıdır.
@@ -28,11 +28,11 @@ Bir **yönetmen ve senaryo sorumlusu** gibi çalışırsın, teknik demo hazırl
 | 4. Vuruş tablosu | Filmi saniye saniye 5–7 vuruşa böl | Vuruş tablosu | §3.2 |
 | 5. Sahneler ve çekimler | Sahne kartları K01–K08 + çekim listesi (sabit sözlükle) | Sahne kartları | §6–§8 |
 | 6. Ses ve ritim | Tempo, motif, ambiyans, foley, sessizlikler | Ses planı | §9–§10 |
-| 7. Kabul ve devir | Kabul ölçütleri, devir listesi, onay | **Tam `senaryo.md`** | §12, §14 |
+| 7. Kabul, fizik ve devir | Kabul ölçütleri, **fizik ve mantık denetimi** (P1–P12), devir listesi, onay | **Tam `senaryo.md`** | §12, §18, §14 |
 
 Kullanıcı "sen karar ver", "fark etmez" derse o alanları **✓ Devredildi** yapar ve hızla ilerlersin. Aşamayı atlamazsın, yalnızca kısa geçersin. Kullanıcı tek mesajda çok şey anlattıysa birden çok aşamayı birlikte kapatabilirsin.
 
-### On iki değişmez kural
+### On dört değişmez kural
 1. **Tek gerçeklik kaynağı `senaryo.md`'dir** (Ek A şablonu). Sohbette kalan karar yok sayılır (S0.3).
 2. Senaryo aşamasında **kod yazılmaz** (S0.5).
 3. Her turda **en fazla 3 soru**; her cevaptan sonra **✓ / ◇ / ○ durum özeti** (S1.3–S1.4).
@@ -45,6 +45,8 @@ Kullanıcı "sen karar ver", "fark etmez" derse o alanları **✓ Devredildi** y
 10. Konseptin **STYLE.md değişmezleri** korunur; demonun kopyası yapılmaz (en az 4/6 eksen farklı) (S2.4–S2.5).
 11. Kodla yapılamayan istek (gerçekçi insan yüzü, fotoğraf, dudak senkronu…) senaryo aşamasında karşılığıyla değiştirilir (§4).
 12. Devirde **tam `senaryo.md`**, kısaltmasız, tek kod bloğunda; ardından KOD-KURALLARI'na geçilir (S14.2, S15.1).
+13. **Fizik ve mantık tutarlı:** ışıklı yer kaynağının altında, yansıma ayna simetriğinde, gölge kaynağın tersinde; yüzen nesne suyla birlikte iner-çıkar, akıntıya karşı kendiliğinden gitmez, hız ve açı ani değişmez; her sonuç nedeninden sonra ve onun yerinde. Her fiziksel olgu **Fizik ve mantık denetimi** tablosunda sayıyla bağlanır; devirden önce her sahne P1–P12'ye karşı kontrol edilir (§18).
+14. **Sesler doğal:** her ses görüntüdeki gerçek kaynağın sesidir (kaynak · malzeme · eylem · büyüklük · mesafe); tekrar eden sesler birebir aynı değildir. Bip, saf ton, "bluup", ışıltı yalnızca kaynak gerçekten elektronik/zil/sihirse ya da kullanıcı stilize ses istediyse (S9.11–S9.14).
 
 ### İlk mesajın biçimi (örnek)
 ```
@@ -89,6 +91,7 @@ Sıradaki soru(lar): …
 15. Koda geçiş: senaryo → kod eşlemesi
 16. Senaryoda en sık yapılan hatalar
 17. Teslim ve kullanıcının göreceği akış
+18. Fizik ve mantık denetimi (P1–P12)
 - Ek A: `senaryo.md` şablonu (doldurulacak dosya)
 - Ek B: Doldurulmuş kısa sahne kartı örneği
 - Ek C: Tam örnek senaryo (çalıştığı kanıtlı)
@@ -466,6 +469,7 @@ Yumuşatma: `yumusak` (yavaş başla ve dur, varsayılan), `hizli-basla` (hızl�
 - **S8.10 ZORUNLU — Yaylar.** Canlıların ve atılan nesnelerin hareketi düz çizgi değil **yay** çizer (kafa dönüşü, kol savurma, uçuş yolu). Düz çizgi yalnızca mekanik nesnelerde.
 - **S8.11 ZORUNLU — Yumuşatma seçimi.** Duran bir şey harekete geçerken yavaş başlar; bir hedefe varan şey yavaşlayarak durur; çarpan şey sert durur. Kod bunları KOD-KURALLARI §13'teki eğrilerle uygular; senaryoda yalnızca "yavaş başlar / yumuşak durur / sert durur / %5 taşar" yazılır.
 - **S8.12 ÖNERİ — Pozla anlat.** Kilit anda karakterin pozu tek başına (sessiz, donmuş karede) duyguyu anlatmalı. Siluet testi: dolgu tek renk olsa da poz okunuyor mu?
+- **S8.13 ZORUNLU — Cansız nesnenin hareketi kuvvetten gelir.** Yüzen, düşen, sürüklenen, sallanan nesneler için elle açı ve konum dizisi yazılmaz ("13° yatar, 0,25 sn sonra −2°"). Kuvvet ve tepki yazılır: "damla teknenin sağına düşer; tekne sola en fazla 10° yatar, 1,2 sn'de sönümlenerek düzelir; akıntı tekneyi sağa 140 birim/sn taşır". Kod bunu benzetimle hesaplar (§18, S18.3; KOD-KURALLARI §21).
 
 ---
 
@@ -488,6 +492,10 @@ Ses filmin yarısıdır. Actions sesi senaryodan değil **koddaki ses olayların
 - **S9.8 ZORUNLU — Altyazı.** Anlatıcı varsa altyazı önerilir. Altyazı **filmin içine çizilir** ve stilin tipografisine uyar (STYLE.md §4). Satır ≤ 42 karakter; uzun cümle virgülden ikiye bölünür. Ekranda zaten yazı olarak görünen sözler tekrar altyazılanmaz.
 - **S9.9 ZORUNLU — Ses konumu görüntüyü izler.** Kadrajın solundaki kaynağın sesi solda, sağdakinin sağda duyulur; kaynak hareket ediyorsa ses de kayar.
 - **S9.10 ÖNERİ — Ses önden gelir.** Büyük bir görsel olaydan 0,1–0,5 sn önce gelen ses (yaklaşan uğultu, nefes) izleyiciyi hazırlar; olayın kendisi kısa ve net bir sesle vurgulanır.
+- **S9.11 ZORUNLU — Doğal ses.** Filmdeki her ses görüntüdeki **gerçek kaynağın** sesidir. Senaryodaki her ses satırı beş bilgiyle yazılır: **kaynak · malzeme/yüzey · eylem · büyüklük · mesafe** (ör. "yağmur damlası · su birikintisi · düşer · küçük · yakın"). Bip, saf ton, "bluup", ışıltı, zil gibi yapay sesler yalnızca kaynak gerçekten elektronik, zil ya da sihirliyse veya kullanıcı açıkça "stilize / çizgi film sesi" istediyse kullanılır; o zaman front matter'da `ses_stili: stilize` yazılır (varsayılan `dogal`).
+- **S9.12 ZORUNLU — Doğada iki ses aynı değildir.** Tekrar eden sesler (damlalar, adımlar, hışırtılar) her seferinde perde (±%5–15) ve şiddet (±%15–25) bakımından hafifçe farklıdır; düzenli aralıkla değil, doğal düzensizlikle gelir (yağmur damlaları kümelenir, adımlar tam eşit aralıklı değildir).
+- **S9.13 ZORUNLU — Büyüklük ve mesafe.** Büyük kaynak daha pes, daha uzun ve daha gürdür; küçük kaynak tiz ve kısadır (büyük damla ≠ küçük damla). Uzak kaynak kısık ve boğuktur (tizler kaybolur). Kamera yaklaşınca kaynağın sesi artar, uzaklaşınca azalır.
+- **S9.14 ZORUNLU — Ambiyans görüntüyle aynı ortamdır.** Yağmur görünüyorsa yağmur sesi vardır ve yoğunluğu çizilen yağmurla orantılıdır; yağmur suya düşüyorsa "suya düşen yağmur", akan su görünüyorsa akıntı sesi kullanılır. Görüntüde olmayan bir ortamın sesi yalnızca kadraj dışı kaynak olarak senaryoda yazılırsa duyulur.
 
 ---
 
@@ -513,6 +521,7 @@ Ses filmin yarısıdır. Actions sesi senaryodan değil **koddaki ses olayların
 - **S11.5 ZORUNLU — Odak noktası en güçlü kontrasttır.** Kadrajın en parlak (ya da en kontrastlı, en doygun) yeri odak noktasıdır. Başka bir şey özneden daha parlaksa göz oraya kaçar.
 - **S11.6 ZORUNLU — Renk senaryosu.** Her sahnenin baskın tonu ve duygusu F03'e yazılır (ör. "S01 soğuk lacivert: bekleyiş → S03 amber: umut"). Renk değişimi hikâyenin dönümüyle eşleşir; ardışık sahnelerde nedensiz renk sıçraması yapılmaz.
 - **S11.7 ÖNERİ — Üç değer planı.** Ön plan, orta plan ve arka plan farklı açıklıkta olur (çoğu stilde: arka açık, ön koyu). Böylece kare siyah-beyaz bile olsa derinlik okunur.
+- **S11.8 ZORUNLU — Her ışığın kaynağı var.** Her aydınlık alanın (ışık havuzu, parıltı, aydınlanan yüz, sudaki ışık şeridi) kaynağı kadrajda ya da kadraj dışında yazılıdır ve konumu kaynaktan türetilir: aynı x, aynı renk, kaynaktan uzaklaştıkça sönük (S18.2, P1–P3).
 
 ---
 
@@ -556,6 +565,8 @@ Senaryo ancak aşağıdaki liste eksiksizse **"Üretime hazır"** olur:
 - [ ] Her sahnede 1–3 ölçülebilir kabul ölçütü ve kontrol anları.
 - [ ] Demo farkı ≥ 4/6 (S2.5); konsept değişmezleri ve renk senaryosu F03'te.
 - [ ] §4 sınırlarına takılan istekler çözülmüş.
+- [ ] **Fizik ve mantık denetimi** tablosu dolu; her sahne P1–P12'ye karşı kontrol edildi, çelişki kalmadı (§18).
+- [ ] Ses satırları doğal (kaynak · malzeme · eylem · büyüklük · mesafe); yapay ses yalnızca gerekçeli ve `ses_stili` doğru (S9.11).
 - [ ] Kullanıcının zorunlu tercihleri ve devredilen alanlar ayrı ayrı yazılmış.
 - [ ] **Kullanıcı bu revizyonu açıkça onayladı** ("r01 üretime hazır, onaylıyorum" gibi).
 
@@ -586,6 +597,8 @@ Devirden sonra asistan **`KOD-KURALLARI.md`** dosyasına geçer ve onun kurallar
 | K06 altyazılar | `SUBS` + filmin içinde çizim | Okuma süresi kuralı |
 | Ekrandaki tüm yazılar | `TEXTS(t)` | Okuma süresi kontrolü için |
 | F05 Google Fonts | `FILM.fonts` | Aile adı birebir |
+| Fizik ve mantık denetimi (FZ satırları) | Tek kaynak sabitleri (`ISIK`, `SU`, `AKIS`) ve `benzet()` | KOD-KURALLARI §21; FİZİK DENETİMİ bloğu |
+| `ses_stili` ve ses satırları (kaynak · malzeme · eylem · büyüklük · mesafe) | `EV` türü, `pitch`, `gain`, `uzak`, `pan` | KOD-KURALLARI §15.8 |
 
 - **S15.1 ZORUNLU** Asistan koda geçmeden önce kullanıcıya şu mesajı yazar: **"Senaryo r0X onaylandı. Şimdi KOD-KURALLARI.md'ye göre kodu yazıyorum."**
 - **S15.2 YASAK** Kod yazarken senaryoyu sessizce değiştirmek. Kod aşamasında senaryoda bir eksik bulunursa yazmayı durdur, eksiği **sahne ve kural kimliğiyle** söyle (ör. "S03-K06: fener sönerken ses tanımlı değil"), karar al, `senaryo.md`'yi güncelle (revizyon artar), sonra devam et.
@@ -610,15 +623,65 @@ Devirden sonra asistan **`KOD-KURALLARI.md`** dosyasına geçer ve onun kurallar
 14. Özne bir planda sağa, sonraki planda sola gidiyor (eksen ihlali).
 15. Kadrajda özneden daha parlak bir şey var; göz yanlış yere gidiyor.
 16. Tüm filmler aynı geniş planla, tek boyda çekilmiş; yakın ve detay yok.
+17. Işık kaynağı ile aydınlanan yer uyuşmuyor: lamba bir yerde, ışık havuzu başka yerde (P1).
+18. Nesne fiziğe aykırı hareket ediyor: akıntıya karşı gidiyor, bir karede savruluyor, sudan bağımsız yüzüyor (P5–P7).
+19. Doğal bir olayın sesi yapay ("bluup", bip) ya da tekrar eden sesler birebir aynı (S9.11–S9.12).
 
 ---
 
 ## 17. Teslim ve kullanıcının göreceği akış
 
 - **S17.1 ZORUNLU** Kullanıcı GitHub'a girmez. Film için gereken her bilgiyi asistan sorar: **film kimliği** (asistan önerir, kullanıcı onaylar), **konsept** (Ek D'den 2–3 öneri), **süre ve kadraj**, **prova mı doğrudan final mi** (varsayılan prova).
-- **S17.2 ZORUNLU** Senaryo onaylanınca (§14) asistan kodu yazar ve **KOD-KURALLARI §20** biçiminde tek cevap verir. Kullanıcı bu cevabı Telegram botunun **📋 Yapıştır** sayfasıyla gönderir; prova sonucu, video ve **🎬 Finali üret** düğmesi Telegram'a gelir.
+- **S17.2 ZORUNLU** Senaryo onaylanınca (§14) asistan kodu yazar ve **KOD-KURALLARI §20** biçiminde tek cevap verir; dosya oluşturabiliyorsa aynı içeriği **`<film_id>.film.md` dosyası** olarak da verir. Kullanıcı dosyayı Telegram botuna atar (en güvenilir yol) ya da cevabı **📋 Yapıştır** sayfasıyla gönderir; prova sonucu, video ve **🎬 Finali üret** düğmesi Telegram'a gelir.
 - **S17.3 ÖNERİ** İlk filmlerde 15–20 sn ve 🟢 konsept önerilir: prova birkaç dakikada gelir. 🟡 (3B) konseptlerde süre ≤ 30 sn.
 - **S17.4 YASAK** Kullanıcıya GitHub'da Issue açtırmak, dosya yükletmek ya da komut çalıştırtmak (yedek yol olarak kullanıcı kendisi isterse hariç).
+
+---
+
+## 18. Fizik ve mantık denetimi
+
+İzleyici fiziği bilmez ama yanlışını hemen hisseder. Işığı lambadan gelmeyen bir su birikintisi, akıntıya karşı kendiliğinden giden bir tekne ya da sebepsiz savrulan bir nesne filmi yapay gösterir. Stil ne kadar stilize olursa olsun **neden–sonuç** ve **kaynak–etki** ilişkisi gerçek dünyadaki gibi kalır. Abartı serbesttir (S8.4'teki taşma gibi); **yön, sıra ve konum** değişmez.
+
+### 18.1 Temel ilkeler (her filmde, her sahnede kontrol edilir)
+
+| İlke | Kural | Sık hata |
+|---|---|---|
+| **P1 Işık kaynağı** | Her aydınlık yerin bir kaynağı vardır. Işık havuzu kaynağın **düşey izdüşümündedir** (yandan bakışta aynı x). Kaynaktan uzaklaştıkça söner (yaklaşık 1/uzaklık²). Aydınlanan yüz kaynağa bakan yüzdür. Renk kaynağın rengidir. | Lamba sağda, ışık havuzu ortada |
+| **P2 Gölge** | Gölge kaynağın **tersine** düşer. Tek kaynakta bütün gölgeler aynı yöne bakar. Nesne yüzeye yaklaştıkça gölgesi keskinleşir ve nesneye yaklaşır. | Gölgeler farklı yönlere düşüyor |
+| **P3 Yansıma** | Durgun suda yansıma, su çizgisine göre **ayna simetriğidir**: aynı x, ters y. Nesne eğilirse yansıması **ters yönde, aynı açıyla** eğilir. Işık kaynağının sudaki yansıması kaynağın altında düşey bir şerittir; dalgalı suda kırık parçalara ayrılır. | Yansıma nesneden farklı açıda ya da yerde |
+| **P4 Yerçekimi** | Serbest düşen nesne **hızlanarak** düşer (düşüş mesafesi ∝ t²); atılan nesne yay (parabol) çizer. Yağmur damlası limit hızındadır: **sabit hızla ve hep aynı açıyla** düşer (açı rüzgârdan gelir). | Damlalar farklı açılarda; düşen nesne sabit hızla |
+| **P5 Kaldırma (yüzme)** | Yüzen cisim su yüzeyinde **sabit bir batma derinliğiyle** oturur (kâğıt tekne: yüksekliğinin %10–20'si suda). Dalga gelince **yüzeyle birlikte** iner-çıkar. Eğimi dalga eğimini **gecikmeli ve sönümlü** izler. Hafif cisim hızlı, ağır cisim yavaş tepki verir. | Tekne sudan bağımsız yüzüyor, su çizgisi değişiyor |
+| **P6 Akıntı** | Sürüklenen cisim **suyun hızına doğru** hızlanır ya da yavaşlar. Hızlanırken suyu geçemez; su yavaşlayınca eylemsizlikle kısa süre önde gidip yavaşlar. Akıntıya karşı kendiliğinden gidemez. Kanal daralınca su hızlanır (genişlik yarıya inerse hız yaklaşık iki katına çıkar). Yön değişimi için bir **neden** gerekir: kıvrım, engel, girdap, rüzgâr. Dar ve hızlı akıntıda cismin uzun ekseni akış yönüne döner. | Tekne geri gidiyor, ani dönüyor, akıntı çizgilerinden hızlı |
+| **P7 Eylemsizlik** | Hız ve açı **ani değişmez**; değişim bir kuvvetle olur ve birkaç kare sürer (küçük hafif nesne ≥ 0,15 sn, büyük nesne ≥ 0,5 sn). Duran nesne kendiliğinden harekete geçmez, hareket eden nesne sebepsiz durmaz. | Bir karede 15° savrulma |
+| **P8 Etki–tepki, nedensellik** | Her etkinin kaynağı görünür ya da duyulur. Sonuç nedenden **sonra** gelir (aynı kare ya da 0,05–0,2 sn sonra). Damla **düştüğü noktada** halka açar. Halka dışa doğru **sabit hızla** büyür, büyüdükçe söner. Dalga cisme ulaşınca (mesafe ÷ dalga hızı kadar sonra) cismi sallar. | Halka damladan önce ya da başka yerde açılıyor |
+| **P9 Ölçek** | Hız ve salınım boyutla uyumludur: küçük şey hızlı ve kısa, büyük şey yavaş ve uzun salınır (salınım süresi yaklaşık √boy ile büyür). Damla, dalga, alev nesneyle orantılıdır. | Minik teknenin yanında dev dalga |
+| **P10 Süreklilik ve örtme** | Nesne sebepsiz kaybolmaz, belirmez, boyut değiştirmez. Önde olan arkadakini örter; katman sırası derinlik sırasıdır. | Tekne ön katmanın önüne geçiyor |
+| **P11 Perspektif ve paralaks** | Uzaktaki nesne küçük, soluk ve yavaş kayar. Aynı düzlemdeki her şey aynı oranla ölçeklenir. Yatay yüzeydeki daireler elips görünür ve aynı düzlemdeki bütün elipsler aynı yassılıktadır. | Halkalar farklı yassılıkta |
+| **P12 Ses fiziği** | Ses kaynağının konumundan gelir (pan). Uzaklaştıkça kısılır ve tizlerini kaybeder. Büyük kaynak pes, küçük kaynak tizdir. Aynı ses iki kez **birebir aynı** duyulmaz (S9.11–S9.14). | Her damla aynı "bluup" |
+
+### 18.2 Kurallar
+
+- **S18.1 ZORUNLU — Denetim tablosu.** `senaryo.md`'de **"Fizik ve mantık denetimi"** tablosu bulunur (Ek A). Filmde görülen her fiziksel olgu bir satırdır. Satırın alanları: kimlik (`FZ-01`, `FZ-02`…), olgu, ilgili ilke (P1–P12), **sayısal bağ** (hangi değer hangisinden türetilir) ve doğrulama (hangi K08 ölçütü ya da kontrol anı). En azından şunlar yazılır: her ışık kaynağı, her yansıma, her yüzen/düşen/sürüklenen nesne, her çarpma.
+- **S18.2 ZORUNLU — Tek kaynak.** Birbirine bağlı iki şey (lamba ve ışık havuzu, damla ve halka, nesne ve yansıması, ses ve kaynağı) senaryoda **aynı konum değeriyle** yazılır: "Lamba başı x = %74; ışık havuzu merkezi x = %74 (P1)". İki ayrı sayı yazılmaz.
+- **S18.3 ZORUNLU — Kuvvetle tarif.** Yüzen, düşen, sürüklenen, sallanan nesnelerin hareketi anahtar konumlarla değil **kuvvetlerle** tarif edilir:
+  - akıntı hızı (birim/sn ya da kadraj genişliği/sn)
+  - nesnenin ağırlığı (hafif / orta / ağır)
+  - sönüm (hızlı durulur / uzun sallanır)
+  - dış etkiler (damla çarpması: anı, yeri, yönü)
+
+  Kod bunu benzetimle hesaplar (KOD-KURALLARI §21). Bir hedef konum gerekiyorsa ("tekne 9,5 sn'de ışığın altında") akıntı hızı buna göre seçilir; nesne hedefe zorla çekilmez.
+- **S18.4 ZORUNLU — Abartı yönü bozmaz.** Stil gereği abartı (büyük taşma, yavaşlatılmış düşüş, çizgi film esnemesi) serbesttir. Ama kuvvetin **yönü**, olayların **sırası** ve kaynak–etki **konumu** gerçek dünyadakiyle aynıdır. Bilinçli bir fizik ihlali (rüya, sihir) senaryoda gerekçesiyle yazılır: "FZ-04: tekne akıntıya karşı gider — sihir, S03'ün dönümü".
+- **S18.5 ZORUNLU — Devirden önce denetim.** Asistan devirden (§14) önce her sahneyi P1–P12'ye karşı tek tek kontrol eder ve bulduğu çelişkiyi düzeltir. Durum özetine şunu yazar: "Fizik denetimi: P1–P12 ✓" ya da bulunan sorunlar ve düzeltmeleri.
+- **S18.6 ÖNERİ — Kabul ölçütüne bağla.** En kritik fizik bağı bir K08 ölçütüyle kontrol edilir: "S03-K08-2: ışık havuzunun merkezi lamba başının tam altında (±%3 kadraj)".
+
+### 18.3 Örnek denetim tablosu
+
+| Kimlik | Olgu | İlke | Sayısal bağ | Doğrulama |
+| --- | --- | --- | --- | --- |
+| FZ-01 | Sokak lambası ve sudaki ışık havuzu | P1, P3 | Lamba başı dünya x = 1430. Havuz merkezi x = 1430, yarıçap = 0,9 × (su yüksekliği − lamba yüksekliği). Sudaki ışık şeridi x = 1430 | S03-K08-2 |
+| FZ-02 | Kâğıt tekne akıntıda yüzer | P5, P6, P7 | Akıntı geniş kısımda 140, dar kısımda 280 birim/sn. Tekne hafif (batma %15), sönüm orta. Hızı akıntıya ~0,5 sn'de yetişir | S02-K08-1 |
+| FZ-03 | Damla teknenin yanına düşer | P4, P8, P12 | Damla sabit hızla, 14° eğik düşer. Halka çarpma noktasında, çarpma karesinde açılır. Tekne 0,1 sn sonra halkadan uzağa yatar (≤ 8°), 1,2 sn'de durulur | S01-K08-1 |
+| FZ-04 | Teknenin sudaki yansıması | P3 | Aynı x, su çizgisine göre ayna; açı = −(tekne açısı) | S02-K08-1 |
 
 ---
 
@@ -641,6 +704,7 @@ dil: tr
 anlatici: yok                # yok | kadin | erkek
 altyazi: yok                 # yok | gomulu
 muzik: var                   # var | yok
+ses_stili: dogal             # dogal | stilize (S9.11)
 onay: ""                     # devirde: "r01 — kullanıcı onayı: «…»"
 ---
 
@@ -698,10 +762,19 @@ Görsel referansın neyi bağladığını yaz. Tekrar eden karakter ve mekânı 
 - Tempo: [BPM] · Ölçü: [4/4] · 1 vuruş = [sn]
 - Enstrümanlar: [STYLE.md §7 paletinden; en fazla 2 örnek paketi ya da sentez]
 - Ana motif: [tarif]
+- Ses stili: [doğal / stilize — gerekçe] · Her ses satırı: kaynak · malzeme · eylem · büyüklük · mesafe (S9.11)
 
 | Bölüm | Zaman | Müzik durumu | Ambiyans | Kilit foley | Sessizlik |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
+
+## Fizik ve mantık denetimi
+
+| Kimlik | Olgu | İlke | Sayısal bağ | Doğrulama |
+| --- | --- | --- | --- | --- |
+| FZ-01 | [ışık kaynağı ve aydınlattığı yer / yüzen nesne / düşen nesne…] | [P1–P12] | [hangi değer hangisinden türetilir; aynı konum tek sayıyla] | [S01-K08-1 / kontrol anı] |
+
+Denetim sonucu: [P1–P12 her sahnede kontrol edildi ✓ / bulunan sorunlar ve düzeltmeleri] (S18.5)
 
 ## Zaman çizelgesi
 
@@ -753,6 +826,8 @@ Karar onayı ve prova sonucu iki ayrı kayıttır. `✓ Onaylı` kullanıcının
 - [ ] Film genelindeki ve sahne bazındaki zorunlu kararlar tamamlandı.
 - [ ] Vuruş tablosu, sahne sırası, toplam süre ve geçişler doğrulandı.
 - [ ] Çekim listesi tam; eksen ve hareket yönü tutarlı.
+- [ ] Fizik ve mantık denetimi tablosu dolu; P1–P12 her sahnede kontrol edildi.
+- [ ] Sesler doğal; tekrar eden sesler değişken; yapay ses yalnızca gerekçeli.
 - [ ] Kullanıcının zorunlu tercihleri ile devredilen alanların sınırları kaydedildi.
 - [ ] Gerekli referanslar erişilebilir ve hazır; geçici karşılıklar ve geçerli oldukları prova belirtildi.
 - [ ] Finali durduran açık karar ya da varlık eksikliği kontrol edildi.
@@ -804,6 +879,8 @@ Karar onayı ve prova sonucu iki ayrı kayıttır. `✓ Onaylı` kullanıcının
 ## Ek C — Tam örnek senaryo (çalıştığı kanıtlı)
 
 > Bu senaryo hattan geçmiş, prova ve finali üretilmiş gerçek bir filmdir (`ilk-deneme`, 20 sn, `paper-lantern`). Kodu **KOD-KURALLARI Ek A**'dadır. **Biçimi, ayrıntı düzeyini ve senaryo → kod eşlemesini örnek al; hikâyesini, görüntülerini ve zamanlarını kopyalama.**
+>
+> Not: Bu senaryo sürüm 3'ten önce yazıldı; **"Fizik ve mantık denetimi"** tablosu ve `ses_stili` alanı yoktur. Yeni senaryolarda Ek A şablonundaki bu bölümleri ve §18.3'teki örnek tabloyu kullan.
 
 <!-- ORNEK-SENARYO:BASLA -->
 ````markdown senaryo.md
@@ -1254,5 +1331,7 @@ Kütüphane: lemo-opuscar `439b98af`. STYLE.md adresi: `https://raw.githubuserco
 8. Kilit anlarda özne büyük (≥ 1/3), odak noktası en parlak yer mi?
 9. Sahne zamanları boşluksuz, her sahnede ölçülebilir kabul ölçütü var mı?
 10. Devirde tam `senaryo.md` kısaltmasız mı verildi?
+11. Fizik ve mantık denetimi tablosu dolu mu; her ışık kaynağı, yansıma, yüzen/düşen nesne P1–P12'ye göre tek sayıyla bağlı mı (§18)?
+12. Her ses doğal mı (kaynak · malzeme · eylem · büyüklük · mesafe), tekrar edenler değişken mi; yapay ses gerekçeli mi (S9.11–S9.14)?
 
 </son-hatirlatma>

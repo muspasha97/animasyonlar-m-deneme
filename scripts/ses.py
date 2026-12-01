@@ -54,10 +54,32 @@ def ayak(pitch=1.0, r=None):
     return norm(x)
 
 
-def damla(pitch=1.0, r=None):
-    d = 0.25; tt = t_(d)
-    f = (900 + 1700 * (tt / d) ** 0.5) * pitch
-    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_exp(d, 0.05)
+def damla(pitch=1.0, r=None, buyuk=False):
+    """Suya düşen damla (fiziğe dayalı): çarpma tıkırtısı + kısa sıçrama + hapsolan kabarcığın rezonansı.
+    Kabarcık perdesi sönerken hafifçe yükselir (doğada da böyle); her damla biraz farklıdır (r tohumlu)."""
+    d = 0.2; tt = t_(d); n = len(tt)
+    oyna = 1 + 0.24 * (r.random() - 0.5)
+    f0 = (1050 if buyuk else 1650) * pitch * oyna
+    tau = (0.032 if buyuk else 0.016) * (0.8 + 0.4 * r.random())
+    f = f0 * (1 + 0.4 * (1 - np.exp(-tt / (tau * 1.6))))
+    kabarcik = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt / tau) * (1 - np.exp(-tt / 0.0008))
+    darbe = hp(r.standard_normal(n), 2500) * np.exp(-tt / 0.0025)
+    sicra = bp(r.standard_normal(n), 1500, 9000) * np.exp(-tt / (0.03 if buyuk else 0.012)) * 0.35
+    return norm(0.55 * kabarcik + 0.5 * darbe + sicra)
+
+
+def sicrama(d=0.5, r=None):
+    """Suya düşen/çarpan daha büyük cisim: boğuk gövde + geniş bantlı sıçrama + geri düşen damlacıklar."""
+    tt = t_(d); n = len(tt)
+    zarf = (1 - np.exp(-tt / 0.004)) * np.exp(-tt / (d * 0.3))
+    x = bp(r.standard_normal(n), 500, 7000) * zarf
+    x += lp(r.standard_normal(n), 400) * np.exp(-tt / 0.05) * 0.8
+    for _ in range(int(6 + 10 * d)):
+        s = int((0.05 + r.random() * 0.8) * n)
+        y = damla(0.9 + 0.8 * r.random(), r) * (0.15 + 0.25 * r.random())
+        e = min(n - s, len(y))
+        if e > 0:
+            x[s:s + e] += y[:e]
     return norm(x)
 
 
@@ -103,7 +125,8 @@ KISA = {
     'heartbeat': lambda e, r: sfx.heartbeat(),
     'kagit': lambda e, r: kagit(float(e.get('d', .4)), r),
     'ayak': lambda e, r: ayak(float(e.get('pitch', 1)), r),
-    'damla': lambda e, r: damla(float(e.get('pitch', 1)), r),
+    'damla': lambda e, r: damla(float(e.get('pitch', 1)), r, bool(e.get('buyuk'))),
+    'sicrama': lambda e, r: sicrama(float(e.get('d', .5)), r),
     'cam': lambda e, r: cam(float(e.get('pitch', 1)), r),
     'parilti': lambda e, r: parilti(float(e.get('d', 1.2)), r),
     'nefes': lambda e, r: nefes(float(e.get('d', 1.2)), r),
@@ -129,7 +152,22 @@ def yatak_kanal(tur, d, r, e):
     if tur == 'amb:yagmur':
         x = hp(sur(d, r), 1200)[:n] * 0.25 + lp(sfx.brown(d), 400)[:n] * 0.3
         damlalar = np.zeros(n); idx = r.integers(0, n, int(d * 180)); damlalar[idx] = r.random(len(idx)) * 2
-        return x + bp(damlalar, 2000, 7000) * 0.6
+        x = x + bp(damlalar, 2000, 7000) * 0.6
+        if e.get('yuzey') == 'su':  # su birikintisine/kanala düşen yağmur: seyrek kabarcık sesleri
+            for _ in range(int(d * 22)):
+                s = int(r.random() * max(1, n - SR // 4))
+                y = damla(0.8 + 0.9 * r.random(), r) * (0.08 + 0.18 * r.random())
+                x[s:s + len(y)] += y[:n - s]
+        return x
+    if tur == 'amb:akinti':  # akan su: dere, oluk, kanal (gövde + kabarcıklı gurultu)
+        g = 0.6 + 0.4 * yavas(d, r, 0.5)
+        x = bp(sur(d, r), 200, 2500)[:n] * 0.35 * g + lp(sfx.brown(d), 500)[:n] * 0.4
+        for _ in range(int(d * 35)):
+            s = int(r.random() * max(1, n - SR // 5)); dd = 0.02 + 0.05 * r.random()
+            q = np.arange(int(dd * SR)) / SR; f = (300 + 900 * r.random()) * (1 + 0.6 * q / dd)
+            tane = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * q / dd) ** 2
+            x[s:s + len(tane)] += tane[:n - s] * (0.08 + 0.12 * r.random())
+        return x
     if tur == 'amb:kus':
         x = lp(sfx.brown(d), 300)[:n] * 0.15
         for _ in range(int(d * 0.9)):
@@ -233,13 +271,23 @@ amb = np.zeros((N, 2), np.float32)
 mus = np.zeros((N, 2), np.float32)
 vo = np.zeros((N, 2), np.float32)
 
+def uzaklastir(x, u):
+    """Mesafe (0 yakın … 1 uzak): hava yüksek frekansları yutar, ses kısılır."""
+    if u <= 0:
+        return x
+    return lp(x, 12000 * (1 - u) + 1200 * u) * (1 - 0.6 * u)
+
+
 for i, e in enumerate(meta.get('EV') or []):
     try:
         tp = e.get('type'); t = float(e.get('t', 0)); g = float(e.get('gain', 1)); pan = max(-1, min(1, float(e.get('pan', 0))))
+        u = max(0.0, min(1.0, float(e.get('uzak', 0) or 0)))
         if tp in KISA:
-            add(fol, KISA[tp](e, rng(500 + i)).astype(np.float64), t, g, pan)
+            add(fol, uzaklastir(KISA[tp](e, rng(500 + i)).astype(np.float64), u), t, g, pan)
         elif tp and (tp.startswith('amb:') or tp == 'drone'):
             x = yatak(e, i)
+            if x is not None and u > 0:
+                x = np.stack([uzaklastir(x[:, 0], u), uzaklastir(x[:, 1], u)], 1)
             if x is not None:
                 s = int(t * SR); en = min(N, s + len(x))
                 if en > s:

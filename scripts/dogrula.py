@@ -169,8 +169,10 @@ if meta:
 
 # ---------- EV / MUSIC / VO ----------
 EV_KISA = {'click', 'clack', 'crash', 'whoosh', 'creak', 'thump', 'step', 'ding', 'pop', 'quindar', 'rumble', 'ignite', 'roar',
-           'heartbeat', 'kagit', 'damla', 'cam', 'parilti', 'nefes', 'ayak'}
-EV_YATAK = {'amb:oda', 'amb:ruzgar', 'amb:yagmur', 'amb:kus', 'amb:gece', 'amb:sehir', 'amb:deniz', 'amb:ates', 'drone'}
+           'heartbeat', 'kagit', 'damla', 'sicrama', 'cam', 'parilti', 'nefes', 'ayak'}
+EV_YATAK = {'amb:oda', 'amb:ruzgar', 'amb:yagmur', 'amb:akinti', 'amb:kus', 'amb:gece', 'amb:sehir', 'amb:deniz', 'amb:ates',
+            'drone'}
+EV_YAPAY = {'ding', 'pop', 'quindar', 'parilti', 'drone'}  # sentetik tonlar (C15.11)
 EV = meta.get('EV') or []
 if not isinstance(EV, list):
     H('E11', 'C15.4', 'window.EV bir dizi değil.')
@@ -185,6 +187,17 @@ for i, e in enumerate(EV):
         H('E11', 'C15.4', f'EV[{i}] {tp} için süre (d) gerekli.')
 if meta and not EV:
     W('E11', 'S9.1', 'EV boş: filmde efekt ve ambiyans sesi olmayacak.')
+
+# ---------- fizik denetimi ve doğal ses (E21, E22: uyarı) ----------
+if senaryo and not re.search(r'^\|\s*FZ-\d+\s*\|', senaryo, flags=re.M):
+    W('E21', 'S18.1', 'senaryo.md\'de "Fizik ve mantık denetimi" tablosu (FZ-01, FZ-02…) yok: ışık-kaynak, yansıma, '
+      'yüzme, düşme, akıntı gibi olgular sayıyla bağlanmamış.')
+ses_stili = (fm.get('ses_stili') or 'dogal').lower()
+if not ses_stili.startswith('stilize'):
+    yapay = sorted({str(e.get('type')) for e in EV if e.get('type') in EV_YAPAY})
+    if yapay:
+        W('E22', 'S9.11 / C15.11', f'Yapay ses türleri var ({", ".join(yapay)}) ama ses_stili doğal. Kaynak gerçekten zil, '
+          'elektronik ya da sihirli değilse doğal türle değiştir.')
 
 SYNTH = {'synth:pad', 'synth:bell', 'synth:pluck', 'synth:bass', 'synth:lead', 'synth:kick', 'synth:tick'}
 gercek, paketler = set(), set()
