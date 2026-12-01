@@ -96,26 +96,34 @@ for (const s of anlar) {
 }
 rapor.timing = { ort_ms: Math.round(toplam / Math.max(1, n)), kare: n, w: tw, h: th };
 
-// 6) Determinizm: aynı t, araya başka bir t girdikten sonra tekrar çizilir → piksel piksel aynı olmalı
-if (!rapor.errors.length) {
+// 6) Determinizm: aynı t, araya başka bir t girdikten sonra tekrar çizilir → piksel piksel aynı olmalı.
+//    Önceki hatalar (ör. E20) bu denetimi ENGELLEMEZ: tüm sorunlar tek turda raporlanır. Yalnızca render
+//    çöktüyse (E02) ya da WebGL kaybolduysa (E13) atlanır.
+const olumcul = rapor.errors.some(e => e.kod === 'E02' || e.kod === 'E13');
+let farkli = [];
+if (!olumcul) {
   const zamanlar = [0.37, 0.71, 0.93].map(k => r3(DUR * k));
   const kare = async t => { await ciz(t); return page.screenshot({ type: 'png' }); };
-  const farkli = [];
-  for (const t of zamanlar) {
-    const a = await kare(t);
-    await kare(r3(DUR - t));
-    await kare(0);
-    const b = await kare(t);
-    if (!a.equals(b)) farkli.push(t);
-  }
-  rapor.determinism = { ok: farkli.length === 0, zamanlar, farkli };
-  if (farkli.length) E('E08', 'C5.1–C5.5', `Aynı an iki kez farklı çizildi: t = ${farkli.join(', ')} sn (rastgelelik, birikmiş durum ya da sıfırlanmayan tuval durumu)`);
+  try {
+    for (const t of zamanlar) {
+      const a = await kare(t);
+      await kare(r3(DUR - t));
+      await kare(0);
+      const b = await kare(t);
+      if (!a.equals(b)) farkli.push(t);
+    }
+    rapor.determinism = { ok: farkli.length === 0, zamanlar, farkli };
+    if (farkli.length) E('E08', 'C5.1–C5.5', `Aynı an iki kez farklı çizildi: t = ${farkli.join(', ')} sn (rastgelelik, birikmiş durum ya da sıfırlanmayan tuval durumu)`);
+  } catch (e) { E('E02', 'C5', `determinizm denetimi sırasında: ${String(e.message || e).split('\n')[0]}`); }
+}
+// 7) Casuslar: render sırasında yasak çağrılar (kare çekimleri dahil tüm çizimlerde sayıldı)
+try {
   const c = await page.evaluate(() => { const { aktif, ...k } = window.__casus; return k; });
   rapor.spies = c;
   const ad = { random: 'Math.random', now: 'Date.now', perf: 'performance.now', raf: 'requestAnimationFrame', timeout: 'setTimeout' };
   const yasak = Object.entries(c).filter(([, v]) => v > 0).map(([k, v]) => `${ad[k]} ×${v}`);
   if (yasak.length) (farkli.length ? E : U)('E09', 'C5.1', `render sırasında yasak çağrı: ${yasak.join(', ')}`);
-}
+} catch { /* sayfa kapanmışsa casus okunamaz */ }
 
 await browser.close();
 closeServer();

@@ -22,10 +22,13 @@ if ls "$OUT"/kareler/*.jpg > /dev/null 2>&1; then
       [ -f README.md ] || printf '# Çıktılar\n\nActions tarafından üretilen prova kareleri. Her film bir klasör; her çalışmada yenilenir.\n' > README.md
       git add -A
       git commit -q -m "kareler: $FILM ($ISLEM, run $GITHUB_RUN_ID)" || true
-      if git push -q origin ciktilar; then break; fi
+      if git push -q origin ciktilar; then git rev-parse HEAD > "$OUT/ciktilar.sha"; break; fi
       sleep 4
     done
-  ) && IMG_BASE="https://raw.githubusercontent.com/${REPO}/ciktilar/${FILM}"
+  )
+  # Linkler commit SHA'sıyla verilir: dal adıyla verilen raw linkini CDN dakikalarca önbellekte tutar
+  # (sorgu parametresini yok sayar), düzeltmeden sonra Issue'da eski kareler görünürdü.
+  if [ -s "$OUT/ciktilar.sha" ]; then IMG_BASE="https://raw.githubusercontent.com/${REPO}/$(cat "$OUT/ciktilar.sha")/${FILM}"; fi
   rm -rf "$TMP"
 fi
 

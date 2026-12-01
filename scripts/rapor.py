@@ -105,11 +105,11 @@ if olcutler and img:
     s.append('### 🔍 Kabul ölçütleri\n')
     s.append('| Ölçüt | An | Kare | Koşul |\n|---|---|---|---|')
     for x in olcutler:
-        s.append(f'| `{x["id"]}` | {x["t"]} sn | <img src="{img}/{x["dosya"]}?r={RUN}" width="320"> | {ck.get(x["id"], "")} |')
+        s.append(f'| `{x["id"]}` | {x["t"]} sn | <img src="{img}/{x["dosya"]}" width="320"> | {ck.get(x["id"], "")} |')
     s.append('')
 if img and os.path.isfile(os.path.join(OUT, 'kontak.jpg')):
     s.append('<details><summary>🎞️ Kontak sayfası (her 1–2 sn bir kare)</summary>\n')
-    s.append(f'<img src="{img}/kontak.jpg?r={RUN}" width="100%">\n\n</details>\n')
+    s.append(f'<img src="{img}/kontak.jpg" width="100%">\n\n</details>\n')
 
 if basarili and ISLEM == 'prova':
     s.append('**Sıradaki adım:** Kareler ve video uygunsa bu konuya `/final` yaz. Bir ölçüt tutmuyorsa ölçüt kimliğini ve sorunu sohbetteki yapay zekâya söyle; '
