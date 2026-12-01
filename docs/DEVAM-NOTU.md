@@ -1,0 +1,98 @@
+# Devam notu: son durum ve sıradaki işler
+
+> Güncelleme: 2026-12-01. Yeni bir sohbette önce bunu, sonra `CLAUDE.md`'yi oku. Ayrıntılı yol haritası `docs/GELISTIRME-PLANI.md`'de.
+
+## 1. Proje bir bakışta
+
+Ücretsiz bir film fabrikası. Kullanıcı senaryoyu ve kodu **ChatGPT Free** ile yazar, cevabı **Telegram botuna** yapıştırır. **GitHub Actions** filmi yapay zekâsız üretir (lemo-opuscar kütüphanesiyle), video Telegram'a gelir. Repo: `muspasha97/animasyonlar-m-deneme` (herkese açık).
+
+```
+ChatGPT projesi (2 kural dosyası + proje talimatı)
+  → kullanıcı cevabı kopyalar → Telegram › 📋 Yapıştır (Mini App)
+  → Cloudflare Worker (kopru/) → repo gelen/<zaman>-<film>.film.md
+  → film.yml: issue_al.py dağıtır → uret.sh (kontrol, doğrulama, render, ses, mux)
+  → yayinla.sh (Release + ciktilar dalı) → rapor.py → telegram.py (kontak, rapor, video, düğmeler)
+```
+
+Değişmez kısıtlar (CLAUDE.md'de de var):
+- Kullanıcının bilgisayarında ağır iş yok (render, npm install, ffmpeg yok); yerelde yalnızca dosya düzenleme, sözdizimi denetimi ve git.
+- Ücretli servis ve bulutta LLM yok.
+- cinecode ve Concat kullanılmaz.
+- Token'lar hiçbir yere yazdırılmaz. Git token'ı yalnızca credential manager'dan (`git credential fill`) alınır. Telegram ve Cloudflare token'ları yalnızca GitHub Secrets'ta durur.
+- Yerelde `gh` CLI yok; GitHub API'si için `curl` + credential manager token'ı kullanılır.
+
+## 2. Çalışan durum (doğrulandı)
+
+| Parça | Durum |
+|---|---|
+| Issue, yorum, push, workflow_dispatch yolları | ✅ önceki oturumlarda doğrulandı |
+| `gelen/` teslim yolu (Telegram'ın kullandığı) | ✅ Actions'ta denendi: dosya dağıtıldı, `gelen/` temizlendi, prova yeşil |
+| Telegram köprüsü kurulumu (`kopru.yml`) | ✅ Worker yayında: `https://film-kopru.muspasha97.workers.dev`, bot `@animasyon97_bot`, webhook kurulu |
+| Sırlar | ✅ `TELEGRAM_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `KOPRU_GH_TOKEN`, `TELEGRAM_CHAT_ID` eklendi; kopru ikinci kez çalıştırıldı |
+| Actions → Telegram bildirimi | ✅ `ilk-deneme` provasında `telegram.py` adımları hatasız; kullanıcının mesajları aldığını teyit etmesi bekleniyor |
+| Kural dosyaları sürüm 2 | ✅ yazıldı; `ilk-deneme` yeni senaryo biçimiyle hattan yeşil geçti |
+
+**Henüz denenmeyenler:**
+- ChatGPT Free'de yeni kurallarla baştan sona bir film (kullanıcı yapacak).
+- Telegram'dan 📋 Yapıştır ile gerçek bir gönderim.
+- **🎬 Finali üret** düğmesi.
+- `/paket`, `/durum` komutları.
+- 50 MB'ı aşan video.
+- Mini App'te initData imzası: Telegram'ın `signature` alanı konusunda belgeler net değil, iki biçim de kabul ediliyor.
+
+## 3. Bu oturumda yapılanlar
+
+1. **Telegram köprüsü** (commit `3d9c579` ve sonrası):
+   - `kopru/worker.js`: webhook, Mini App `/yapistir`, `/yukle`, belge alma, `/prova /final /paket /durum`, düğmeler. Yalnızca `TELEGRAM_CHAT_ID`'ye cevap verir.
+   - `kopru/kur.py` ve `.github/workflows/kopru.yml`: wrangler deploy, adres deploy çıktısından okunuyor, sırlar `secret bulk` ile, webhook, menü düğmesi, komutlar.
+   - `scripts/telegram.py`: başladı, sonuç, hata, belge. Sır yoksa sessizce atlar.
+   - `rapor.py` artık `cikti/telegram.json` yazıyor.
+   - `issue_al.py`'ye `gelen/` teslim yolu (`teslim_oku`) eklendi; push'ta `HEAD~1` yedeği var.
+2. **ChatGPT Free araştırması:** Codex Cloud (GitHub'a doğrudan yazma) Free'de yok, bu yüzden köprü kuruldu. Free planda projeye en fazla 5 dosya, günde 3 dosya yüklenebiliyor. Proje dosyaları her mesajda bütünüyle okunmuyor, içlerinde arama yapılıyor. Proje talimatı kutusunun karakter sınırı doğrulanamadı; talimat 1022 karakterde tutuldu.
+3. **Kural dosyaları sürüm 2** (commit `6ded7ce`):
+   - Yapı: başta ÇEKİRDEK, sonda son hatırlatma; dosyalarda `<cekirdek>` ve `<son-hatirlatma>` etiketleri.
+   - SENARYO: yedi aşamalı akış, vuruş tablosu (§3.2), sabit sözlüklü çekim listesi (boy, açı, hareket, miktar; §7.1–7.3), duygu→çekim eşlemesi, kompozisyon ve kurgu kuralları (S7.8–S7.18), renk senaryosu ve odak noktası (S11.5–S11.7).
+   - KOD: KOD PLANI adımı, `KAMERA` anahtar deseni ve sözlük→kod tablosu (§10), yumuşatma seçim tablosu (§13.1; `back` taşma değerleri ölçüldü: s = 1,0 ≈ %4, 1,8 ≈ %11, 2,5 ≈ %19), kesme = bir kare (`seg(t,a,a)` sıfıra böler).
+   - Altın örnek çifti: SENARYO Ek C + KOD Ek A = `filmler/ilk-deneme`. Konsept kataloğu SENARYO Ek D'de. Üretilen bölümler `scripts/kurallar.py` ile güncellenir; `katalog.py` sonunda onu çağırır.
+   - `BASLA.md` ve `KONSEPTLER.md` silindi. Yerine `KURALLAR/PROJE-TALIMATI.md` geldi (ChatGPT talimat kutusuna yapıştırılır).
+   - Kullanıcıya yükleme için kopyalar: `C:\Users\user\Desktop\ChatGPT-film\`. Bu kopyalar repo dışında ve kendiliğinden güncellenmez; kurallar değişince yeniden kopyalanmalı.
+4. **Düzeltmeler:**
+   - `katalog.py`'de Issue formu seçeneklerinde düşen boşluk ("slug —Ad") düzeltildi.
+   - `rapor.py` HATA RAPORU metni §20 biçimine uyarlandı.
+
+## 4. Sıradaki işler (öncelik sırasıyla)
+
+1. **Kullanıcının ilk gerçek filmi:**
+   - ChatGPT projesi kurulur: 2 dosya + talimat.
+   - 15–20 sn'lik 🟢 bir film yazdırılıp Telegram'dan gönderilir.
+   - Sonuç izlenir: ilk turda yeşil mi, kaç düzeltme turu gerekti, hangi hata kodları çıktı, GPT kuralları izledi mi (ÇEKİRDEK, aşamalar, KOD PLANI, `KAMERA`).
+   - Bu, GELISTIRME-PLANI'ndaki **T7 LLM uyum deneyi**dir. Bulgular kurallara işlenir.
+2. Telegram'da denenmeyen yollar: Finali üret, `/paket`, `/durum`, 📋 Yapıştır'da çok parçalı cevap.
+3. Kullanıcının sorduğu **çoklu kullanıcı**: arkadaşları da botu kullanabilsin. Şu an bot tek sahipli.
+   - Gerekenler: izinli kimlik listesi; sonucun gönderene gitmesi (teslim dosyasına `telegram_chat` alanı, `issue_al` çıktısı, `telegram.py` hedefi); film kimliği çakışması.
+   - Uyarılması gerekenler: repo herkese açık, tüm kullanıcılar kullanıcının Actions süresini ve token'ını paylaşır.
+4. GELISTIRME-PLANI Faz 1–2: puan kartı (T6), `testler/` + `test.yml` regresyonu (T2), `ortak/kamera.js` vb., `/animatik`, hazır sahne şablonları ve `.film.json` (GPT'nin önerisi).
+
+## 5. Bilinen tuzaklar (bu oturumda öğrenilenler)
+
+- **Git Bash heredoc'u** Python kaynağındaki ters bölüleri ve bazen Türkçe karakterleri bozuyor. Türkçe ya da `\n` içeren Python betiklerini Write/Edit aracıyla dosyaya yaz.
+- Kural dosyalarında aynı metin iki kez geçebilir (içindekiler ve başlık). Betikle değiştirirken eşleşmenin tekil olduğunu doğrula.
+- Kural kimlikleri (S…, C…, §…) `dogrula.py` ve `rapor.py` mesajlarında geçiyor. **Yeniden numaralandırma**; yeni kural sona eklenir.
+- `dogrula.py` senaryodan şunları okur: front matter, "Zaman çizelgesi" satırları (`| n | S01 | ad | t0–t1 |`), "Prova ve kabul" satırları (`| S01-K08-1 | t |`). Plan tablosunun sütunları serbest.
+- Telegram istemcileri ters tırnak, `**` ve `__` işaretlerini biçimlendirmeye çeviriyor. Kod yalnızca Mini App ya da belge olarak alınır.
+- Cloudflare workers.dev alt alan API'si doğrulanamadı. Adres wrangler deploy çıktısından okunuyor. Yeni hesapta panelden "Hello World" Worker oluşturmak alt alanı açıyor; kullanıcı bunu yaptı.
+- `filmler/*/senaryo.md` ya da `index.html` push'u prova başlatır. Sırlar eklendiği için her prova kullanıcıya Telegram mesajı gönderir.
+
+## 6. Önemli dosyalar
+
+| Yol | Ne |
+|---|---|
+| `KURALLAR/SENARYO-KURALLARI.md`, `KURALLAR/KOD-KURALLARI.md` | GPT'ye verilen iki kural dosyası (sürüm 2) |
+| `KURALLAR/PROJE-TALIMATI.md` | ChatGPT proje talimatı (çizgiler arası metin) |
+| `scripts/issue_al.py` | İstek okuma; `teslim_oku` (gelen/), `kod_bloklari` |
+| `scripts/telegram.py`, `scripts/rapor.py` | Bildirim ve rapor |
+| `scripts/kurallar.py`, `scripts/katalog.py` | Kural dosyalarının üretilen bölümleri |
+| `kopru/worker.js`, `kopru/kur.py`, `.github/workflows/kopru.yml` | Telegram köprüsü |
+| `.github/workflows/film.yml` | Üretim hattı |
+| `filmler/ilk-deneme/` (2B), `filmler/fener-adasi/` (3B) | Çalışan örnek filmler |
+| `docs/GELISTIRME-PLANI.md` | Araştırma dersleri, test katmanları, yol haritası |

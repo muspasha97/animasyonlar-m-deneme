@@ -2,6 +2,8 @@
 
 Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Actions'ta yapay zekâsız** filme çeviren bir hattır. Kullanıcıyla Türkçe konuş.
 
+**Son durum ve sıradaki işler: `docs/DEVAM-NOTU.md`** (yeni sohbette önce onu oku).
+
 ## Değişmez kurallar
 - **Kullanıcının bilgisayarında ağır iş yok.** Yerelde render, `npm install`, tarayıcı otomasyonu ya da ffmpeg kodlaması çalıştırma. Her üretim Actions'ta (`.github/workflows/film.yml`) yapılır. Yerelde yalnızca dosya düzenle, sözdizimi denetle (`node --check`, `py_compile`), git kullan.
 - **Ücretli servis yok.** Bulutta LLM yok (GitHub Models Temmuz 2026'da kapandı; gerek de yok).
