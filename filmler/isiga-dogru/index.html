@@ -3,526 +3,894 @@
 <head>
 <meta charset="utf-8">
 <title>Işığa Doğru</title>
-<link rel="stylesheet" href="/core/fonts/fonts.css">
-<link rel="stylesheet" href="./_fontlar/fonts.css">
 <style>
-  html, body { margin: 0; padding: 0; overflow: hidden; }
+  html, body { margin: 0; padding: 0; background: #1e334b; overflow: hidden; }
   canvas { display: block; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <script type="module">
-// STIL: watercolor
-// Malzeme: lifli sıcak kâğıt, saydam pigment ve kesik kuru fırça izleri.
-// Renk: mavi katlar derinlik verir, kâğıt rengini koruyan tekne en açık alandır.
-// Vurgu: amber suya kat kat boyanır ve teknenin kıvrımına kadar ulaşır.
-// Kamera: aynı yüzeyde yumuşak yanal kayış, yaklaşma ve geri açılma.
-// Ses: yağmur ve su. Yazı, anlatıcı, müzik ve altyazı yok.
-import { clamp, lerp, seg, ss, eio, mulberry, TAU, monotone } from '/core/lib.js';
+// STİL: watercolor — katalog 439b98af
+// Pamuklu kâğıt ışığın tabanı. Saf beyaz ve kapalı vektör kontur kullanılmaz.
+// Üç yarı saydam kat, pütürlü pigment kenarı ve kesik kuru fırça lifleri.
+// Gece mavileri, serin uzak dokular, tek kehribar vurgu; katmanlı paralaks.
+// Aynı resim üzerinde kayma, yaklaşma ve geri çekilme. Su, izi boyayarak açar.
+// Görünür yağmur ve kıyı suyu ses verir; yazı, anlatıcı ve müzik kullanılmaz.
+import { clamp, lerp, seg, ss, eio, mulberry, hash, vnoise, TAU } from '/core/lib.js';
 
-window.FILM = { id: 'isiga-dogru', revizyon: 'r01', konsept: 'watercolor',
-  fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
+// 1. Film bilgisi
+window.FILM = { id: 'isiga-dogru', revizyon: 'r02', konsept: 'watercolor', fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
+window.DUR = 15;
 
-const [bas, dar, isik, son] = [0, 4, 9.5, 15];
-const SC = { S01: [bas, dar], S02: [dar, isik], S03: [isik, son] };
-const AD = { S01: 'İlk damla', S02: 'Dar akıntı', S03: 'Işığın altında' };
-window.DUR = SC.S03[1];
-window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) =>
-  ({ id, t0, t1, ad: AD[id], karanlik: id !== 'S03' }));
-
-const T = {
-  damla: 0.5, yatis: 0.75, kisaSessizlik: 1, kayis: 1.5,
-  firca1: 3.375, suGiris: 3.75, daralma: 5.125, yaklas: 5.25,
-  donus: 6.5, donusSonu: 8.25, durak: 8.5, firca2: 8.875, sakinSu: 9.375,
-  imzaKontrol: 10.5, geri: 11.5, sonSabit: 13.25, sonDamla: 14, sonKontrol: 14.75,
+// 2. Zaman çizelgesi
+const SC = { S01: [0, 4], S02: [4, 9.5], S03: [9.5, window.DUR] };
+const SC_DETAY = {
+  S01: { ad: 'İlk damla', karanlik: true },
+  S02: { ad: 'Dar akıntı', karanlik: true },
+  S03: { ad: 'Işığın altında', karanlik: false }
 };
-const local = (id, t) => t - SC[id][0];
-const prog = (id, t) => seg(t, SC[id][0], SC[id][1]);
-const ease = (t, a, b) => ss(seg(t, a, b));
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1, ...SC_DETAY[id] }));
+const T = {
+  ilkDamla: 0.5, ilkKontrol: 0.75, ilkSessiz: [1, 1.5],
+  ilkFırça: SC.S01[1] - 0.625, darSes: SC.S01[1] - 0.25,
+  daralma: 5.125, yaklas: 5.25, donus: 6.5, cikis: 8.25,
+  ikinciSessiz: [8.5, SC.S02[1] - 0.125], ikinciFırça: SC.S02[1] - 0.625,
+  isik: SC.S03[0], izKontrol: SC.S03[0] + 1, genisle: 11.5,
+  sabitle: 13.25, sonDamla: 14, sonKontrol: 14.75
+};
 
+// 3. Kabul
 window.CHECKS = [
-  { id: 'S01-K08-1', t: T.yatis, olcut: 'Tekne bütünüyle kadrajda, yana yatmış ve damla halkası yanında.' },
-  { id: 'S02-K08-1', t: T.donus, olcut: 'Tekne yana dönmüş ve katlı kâğıt silueti dar akıntıda okunuyor.' },
-  { id: 'S03-K08-1', t: T.imzaKontrol, olcut: 'Teknenin burnunun sağında üç ayrı kehribar fırça izi seçiliyor.' },
-  { id: 'S03-K08-2', t: T.sonKontrol, olcut: 'Tekne ışığın içinde, yüksekliği en az üçte bir ve lamba başı sağ üstte.' },
+  { id: 'S01-K08-1', t: T.ilkKontrol, olcut: 'Tekne bütünüyle görünür ve en az üçte bir kadraj yüksekliğindedir. Pruva 10–16° yukarıda, damla halkası sağ yanında.' },
+  { id: 'S02-K08-1', t: T.donus, olcut: 'Daralan iki kıyı arasında tekne bütünüyle görünür. Pruva 21–26° yükselir ve kâğıt katları seçilir.' },
+  { id: 'S03-K08-1', t: T.izKontrol, olcut: 'Pruvanın sağında aralarında su boşluğu olan üç ayrı kehribar fırça izi görünür.' },
+  { id: 'S03-K08-2', t: T.sonKontrol, olcut: 'Tekne en az üçte bir kadraj yüksekliğinde ve ışığın içinde. Lamba başı sağ üstte, ışık şeridi başın düşeyinde.' }
 ];
 
+// 4. Tuval ve dünya
 const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
-const W = innerWidth, H = innerHeight;
+const ctx = cv.getContext('2d', { alpha: false });
+const W = innerWidth;
+const H = innerHeight;
 cv.width = W;
 cv.height = H;
 const U = Math.min(W, H) / 1080;
 const PAL = {
-  kagit: '#e9ddc4', hasir: '#9caaaf', yagmur: '#617f92',
-  gece: '#2f4a64', golge: '#1e334b', isik: '#d9a365', murekkep: '#29303a',
+  kagit: '#eadcc3', ufuk: '#98a2a1', su: '#668497', gece: '#314c66',
+  golge: '#1e334b', isik: '#dfa465', murekkep: '#2b2930'
 };
+const SU = { y: 180, yassilik: 0.30, dalga: 1.15, boy: 260, periyot: 2.25 };
+const ISIK = { x: 1978, y: -510, renk: PAL.isik };
+const HAVUZ = { x: ISIK.x, y: SU.y, r: (SU.y - ISIK.y) * 0.9 };
+const FZ = { dt: 1 / 240, debi: 43200, surukleme: 4.8, yay: 75, sonum: 15, aciYay: 58, aciSonum: 13, halka: 180, ruzgar: 0.17 };
+const TEKNE = { x: -420, batma: 60, boy: 400, burun: [254, -46] };
+const rad = (degrees) => degrees * Math.PI / 180;
+const WORLD = { x: -1550, y: -1160, w: 5100, h: 2460 };
+const DAR = { giris: [252, 400], cikis: [895, 1110], derinles: [870, 1140] };
+const genislik = (x) => 320 - 160 * (ss(seg(x, ...DAR.giris)) - ss(seg(x, ...DAR.cikis)));
+const akis = (x) => FZ.debi / (genislik(x) * (1 + 1.7 * ss(seg(x, ...DAR.derinles))));
+const arkaKiyi = (x) => SU.y - 0.23 * genislik(x);
+const onKiyi = (x) => SU.y + 0.53 * genislik(x);
+const suSakinles = (x) => 1 - 0.72 * ss(seg(x, ...DAR.cikis));
 
-function surface(w, h, scale, paint) {
+// 5. Doku, pigment ve benzetim
+function katman(w, h, olcek = 1) {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(w * scale);
-  canvas.height = Math.ceil(h * scale);
-  const brush = canvas.getContext('2d');
-  brush.scale(scale, scale);
-  paint(brush);
-  return canvas;
+  canvas.width = Math.ceil(w * olcek);
+  canvas.height = Math.ceil(h * olcek);
+  const g = canvas.getContext('2d');
+  g.scale(olcek, olcek);
+  return { canvas, g };
 }
 
-function wash(g, points, color, alpha, seed, jitter = 9) {
-  const random = mulberry(seed);
+function cokgen(g, noktalar) {
+  g.beginPath();
+  g.moveTo(...noktalar[0]);
+  for (const nokta of noktalar.slice(1)) g.lineTo(...nokta);
+  g.closePath();
+}
+
+function yikama(g, noktalar, renk, opaklik, seed, yayilma = 5) {
+  const r = mulberry(seed);
   g.save();
-  g.fillStyle = color;
-  g.globalAlpha = alpha / 3;
-  for (let pass = 0; pass < 3; pass++) {
-    g.beginPath();
-    for (const [i, [x, y]] of points.entries()) {
-      const px = x + (random() - .5) * jitter;
-      const py = y + (random() - .5) * jitter;
-      if (i === 0) g.moveTo(px, py);
-      else g.lineTo(px, py);
-    }
-    g.closePath();
+  g.fillStyle = renk;
+  g.globalAlpha *= 1 - (1 - opaklik) ** (1 / 3);
+  for (let i = 0; i < 3; i++) {
+    const kenar = noktalar.map(([x, y]) => [x + (r() - 0.5) * yayilma, y + (r() - 0.5) * yayilma]);
+    cokgen(g, kenar);
     g.fill();
   }
   g.restore();
 }
 
-function stroke(g, x0, x1, y, width, color, alpha, seed, slope = 0) {
-  const random = mulberry(seed);
-  const upper = [], lower = [];
-  for (let i = 0; i <= 16; i++) {
-    const k = i / 16;
-    const x = lerp(x0, x1, k);
-    const middle = y + slope * k + Math.sin(k * 5 + seed) * width * .11;
-    const radius = width * (.08 + .42 * Math.sin(Math.PI * k));
-    upper.push([x, middle - radius * lerp(.72, 1.25, random())]);
-    lower.push([x, middle + radius * lerp(.72, 1.25, random())]);
+function kuruFirca(g, x, y, dx, dy, en, renk, opaklik, seed) {
+  const r = mulberry(seed);
+  const uzun = Math.hypot(dx, dy);
+  if (uzun < 0.5) return;
+  const nx = -dy / uzun;
+  const ny = dx / uzun;
+  const ust = [];
+  const alt = [];
+  const parcali = 12;
+  for (let i = 0; i <= parcali; i++) {
+    const k = i / parcali;
+    const kalin = en * (0.19 + 0.81 * Math.sin(Math.PI * k) ** 0.72) * lerp(0.78, 1.22, r());
+    ust.push([x + dx * k + nx * kalin * 0.5, y + dy * k + ny * kalin * 0.5]);
+    alt.push([x + dx * k - nx * kalin * 0.5, y + dy * k - ny * kalin * 0.5]);
   }
-  wash(g, upper.concat(lower.reverse()), color, alpha, seed + 19, width * .12);
   g.save();
-  g.strokeStyle = color;
-  g.globalAlpha = alpha * .33;
-  g.lineCap = 'round';
-  g.lineWidth = 1.4;
-  for (let i = 0; i < 7; i++) {
-    const k = lerp(.06, .8, random());
-    const x = lerp(x0, x1, k);
-    const yy = y + width * lerp(-.42, .42, random()) + slope * k;
-    const gap = lerp(4, 16, random());
-    const length = Math.min(Math.abs(x1 - x0) * .065 + 5, 25);
+  g.fillStyle = renk;
+  g.globalAlpha *= opaklik * 0.57;
+  cokgen(g, ust.concat(alt.reverse()));
+  g.fill();
+  const once = g.globalAlpha;
+  g.strokeStyle = renk;
+  const lif = 3 + Math.floor(r() * 7);
+  for (let i = 0; i < lif; i++) {
+    const kay = (r() - 0.5) * en;
+    const bas = r() * 0.22;
+    const son = lerp(0.64, 1, r());
+    g.lineWidth = lerp(0.5, 1.65, r());
+    g.globalAlpha = once * lerp(0.30, 0.85, r());
+    g.setLineDash([lerp(4, 31, r()), lerp(3, 16, r())]);
     g.beginPath();
-    g.moveTo(x, yy);
-    g.lineTo(x + length, yy + 1);
-    g.moveTo(x + length + gap, yy + 1);
-    g.lineTo(x + length * 1.6 + gap, yy + 2);
+    g.moveTo(x + dx * bas + nx * kay, y + dy * bas + ny * kay);
+    g.quadraticCurveTo(x + dx * 0.54 + nx * kay * 0.65, y + dy * 0.54 + ny * kay * 0.65,
+      x + dx * son + nx * kay * 0.78, y + dy * son + ny * kay * 0.78);
     g.stroke();
   }
   g.restore();
 }
 
-const PAPER = surface(960, 540, 1, g => {
-  const random = mulberry(91);
-  g.fillStyle = PAL.kagit;
-  g.fillRect(0, 0, 960, 540);
-  for (let i = 0; i < 280; i++) {
-    const x = random() * 960, y = random() * 540, r = lerp(12, 110, random());
-    const pigment = g.createRadialGradient(x, y, 1, x, y, r);
-    g.globalAlpha = .055;
-    pigment.addColorStop(0, PAL.yagmur);
-    pigment.addColorStop(1, 'transparent');
-    g.fillStyle = pigment;
-    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+function makeTexture(w, h, seed) {
+  const { canvas, g } = katman(w, h);
+  const r = mulberry(seed);
+  const veri = g.createImageData(w, h);
+  const n2 = (x, y, adim, kimlik) => {
+    const i = Math.floor(x / adim);
+    const j = Math.floor(y / adim);
+    const a = ss(x / adim - i);
+    const b = ss(y / adim - j);
+    const n = i + j * 571 + kimlik;
+    return lerp(lerp(hash(n), hash(n + 1), a), lerp(hash(n + 571), hash(n + 572), a), b);
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = 4 * (y * w + x);
+      const dalga = 10 * (n2(x, y, 74, 7) - 0.5) + 6 * (n2(x, y, 26, 19) - 0.5)
+        + 4 * (n2(x, y, 7, 41) - 0.5);
+      const kenar = 9 * ((x / w - 0.5) ** 2 + (y / h - 0.5) ** 2);
+      const fark = dalga - kenar;
+      veri.data[i] = 234 + fark;
+      veri.data[i + 1] = 220 + fark;
+      veri.data[i + 2] = 195 + fark;
+      veri.data[i + 3] = 255;
+    }
   }
-  g.strokeStyle = PAL.murekkep;
-  g.lineWidth = .65;
-  for (let i = 0; i < 4100; i++) {
-    const x = random() * 960, y = random() * 540;
-    g.globalAlpha = lerp(.035, .18, random());
+  g.putImageData(veri, 0, 0);
+  for (let i = 0; i < 2800; i++) {
+    const x = r() * w;
+    const y = r() * h;
+    const l = 0.8 + 3.9 * r();
+    g.strokeStyle = i % 2 ? 'rgba(50,43,40,.13)' : 'rgba(250,235,204,.23)';
+    g.lineWidth = 0.35;
     g.beginPath();
     g.moveTo(x, y);
-    g.quadraticCurveTo(x + 2, y - 1, x + 5 * random(), y + 1.2);
+    g.quadraticCurveTo(x + l * 0.45, y - 0.8, x + l, y + r() - 0.5);
     g.stroke();
   }
-});
-
-const WORLD = { x: -1500, y: -900, w: 4400, h: 2100 };
-function plate(paint) {
-  const { x, y, w, h } = WORLD;
-  return surface(w, h, U * .78, g => {
-    g.translate(-x, -y);
-    paint(g);
-  });
+  return canvas;
 }
 
-const FAR = plate(g => {
-  const random = mulberry(180);
-  for (let i = 0; i < 9; i++) {
-    stroke(g, -1620, 3030, -670 + 102 * i, 425, PAL.yagmur, .50, i + 20);
+function yüzeyBandi(ust, alt, adim = 48) {
+  const ileri = [];
+  const geri = [];
+  for (let x = WORLD.x - 50; x <= WORLD.x + WORLD.w + 98; x += adim) {
+    ileri.push([x, ust(x)]);
+    geri.push([x, alt(x)]);
   }
-  const walls = [[-1610, -710, 622], [-1000, -560, 545], [-464, -740, 492],
-    [6, -617, 687], [675, -661, 425], [1080, -757, 708], [1765, -582, 450], [2190, -731, 846]];
-  for (const [i, [x, roof, width]] of walls.entries()) {
-    wash(g, [[x, roof + 23], [x + width * .4, roof], [x + width, roof + 22],
-      [x + width, 148], [x - 10, 141]], PAL.golge, .56, 300 + i, 51);
-    const door = x + width * .34;
-    const top = lerp(-335, -135, random());
-    wash(g, [[door - 21, 124], [door, top + 10], [door + 108, top],
-      [door + 144, 133]], PAL.golge, .41, 370 + i, 38);
-  }
-  for (let i = 0; i < 98; i++) {
-    const x = lerp(-1600, 3000, random()), y = lerp(-790, 147, random());
-    const width = lerp(68, 395, random());
-    stroke(g, x, x + width, y, lerp(18, 120, random()),
-      i % 4 ? PAL.hasir : PAL.golge, .09, 923 + i, lerp(-42, 43, random()));
-  }
-});
+  return ileri.concat(geri.reverse());
+}
 
-const ROAD = plate(g => {
-  const random = mulberry(641);
-  const edge = [[-1580, 83], [-360, 101], [110, 122], [333, 144],
-    [532, 182], [704, 157], [914, 110], [1177, 91], [3000, 88]];
-  wash(g, edge.concat([[3000, 1240], [-1580, 1240]]), PAL.gece, .95, 734, 33);
-  wash(g, edge.map(([x, y]) => [x, y + 30]).concat([[3000, 1240], [-1580, 1240]]),
-    PAL.golge, .69, 710, 23);
-  for (let i = 0; i < edge.length - 1; i++) {
-    const [x, y] = edge[i], [nx, ny] = edge[i + 1];
-    stroke(g, x - 15, nx + 20, y + 4, 35, PAL.hasir, .41, 381 + i, ny - y);
-    stroke(g, x - 22, nx + 24, y + 45, 51, PAL.golge, .64, 401 + i, ny - y);
+function dünyaBoyasi(ressam, olcek = 0.55) {
+  const { canvas, g } = katman(WORLD.w, WORLD.h, olcek);
+  g.translate(-WORLD.x, -WORLD.y);
+  ressam(g);
+  return canvas;
+}
+
+function uzakSokak(g) {
+  const r = mulberry(1402);
+  const taban = (x) => -315 + 24 * Math.sin(x / 510);
+  for (let i = 0; i < 4; i++) {
+    const üst = -1310 + 172 * i;
+    const alt = -83 + 33 * i;
+    yikama(g, yüzeyBandi((x) => üst + 32 * Math.sin(x / 480 + i),
+      (x) => alt + 26 * Math.sin(x / 360 + i)), i % 2 ? PAL.su : PAL.gece, 0.42, 96 + i, 22);
   }
-  wash(g, [[-1580, 208], [-330, 232], [160, 211], [493, 227], [674, 203],
-    [866, 188], [1042, 166], [1238, 185], [1473, 263], [3000, 226],
-    [3000, 394], [1430, 402], [1160, 376], [942, 387], [719, 345], [492, 288],
-    [310, 348], [-450, 388], [-1580, 382]], PAL.yagmur, .78, 880, 31);
-  for (let i = 0; i < 144; i++) {
-    const x = lerp(-1560, 2970, random()), y = lerp(190, 890, random());
-    stroke(g, x, x + lerp(20, 320, random()), y, lerp(5, 29, random()),
-      i % 3 === 0 ? PAL.hasir : PAL.golge, .17, 916 + i, lerp(-12, 15, random()));
+  for (let x = WORLD.x - 10; x < WORLD.x + WORLD.w;) {
+    const en = lerp(115, 342, r());
+    const y = taban(x);
+    const üst = y - lerp(165, 505, r());
+    const omuz = en * lerp(0.25, 0.75, r());
+    const seed = Math.round(x);
+    yikama(g, [[x, y + 42], [x + 8, üst + 21], [x + omuz, üst], [x + en, üst + 16],
+      [x + en + 9, y + 27]], PAL.gece, lerp(0.21, 0.42, r()), seed, 21);
+    kuruFirca(g, x + en - 15, üst + 41, 2, y - üst - 4, 31, PAL.golge, 0.19, seed + 3);
+    for (let i = 0; i < 3; i++) {
+      const ay = üst + 61 + i * 61;
+      const ax = x + en * 0.18;
+      if (ay < y) kuruFirca(g, ax, ay, en * 0.55, -6, 4, PAL.ufuk, 0.18, seed + i + 99);
+    }
+    x += en - 12;
   }
-});
+  const sis = g.createLinearGradient(0, -430, 0, -85);
+  sis.addColorStop(0, 'rgba(234,220,195,0)');
+  sis.addColorStop(0.75, 'rgba(234,220,195,.24)');
+  sis.addColorStop(1, 'rgba(234,220,195,0)');
+  g.fillStyle = sis;
+  g.fillRect(WORLD.x, -430, WORLD.w, 345);
+}
 
-const FRONT = plate(g => {
-  for (let i = 0; i < 8; i++) {
-    stroke(g, -1620, 3030, 489 + 79 * i, 260, PAL.golge, .36, 228 + i, 33);
+function anaSokak(g) {
+  const r = mulberry(609);
+  const uzakY = (x) => arkaKiyi(x) - 335 + 17 * Math.sin(x / 360);
+  yikama(g, yüzeyBandi(uzakY, () => WORLD.y + WORLD.h + 40), PAL.gece, 0.96, 26, 11);
+  yikama(g, yüzeyBandi((x) => uzakY(x) + 56, (x) => arkaKiyi(x) - 3), PAL.su, 0.53, 27, 18);
+  yikama(g, yüzeyBandi((x) => arkaKiyi(x) - 44, arkaKiyi), PAL.ufuk, 0.66, 29, 7);
+  yikama(g, yüzeyBandi((x) => arkaKiyi(x) - 8, (x) => arkaKiyi(x) + 15), PAL.golge, 0.85, 32, 4);
+  yikama(g, yüzeyBandi(arkaKiyi, onKiyi), PAL.su, 0.79, 54, 5);
+  yikama(g, yüzeyBandi((x) => arkaKiyi(x) + 11, (x) => arkaKiyi(x) + 33), PAL.golge, 0.41, 55, 9);
+  yikama(g, yüzeyBandi(onKiyi, () => WORLD.y + WORLD.h + 40), PAL.golge, 0.84, 46, 13);
+  yikama(g, yüzeyBandi((x) => onKiyi(x) + 40, () => WORLD.y + WORLD.h + 40), PAL.gece, 0.62, 47, 22);
+  for (let x = WORLD.x; x < WORLD.x + WORLD.w; x += lerp(42, 99, r())) {
+    const w = lerp(39, 162, r());
+    const b = arkaKiyi(x);
+    kuruFirca(g, x, b - 18, w, arkaKiyi(x + w) - b - 2, lerp(5, 20, r()), PAL.kagit, 0.31, Math.round(x));
+    kuruFirca(g, x + 15, b - 30, -22, 27, 4, PAL.golge, 0.47, Math.round(x) + 1);
   }
-});
+  for (let i = 0; i < 435; i++) {
+    const x = lerp(WORLD.x, WORLD.x + WORLD.w, r());
+    const arka = i % 3 === 0;
+    const y = arka ? lerp(uzakY(x), arkaKiyi(x) - 50, r()) : onKiyi(x) + lerp(12, 980, r());
+    const dx = lerp(7, arka ? 140 : 245, r());
+    kuruFirca(g, x, y, dx, lerp(-8, 5, r()), lerp(2, 23, r()), i % 5 ? PAL.su : PAL.ufuk,
+      lerp(0.08, 0.32, r()), 605 + i);
+  }
+}
 
-const BOAT = surface(504, 348, U * 1.6, g => {
-  g.translate(250, 248);
-  const hull = [[-232, -47], [-117, -22], [-44, -234], [36, -229],
-    [130, -46], [230, -62], [164, 28], [115, 73], [-123, 88], [-178, 57]];
-  g.fillStyle = PAL.kagit;
-  g.beginPath();
-  hull.forEach(([x, y], i) => i === 0 ? g.moveTo(x, y) : g.lineTo(x, y));
-  g.closePath();
-  g.fill();
-  g.save();
-  g.clip();
-  wash(g, [[-117, -22], [-44, -234], [6, -64], [-17, 20]], PAL.yagmur, .42, 72, 4);
-  wash(g, [[6, -64], [36, -229], [130, -46], [104, 28], [-17, 20]], PAL.hasir, .53, 80, 5);
-  wash(g, [[-242, -51], [-25, 3], [119, -5], [232, -66], [162, 25],
-    [111, 80], [-140, 89]], PAL.yagmur, .61, 91, 5);
-  wash(g, [[-187, 20], [-22, 35], [194, -10], [121, 84], [-137, 96]],
-    PAL.gece, .62, 151, 8);
-  stroke(g, -223, -10, -40, 16, PAL.kagit, .92, 79, 56);
-  stroke(g, -15, 229, 15, 15, PAL.kagit, .88, 81, -69);
-  stroke(g, -165, 133, 69, 12, PAL.murekkep, .57, 84, -6);
-  stroke(g, -95, 33, -110, 26, PAL.kagit, .35, 88, -13);
-  stroke(g, -140, 207, 44, 15, PAL.hasir, .40, 89, -38);
-  g.restore();
-});
+const FORMLAR = [
+  { pts: [[-241,-54],[-153,-29],[4,-12],[170,-24],[254,-46],[163,45],[-151,62]], renk: '#cab28c' },
+  { pts: [[-178,-72],[-73,-226],[-5,-343],[165,-89],[254,-46],[76,21],[-68,20]], renk: '#d1bd9f' },
+  { pts: [[-241,-54],[-115,-105],[-6,-245],[95,-96],[254,-46],[112,-8],[-102,15]], renk: PAL.kagit },
+  { pts: [[-6,-245],[95,-96],[254,-46],[106,-52],[11,-101]], renk: '#bfad94' },
+  { pts: [[-241,-54],[-101,15],[21,-61],[110,-4],[254,-46],[163,45],[-151,62]], renk: '#e6d5b9' },
+  { pts: [[-151,62],[163,45],[254,-46],[131,16],[-98,34],[-241,-54]], renk: '#a89379' },
+  { pts: [[-5,-343],[36,-278],[100,-173],[115,-108],[61,-165]], renk: PAL.kagit }
+];
+const YUZ = [0.24, 0.48, 0.70, 1, 0.83, 0.35, 0.92];
 
-const LAMP = surface(184, 585, U * 1.55, g => {
-  g.translate(102, 52);
-  wash(g, [[45, 8], [61, 8], [64, 531], [46, 520]], PAL.murekkep, .89, 210, 5);
-  wash(g, [[-83, 1], [-64, -24], [5, -40], [46, -24], [63, 2],
-    [31, 16], [-61, 15]], PAL.murekkep, .96, 100, 7);
-  wash(g, [[-74, 3], [-45, 2], [32, 2], [53, 7], [26, 25], [-53, 23]],
-    PAL.isik, .98, 244, 4);
-  stroke(g, -65, 45, -3, 9, PAL.kagit, .44, 110);
-});
+function tekneResmi(isikli) {
+  const { canvas, g } = katman(540, 447, 1.5);
+  const r = mulberry(319);
+  g.translate(270, 371);
+  for (const [i, form] of FORMLAR.entries()) {
+    yikama(g, form.pts, isikli ? PAL.isik : form.renk, isikli ? 0.67 * YUZ[i] : 0.93, 980 + i, 5);
+  }
+  if (!isikli) {
+    const kat = [[-240,-54],[-160,-83],[-5,-343],[153,-102],[254,-46],[163,45],[-151,62]];
+    g.save();
+    cokgen(g, kat);
+    g.clip();
+    for (let i = 0; i < 210; i++) {
+      const x = lerp(-265, 220, r());
+      const y = lerp(-348, 69, r());
+      kuruFirca(g, x, y, lerp(12, 73, r()), lerp(-32, 8, r()), lerp(0.65, 3.2, r()),
+        i % 3 ? '#8a776a' : PAL.kagit, lerp(0.07, 0.20, r()), 729 + i);
+    }
+    kuruFirca(g, -138, 43, 273, -25, 5, '#68594f', 0.33, 607);
+    kuruFirca(g, -91, 10, 111, -73, 4, '#68594f', 0.38, 617);
+    kuruFirca(g, 25, -116, 91, 66, 7, '#9a8167', 0.35, 626);
+    g.restore();
+  }
+  return canvas;
+}
 
-const AMBER = [
-  { x: 1010, y: 158, w: 249, h: 34, seed: 561 },
-  { x: 975, y: 210, w: 350, h: 39, seed: 793 },
-  { x: 986, y: 271, w: 287, h: 39, seed: 519 },
-].map(mark => ({
-  ...mark, image: surface(mark.w + 37, mark.h + 22, U * 1.45, g =>
-    stroke(g, 6, mark.w, (mark.h + 22) / 2, mark.h, PAL.isik, .97, mark.seed, -2)),
+function benzet(sure, adim, ilk) {
+  const n = Math.ceil(sure / FZ.dt);
+  const kayit = [ilk];
+  for (let i = 0; i < n; i++) kayit.push(adim(kayit[i], i * FZ.dt, FZ.dt));
+  return (t) => {
+    const f = clamp(t / FZ.dt, 0, n);
+    const i = Math.min(Math.floor(f), n - 1);
+    const k = f - i;
+    const a = kayit[i];
+    const b = kayit[i + 1];
+    return { x: lerp(a.x, b.x, k), vx: lerp(a.vx, b.vx, k), y: lerp(a.y, b.y, k),
+      vy: lerp(a.vy, b.vy, k), a: lerp(a.a, b.a, k), va: lerp(a.va, b.va, k) };
+  };
+}
+
+function surukle(x, vx, dt) {
+  const v = vx + (akis(x) - vx) * FZ.surukleme * dt;
+  return { x: x + v * dt, vx: v };
+}
+
+const ilkDurum = { x: TEKNE.x, vx: akis(TEKNE.x), y: SU.y, vy: 0, a: 0, va: 0 };
+const yatay = benzet(window.DUR, (s, t, dt) => ({ ...s, ...surukle(s.x, s.vx, dt) }), ilkDurum);
+const DARBE = [
+  { t: T.ilkDamla, x: yatay(T.ilkDamla).x + 36, z: 52, boy: 1, itki: 86, sure: 0.16, uzak: 0.09, yukseklik: 255 },
+  { t: T.sonDamla, x: yatay(T.sonDamla).x + 23, z: 52, boy: 0.72, itki: 19.0, sure: 0.18, uzak: 0.24, yukseklik: 209 }
+];
+const damlaMesafe = (d, x, z) => Math.hypot(x - d.x, z - d.z);
+for (const d of DARBE) {
+  let dt = 0;
+  while (FZ.halka * dt < damlaMesafe(d, yatay(d.t + dt).x, 34)) dt += FZ.dt;
+  d.varis = d.t + dt;
+}
+const dalgaSapma = (x, t) => {
+  let y = SU.dalga * suSakinles(x) * Math.sin(TAU * (x / SU.boy - t / SU.periyot));
+  for (const d of DARBE) {
+    const yas = t - d.t;
+    if (yas < 0 || yas > 1.25) continue;
+    const isaret = damlaMesafe(d, x, 34) - FZ.halka * yas;
+    const genlik = 8 * d.boy * ss(seg(yas, 0, 0.07)) * Math.exp(-yas / 0.55);
+    y -= genlik * Math.exp(-((isaret / 18) ** 2)) * Math.cos(isaret / 9);
+  }
+  return y;
+};
+const suY = (x, t) => SU.y + dalgaSapma(x, t);
+const kivrim = (x) => ss(seg(x, 286, 478)) * (1 - ss(seg(x, 582, 971)));
+function dönmeKuvveti(x, t) {
+  const egim = (suY(x + 37, t) - suY(x - 37, t)) / 74;
+  let kuvvet = FZ.aciYay * (Math.atan(egim) * 0.32 - rad(24) * kivrim(x));
+  for (const d of DARBE) {
+    const yas = t - d.varis;
+    if (yas < 0 || yas >= d.sure) continue;
+    const yon = Math.sign(yatay(d.t).x - d.x);
+    kuvvet += yon * d.itki * Math.sin(Math.PI * yas / d.sure);
+  }
+  return kuvvet;
+}
+
+const tekne = benzet(window.DUR, (s, t, dt) => {
+  const { x, vx } = surukle(s.x, s.vx, dt);
+  const vy = s.vy + (FZ.yay * (suY(x, t) - s.y) - FZ.sonum * s.vy) * dt;
+  const va = s.va + (dönmeKuvveti(x, t) - FZ.aciYay * s.a - FZ.aciSonum * s.va) * dt;
+  return { x, vx, y: s.y + vy * dt, vy, a: s.a + va * dt, va };
+}, ilkDurum);
+
+function burun(t) {
+  const s = tekne(t);
+  const [x, y] = TEKNE.burun;
+  return { x: s.x + x * Math.cos(s.a) - y * Math.sin(s.a), y: s.y + x * Math.sin(s.a) + y * Math.cos(s.a) };
+}
+
+const yagmurSoguk = mulberry(6709);
+const YAGMUR = Array.from({ length: 254 }, (_, i) => ({
+  x: lerp(-1380, 3370, yagmurSoguk()), y: lerp(-1090, 804, yagmurSoguk()),
+  yakin: i >= 146, r: yagmurSoguk(), p: yagmurSoguk()
 }));
+const AKIS_ADIM = 4;
+const AKIS_SOL = -1580;
+const AKIS_SURE = new Float64Array(1600);
+for (let i = 1; i < AKIS_SURE.length; i++) {
+  AKIS_SURE[i] = AKIS_SURE[i - 1] + AKIS_ADIM / akis(AKIS_SOL + (i - 0.5) * AKIS_ADIM);
+}
+function akistaSure(x) {
+  const f = clamp((x - AKIS_SOL) / AKIS_ADIM, 0, AKIS_SURE.length - 1);
+  const i = Math.min(Math.floor(f), AKIS_SURE.length - 2);
+  return lerp(AKIS_SURE[i], AKIS_SURE[i + 1], f - i);
+}
+function akistaX(sure) {
+  let sol = 0;
+  let sag = AKIS_SURE.length - 1;
+  while (sag - sol > 1) {
+    const orta = (sol + sag) >>> 1;
+    if (AKIS_SURE[orta] <= sure) sol = orta;
+    else sag = orta;
+  }
+  return AKIS_SOL + AKIS_ADIM * (sol + seg(sure, AKIS_SURE[sol], AKIS_SURE[sag]));
+}
+const akarsuRng = mulberry(704);
+const AKINTI = Array.from({ length: 87 }, (_, i) => {
+  const j = Math.floor(lerp(5, 1230, akarsuRng()));
+  return { baslangic: AKIS_SURE[j], z: lerp(-0.54, 0.93, akarsuRng()), l: lerp(17, 91, akarsuRng()),
+    g: akarsuRng(), faz: i * 0.618 };
+});
+const RAIN_SEG = [
+  [0, T.ilkSessiz[0], 0.67, 0.42], [T.ilkSessiz[1], SC.S01[1], 0.67, 0.37],
+  [SC.S02[0], T.ikinciSessiz[0], 0.70, 0.44], [T.isik, T.sabitle, 0.48, 0.61],
+  [T.sabitle, window.DUR, 0.42, 0.72]
+];
+const ON_VURGU = [4.125, 4.51, 5.02, 5.49, 5.83, 6.17, T.donus, 6.94, 7.43, 8];
+const KOPUK = [T.darSes, ...ON_VURGU, T.ikinciSessiz[1], T.isik].map((t, i) => ({
+  t, i, x: burun(t).x + (t === T.isik ? 0 : 18),
+  y: SU.y + (t === T.isik ? 35 : 38),
+  guc: t === T.donus ? 1 : t === T.darSes || t === T.ikinciSessiz[1] ? 0.42 : 0.67
+}));
+const KAGIT = makeTexture(960, 540, 370);
+const LIF = (() => {
+  const { canvas, g } = katman(960, 540);
+  const image = KAGIT.getContext('2d').getImageData(0, 0, 960, 540);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const deger = 128 + (image.data[i] - 232) * 7.5;
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = deger;
+  }
+  g.putImageData(image, 0, 0);
+  return canvas;
+})();
+function kagitLifi() {
+  ctx.save();
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = 0.54;
+  ctx.drawImage(LIF, 0, 0, W, H);
+  ctx.restore();
+}
+const UZAK = dünyaBoyasi(uzakSokak);
+const SOKAK = dünyaBoyasi(anaSokak);
+const TEKNE_RESIM = tekneResmi(false);
+const TEKNE_ISIK = tekneResmi(true);
+const TEKNE_ISLAK = (() => {
+  const { canvas, g } = katman(540, 447, 1.5);
+  g.drawImage(TEKNE_RESIM, 0, 0, 540, 447);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = PAL.su;
+  g.fillRect(0, 0, 540, 447);
+  return canvas;
+})();
 
+// 6. Kamera
+const YATAY = -52 + 0.18 * window.FILM.w;
 const KAMERA = [
-  [SC.S01[0], T.kayis, { x: 0, y: 0, z: 1 }],                   // S01-P01
-  [T.kayis, SC.S01[1], { x: 345.6, y: 0, z: 1 }],               // S01-P02
-  [SC.S02[0], T.yaklas, { x: 345.6, y: 0, z: 1 }],               // S02-P01
-  [T.yaklas, T.durak, { x: 810, y: 100, z: 1.45 }],              // S02-P02
-  [T.durak, T.geri, { x: 810, y: 100, z: 1.45 }],                // S02-P03, S03-P01
-  [T.geri, T.sonSabit, { x: 810, y: 20, z: 1.45 * .82 }],        // S03-P02
-  [T.sonSabit, SC.S03[1], { x: 810, y: 20, z: 1.45 * .82 }],     // S03-P03
+  [SC.S01[0], T.ilkSessiz[1], { x: -52, y: -12, z: 1 }],
+  [T.ilkSessiz[1], SC.S01[1], { x: YATAY, y: -12, z: 1 }],
+  [SC.S02[0], T.yaklas, { x: YATAY, y: -12, z: 1 }],
+  [T.yaklas, T.ikinciSessiz[0], { x: 1280, y: -5, z: 1.45 }],
+  [T.ikinciSessiz[0], T.isik, { x: 1280, y: -5, z: 1.45 }],
+  [T.isik, T.genisle, { x: 1280, y: -5, z: 1.45 }],
+  [T.genisle, T.sabitle, { x: 1540, y: -130, z: 1.45 * (1 - 0.18) }],
+  [T.sabitle, window.DUR, { x: 1540, y: -130, z: 1.45 * (1 - 0.18) }]
 ];
 function cam(t) {
-  let c = KAMERA[0][2];
-  for (const [a, b, target] of KAMERA) {
+  let c = { ...KAMERA[0][2] };
+  for (const [a, b, h] of KAMERA) {
     const k = eio(seg(t, a, b));
-    c = { x: lerp(c.x, target.x, k), y: lerp(c.y, target.y, k), z: lerp(c.z, target.z, k) };
+    c = { x: lerp(c.x, h.x, k), y: lerp(c.y, h.y, k), z: lerp(c.z, h.z, k) };
   }
   return c;
 }
+
 function toScreen(p, c, depth = 1) {
-  const s = U * (1 + (c.z - 1) * (.6 + .4 * depth));
-  const par = .25 + .75 * depth;
-  return { x: W / 2 + (p.x - c.x * par) * s, y: H / 2 + (p.y - c.y * par) * s, s };
-}
-function imageAt(image, c, depth, x, y, w, h) {
-  const p = toScreen({ x, y }, c, depth);
-  ctx.drawImage(image, p.x, p.y, w * p.s, h * p.s);
-}
-function drawPlate(image, c, depth) {
-  imageAt(image, c, depth, WORLD.x, WORLD.y, WORLD.w, WORLD.h);
+  const k = U * (1 + (c.z - 1) * (0.6 + 0.4 * depth));
+  const par = 0.25 + 0.75 * depth;
+  return { x: W / 2 + (p.x - c.x * par) * k, y: H / 2 + (p.y - c.y * par) * k, s: k };
 }
 
-const ox = monotone([[SC.S01[0], -353], [T.damla, -318], [T.kayis, -242],
-  [SC.S01[1], 115], [T.daralma, 290], [T.donus, 512], [T.donusSonu, 672],
-  [T.durak, 687], [SC.S03[0], 727], [T.geri, 775], [T.sonSabit, 787], [SC.S03[1], 789]]);
-const oy = monotone([[SC.S01[0], 170], [T.yatis, 176], [T.kayis, 170], [SC.S01[1], 164],
-  [T.donus, 137], [T.donusSonu, 161], [SC.S03[0], 172], [T.geri, 176], [SC.S03[1], 176]]);
-const bend = monotone([[SC.S01[0], 0], [T.damla, -1], [T.yatis, 13], [T.kisaSessizlik, -2],
-  [T.kayis, 0], [T.daralma, 0], [T.yaklas, -3], [T.donus, 24],
-  [T.donusSonu, 4], [T.durak, 2], [SC.S03[0], 0], [T.sonDamla, 0],
-  [T.sonDamla + .25, 3], [T.sonKontrol, 0], [SC.S03[1], 0]]);
-const boat = t => ({ x: ox(t), y: oy(t) });
+function dünyaUzayı(c, depth = 1) {
+  const p = toScreen({ x: 0, y: 0 }, c, depth);
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s);
+}
 
-const hits = [
-  { t: T.damla, x: -111, y: 294, gain: .61, pitch: 1, big: true },
-  { t: T.suGiris, x: 335, y: 225, gain: .20, pitch: .77 },
-  ...[[4.125, .22], [4.875, .24], [T.daralma, .28], [5.5, .25], [6.125, .33],
-    [T.donus, .43], [6.75, .34], [7.125, .28], [7.5, .23], [8, .16]].map(([t, gain], i) =>
-    ({ t, x: ox(t) + 64 + i * 8, y: oy(t) + 99 + (i % 3) * 5,
-      gain, pitch: .73 + (i % 4) * .09 })),
-  { t: T.sakinSu, x: 955, y: 243, gain: .16, pitch: .8 },
-  { t: SC.S03[0], x: 952, y: 224, gain: .31, pitch: .88 },
-  { t: T.sonDamla, x: 1018, y: 294, gain: .55, pitch: 1, big: true },
-];
+function dünyaResmi(resim, c, depth) {
+  const p = toScreen(WORLD, c, depth);
+  ctx.drawImage(resim, p.x, p.y, WORLD.w * p.s, WORLD.h * p.s);
+}
 
-const randomRain = mulberry(9476);
-const rain = Array.from({ length: 137 }, () => ({
-  x: lerp(-1300, 2400, randomRain()), phase: randomRain(),
-  life: lerp(.48, 1.22, randomRain()), span: lerp(18, 48, randomRain()),
-  opacity: lerp(.11, .34, randomRain()), depth: lerp(.79, 1.13, randomRain()),
-}));
+// 7. Sahneler ve suyun ortak dünyası
+function suKlibi() {
+  cokgen(ctx, SU_POLY);
+  ctx.clip();
+}
+const SU_POLY = yüzeyBandi(arkaKiyi, onKiyi, 32);
 
-function rainStreaks(t, c) {
-  ctx.save();
-  ctx.strokeStyle = PAL.kagit;
-  ctx.lineCap = 'round';
-  for (const drop of rain) {
-    const phase = (t / drop.life + drop.phase) % 1;
-    const p = toScreen({ x: drop.x + 63 * phase, y: -690 + 1470 * phase }, c, drop.depth);
-    ctx.globalAlpha = drop.opacity * Math.sin(Math.PI * phase);
-    ctx.lineWidth = 1.6 * p.s;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + drop.span * p.s * .16, p.y + drop.span * p.s);
-    ctx.stroke();
+function boyaHavuzu(g) {
+  g.save();
+  cokgen(g, SU_POLY);
+  g.clip();
+  const r = mulberry(707);
+  for (const [i, bant] of [1.47, 1.22, 1, 0.88, 0.74, 0.58, 0.43, 0.30].entries()) {
+    const pts = [];
+    for (let j = 0; j < 56; j++) {
+      const a = TAU * j / 56;
+      const edge = 1 + 0.047 * (r() - 0.5) + 0.021 * Math.sin(5 * a + i * 1.3);
+      pts.push([HAVUZ.x + Math.cos(a) * HAVUZ.r * bant * edge,
+        HAVUZ.y + Math.sin(a) * HAVUZ.r * SU.yassilik * bant * edge]);
+    }
+    yikama(g, pts, ISIK.renk, [0.07, 0.075, 0.10, 0.12, 0.16, 0.19, 0.20, 0.23][i], 880 + i, 10);
   }
+  for (let i = 0; i < 103; i++) {
+    const z = lerp(-1, 1, r());
+    const x = lerp(-1, 1, r());
+    if (x * x + z * z > 0.91) continue;
+    kuruFirca(g, ISIK.x + x * HAVUZ.r, SU.y + z * HAVUZ.r * SU.yassilik,
+      lerp(18, 150, r()) * (1 - Math.abs(z) * 0.44), lerp(-3, 3, r()),
+      lerp(1.5, 9, r()), i % 2 ? PAL.kagit : PAL.su, lerp(0.23, 0.48, r()), 820 + i);
+  }
+  g.restore();
+}
+
+function lambaResmi() {
+  const { canvas, g } = katman(282, 852);
+  g.translate(172, 62);
+  const demir = PAL.murekkep;
+  const ayak = arkaKiyi(ISIK.x + 60) - ISIK.y - 12;
+  kuruFirca(g, 60, ayak, 0, 20 - ayak, 24, demir, 0.93, 12);
+  kuruFirca(g, 53, ayak - 7, 2, 27 - ayak, 7, PAL.ufuk, 0.32, 13);
+  kuruFirca(g, 57, ayak - 18, 1, 78 - ayak, 13, PAL.golge, 0.69, 16);
+  yikama(g, [[39,ayak-4],[77,ayak-1],[83,ayak+14],[44,ayak+18],[31,ayak+8]], demir, 0.88, 90, 5);
+  yikama(g, [[52,76],[53,17],[45,-17],[18,-30],[-13,-30],[-15,-12],[17,-12],[38,0],[47,27],[47,83]], demir, 0.90, 92, 6);
+  yikama(g, [[-75,-20],[-48,-46],[-4,-49],[17,-36],[31,-16],[24,-3],[-57,7],[-78,-5]], demir, 0.97, 101, 6);
+  kuruFirca(g, -69, -21, 71, -15, 9, PAL.ufuk, 0.45, 114);
+  yikama(g, [[-57,-6],[-42,9],[-15,13],[11,6],[22,-5],[8,-11],[-41,-11]], ISIK.renk, 0.95, 130, 5);
+  kuruFirca(g, -47, 1, 61, -1, 18, PAL.kagit, 0.97, 132);
+  kuruFirca(g, -23, 3, 34, -3, 7, PAL.kagit, 0.88, 133);
+  return canvas;
+}
+const LAMBA_BAS = { x: 172, y: 62 };
+const LAMBA = lambaResmi();
+const ISIK_BOYASI = dünyaBoyasi(boyaHavuzu, 0.5);
+
+function isikAl(x, y) {
+  const dx = ISIK.x - x;
+  const dy = ISIK.y - y;
+  const h = SU.y - ISIK.y;
+  const d = Math.hypot(dx, dy);
+  return { aci: Math.atan2(dy, dx), guc: Math.min(1, (h / Math.max(d, 1)) ** 2) };
+}
+
+function lambaCiz(c) {
+  ctx.save();
+  dünyaUzayı(c);
+  ctx.translate(ISIK.x, ISIK.y);
+  const g = ctx.createRadialGradient(0, 4, 8, 0, 4, 122);
+  g.addColorStop(0, PAL.kagit + '7a');
+  g.addColorStop(0.37, ISIK.renk + '33');
+  g.addColorStop(0.78, ISIK.renk + '12');
+  g.addColorStop(1, ISIK.renk + '00');
+  ctx.fillStyle = g;
+  ctx.fillRect(-125, -125, 250, 250);
+  ctx.drawImage(LAMBA, -LAMBA_BAS.x, -LAMBA_BAS.y);
   ctx.restore();
 }
-function closeDrop(hit, t, c) {
-  if (!hit.big || t < hit.t - .25 || t >= hit.t) return;
-  const k = seg(t, hit.t - .25, hit.t);
-  const p = toScreen({ x: hit.x - 20 * (1 - k), y: hit.y - 310 * (1 - k) }, c);
-  ctx.save();
-  ctx.strokeStyle = PAL.kagit;
+
+function lambaSeridi(t) {
+  for (let j = 0; j < 16; j++) {
+    const z = j / 15;
+    const y = HAVUZ.y + lerp(-34, 155, z);
+    const d = lerp(25, 160, z) * (0.78 + 0.22 * Math.sin(j * 4.1 + t * 2));
+    const k = 5.5 * Math.sin(j * 2.4 - t * 2.5);
+    kuruFirca(ctx, ISIK.x + k - d / 2, y, d, 0, 4 + 7 * z,
+      j % 4 ? ISIK.renk : PAL.kagit, lerp(0.55, 0.24, z), 1010 + j);
+  }
+}
+
+function akintiCiz(t, c) {
+  const bak = W / (2 * U * c.z) + 125;
   ctx.lineCap = 'round';
-  ctx.globalAlpha = .65 * ss(k);
-  ctx.lineWidth = 3.6 * p.s;
+  for (const s of AKINTI) {
+    const x = akistaX(s.baslangic + t);
+    if (Math.abs(x - c.x) > bak) continue;
+    const y = suY(x, t) + s.z * 0.55 * genislik(x);
+    const l = s.l * lerp(0.66, 1.24, akis(x) / 270);
+    const guc = (0.21 + 0.084 * Math.sin(t * 1.4 + s.faz)) * (0.55 + akis(x) / 430);
+    ctx.globalAlpha = guc;
+    ctx.strokeStyle = s.g > 0.43 ? PAL.kagit : PAL.golge;
+    ctx.lineWidth = 0.8 + s.g * 3.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + l * 0.55, y - 3.5, x + l, y + s.z * 4);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+const TEMAS_X = burun(T.isik).x;
+const BOYA = [
+  { x: 8, z: 38, l: 175, en: 9, renk: PAL.kagit, bas: 0.0 },
+  { x: 4, z: 67, l: 216, en: 13, renk: ISIK.renk, bas: 0.17 },
+  { x: 24, z: 98, l: 124, en: 10, renk: ISIK.renk, bas: 0.31 }
+].map((iz) => ({ ...iz, akisAni: akistaSure(TEMAS_X + 80 + iz.x) }));
+
+function imzaCiz(t) {
+  if (t < T.isik) return;
+  for (const [i, iz] of BOYA.entries()) {
+    const k = ss(seg(t, T.isik + iz.bas, T.izKontrol));
+    const son = 1 - ss(seg(t, T.genisle + 0.3 + 0.13 * i, T.sabitle));
+    const x = akistaX(iz.akisAni + t - T.isik);
+    kuruFirca(ctx, x, HAVUZ.y + iz.z, iz.l * k, 1.4 - i * 1.2, iz.en * k, iz.renk,
+      son * (i === 1 ? 0.92 : 0.81) * k, 1112 + i);
+  }
+}
+
+function halkaCiz(x, y, yaricap, opaklik, en, renk) {
+  ctx.save();
+  ctx.globalAlpha *= opaklik;
+  ctx.strokeStyle = renk;
+  ctx.lineWidth = en;
   ctx.beginPath();
-  ctx.moveTo(p.x - 4 * p.s, p.y - 40 * p.s);
-  ctx.lineTo(p.x, p.y);
+  ctx.ellipse(x, y, yaricap, yaricap * SU.yassilik, 0, 0.12, 2.65);
+  ctx.stroke();
+  ctx.globalAlpha *= 0.56;
+  ctx.beginPath();
+  ctx.ellipse(x, y, yaricap, yaricap * SU.yassilik, 0, 3.18, 5.22);
   ctx.stroke();
   ctx.restore();
 }
-function ripple(hit, t, c) {
-  const span = hit.big ? 1.08 : .57;
-  const dt = t - hit.t;
-  if (dt < 0 || dt >= span) return;
-  const p = toScreen(hit, c);
-  const k = dt / span;
-  ctx.save();
-  ctx.strokeStyle = hit.t >= T.sakinSu ? PAL.isik : PAL.kagit;
-  for (let i = 0; i < 3; i++) {
-    const r = (10 + (hit.big ? 110 : 44) * k) * p.s * (1 - .18 * i);
-    ctx.lineWidth = (3.4 - .83 * i) * p.s;
-    ctx.globalAlpha = (hit.big ? .68 : .32) * (1 - k) / (1 + .35 * i);
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, r, r * .30, -.032, .12 + .7 * i, 4.98 + .4 * i);
-    ctx.stroke();
+
+function halkalar(t) {
+  for (const d of DARBE) {
+    const yas = t - d.t;
+    if (yas < 0 || yas > 1.25) continue;
+    const yaricap = 0.7 + FZ.halka * yas;
+    const opaklik = d.boy * (1 - yas / 1.25) ** 2;
+    halkaCiz(d.x, suY(d.x, t) + d.z, yaricap, opaklik * 0.82, 2.8, PAL.kagit);
+    if (yaricap > 16) halkaCiz(d.x, suY(d.x, t) + d.z, yaricap - 15, opaklik * 0.46, 1.8, PAL.su);
   }
-  ctx.restore();
+  for (const cue of KOPUK) {
+    const yas = t - cue.t;
+    if (yas < 0 || yas > 0.39) continue;
+    halkaCiz(cue.x, cue.y, 4 + 83 * yas, cue.guc * 0.48 * (1 - yas / 0.39), 1.9, PAL.kagit);
+  }
 }
-function glow(t, c) {
-  const reach = ease(t, T.kayis, SC.S01[1]);
-  const arrived = ease(t, SC.S03[0], T.imzaKontrol);
-  const p = toScreen({ x: lerp(1085, 937, arrived), y: 252 }, c);
-  const radius = lerp(329, 499, arrived);
+
+function tekneKat(t, c, yansima) {
+  const s = tekne(t);
+  const yuzey = suY(s.x, t);
+  const p = toScreen({ x: s.x, y: yansima ? 2 * yuzey - s.y : s.y }, c);
+  const isik = isikAl(s.x + TEKNE.burun[0], yuzey);
+  const giris = ss(seg(s.x + TEKNE.burun[0], HAVUZ.x - HAVUZ.r - 32, HAVUZ.x - HAVUZ.r + 270));
   ctx.save();
+  if (yansima) {
+    dünyaUzayı(c);
+    suKlibi();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 0.22 * lerp(0.61, 1, ss(seg(s.x, ...DAR.cikis)));
+  }
   ctx.translate(p.x, p.y);
-  ctx.scale(p.s, p.s * .34);
-  const light = ctx.createRadialGradient(0, 0, 7, 0, 0, radius);
-  light.addColorStop(0, PAL.isik);
-  light.addColorStop(.36, PAL.isik);
-  light.addColorStop(1, 'transparent');
-  ctx.fillStyle = light;
-  ctx.globalAlpha = reach * (.25 + .46 * arrived);
-  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.scale(p.s, yansima ? -p.s : p.s);
+  ctx.rotate(s.a);
+  ctx.drawImage(TEKNE_RESIM, -270, -371, 540, 447);
+  ctx.globalAlpha *= 0.72 * isik.guc * giris;
+  ctx.drawImage(TEKNE_ISIK, -270, -371, 540, 447);
   ctx.restore();
-  for (const [i, mark] of AMBER.entries()) {
-    const amount = ease(t, SC.S03[0] + i * 4 / window.FILM.fps, T.imzaKontrol);
-    const b = toScreen(mark, c);
-    ctx.save();
-    ctx.globalAlpha = reach * (.11 + .77 * amount);
-    ctx.beginPath();
-    ctx.rect(b.x - b.s, b.y - b.s, (4 + mark.w * (.28 + .72 * amount)) * b.s, (mark.h + 24) * b.s);
-    ctx.clip();
-    imageAt(mark.image, c, 1, mark.x, mark.y, mark.w + 37, mark.h + 22);
-    ctx.restore();
-  }
+  if (!yansima) tekneIslanma(t, c, s, p);
 }
-function drawBoat(t, c) {
-  const p = toScreen(boat(t), c);
-  const rotation = bend(t) * Math.PI / 180;
+
+function tekneIslanma(t, c, s, p) {
   ctx.save();
+  dünyaUzayı(c);
+  ctx.beginPath();
+  for (let i = 0; i <= 26; i++) {
+    const x = s.x - 335 + i * 26;
+    const y = suY(x, t) + 2.1 * Math.sin(x / 18 - t * 1.8);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.lineTo(s.x + 341, SU.y + 360);
+  ctx.lineTo(s.x - 335, SU.y + 360);
+  ctx.closePath();
+  ctx.clip();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.translate(p.x, p.y);
   ctx.scale(p.s, p.s);
-  ctx.fillStyle = PAL.golge;
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = .11;
-    ctx.beginPath();
-    ctx.ellipse(-11, 75 + 3 * i, 210 - 21 * i, 26 - 4 * i, -.03, 0, TAU);
-    ctx.fill();
-  }
-  ctx.save();
-  ctx.translate(0, 112);
-  ctx.scale(1, -.26);
-  ctx.rotate(-rotation * .35);
-  ctx.globalAlpha = .14;
-  ctx.drawImage(BOAT, -250, -248, 504, 348);
-  ctx.restore();
-  ctx.rotate(rotation);
-  ctx.globalAlpha = 1;
-  ctx.drawImage(BOAT, -250, -248, 504, 348);
-  ctx.globalAlpha = .5 * ease(t, SC.S03[0], T.imzaKontrol);
-  ctx.fillStyle = PAL.isik;
-  ctx.beginPath();
-  ctx.moveTo(139, -30);
-  ctx.lineTo(226, -60);
-  ctx.lineTo(172, 5);
-  ctx.lineTo(148, 19);
-  ctx.closePath();
-  ctx.fill();
+  ctx.rotate(s.a);
+  ctx.globalAlpha = 0.28;
+  ctx.drawImage(TEKNE_ISLAK, -270, -371, 540, 447);
   ctx.restore();
 }
-function current(t, c, force) {
+
+function golge(t) {
+  const s = tekne(t);
+  const isik = isikAl(s.x, SU.y);
+  const yon = isik.aci + Math.PI;
+  const d = TEKNE.batma * 0.34;
+  const x = s.x + Math.cos(yon) * d;
+  const y = suY(s.x, t) + Math.sin(yon) * d * SU.yassilik;
   ctx.save();
-  ctx.strokeStyle = PAL.hasir;
+  ctx.translate(x, y);
+  ctx.scale(1, SU.yassilik);
+  const g = ctx.createRadialGradient(0, 0, 21, 0, 0, 206);
+  g.addColorStop(0, 'rgba(34,41,50,.58)');
+  g.addColorStop(0.62, 'rgba(34,41,50,.20)');
+  g.addColorStop(1, 'rgba(34,41,50,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-206, -206, 412, 412);
+  ctx.restore();
+}
+
+function yagmur(t, c, yakin) {
+  const depth = yakin ? 1.12 : 0.32;
+  ctx.save();
+  dünyaUzayı(c, depth);
+  ctx.strokeStyle = yakin ? PAL.kagit : PAL.su;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 12; i++) {
-    const phase = (t * (.29 + i * .008) + i * .367) % 1;
-    const x = lerp(160, 840, phase);
-    const y = 224 + i * 6 + 9 * Math.sin(phase * 4 + i);
-    const p = toScreen({ x, y }, c);
-    ctx.globalAlpha = (.12 + force * .34) * Math.sin(Math.PI * phase);
-    ctx.lineWidth = (2 + i % 3) * p.s;
+  for (const s of YAGMUR) {
+    if (s.yakin !== yakin) continue;
+    const v = yakin ? lerp(560, 710, s.r) : lerp(320, 460, s.r);
+    const boy = yakin ? lerp(18, 54, s.p) : lerp(12, 29, s.p);
+    const yAlt = yakin ? 508 + 232 * s.p : 96 + 48 * s.p;
+    const aralik = yAlt + 1250;
+    const y = ((s.y + 1250 + t * v) % aralik) - 1250;
+    const x = s.x + FZ.ruzgar * (y - yAlt);
+    const alpha = yakin ? 0.15 + 0.27 * s.r : 0.19 + 0.26 * s.r;
+    const dus = ss(seg(y, -1220, -1120)) * (1 - ss(seg(y, yAlt - 15, yAlt)));
+    ctx.globalAlpha = alpha * dus * lerp(1, 0.69, ss(seg(t, T.genisle, T.sabitle)));
+    ctx.lineWidth = yakin ? lerp(1.05, 2.33, s.r) : lerp(0.7, 1.25, s.r);
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.quadraticCurveTo(p.x + 27 * p.s, p.y - 5 * p.s, p.x + (55 + i * 4) * p.s, p.y - 2 * p.s);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - FZ.ruzgar * boy, y - boy);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-function street(t, c, force) {
-  ctx.drawImage(PAPER, 0, 0, W, H);
-  drawPlate(FAR, c, .38);
-  drawPlate(ROAD, c, 1);
-  imageAt(LAMP, c, 1, 1338, -395, 184, 585);
-  glow(t, c);
-  current(t, c, force);
-  hits.forEach(hit => ripple(hit, t, c));
-  drawBoat(t, c);
-  drawPlate(FRONT, c, 1.10);
-  rainStreaks(t, c);
-  hits.forEach(hit => closeDrop(hit, t, c));
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.globalAlpha = .20;
-  ctx.drawImage(PAPER, 0, 0, W, H);
+function yakinDamlalar(t, c) {
+  ctx.save();
+  dünyaUzayı(c);
+  ctx.strokeStyle = PAL.kagit;
+  ctx.lineCap = 'round';
+  for (const d of DARBE) {
+    const sure = d.yukseklik / 850;
+    if (t < d.t - sure || t >= d.t) continue;
+    const yukseklik = 850 * (d.t - t);
+    const y = d.z + suY(d.x, d.t) - yukseklik;
+    const x = d.x - yukseklik * FZ.ruzgar;
+    const boy = 21 * d.boy;
+    ctx.globalAlpha = 0.78 * ss(seg(t, d.t - sure, d.t - sure + 0.075));
+    ctx.lineWidth = 4 * d.boy;
+    ctx.beginPath();
+    ctx.moveTo(x - boy * FZ.ruzgar, y - boy);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
-function S01(t, c) {
-  // S01 — İlk damla
-  street(t, c, .15 + .22 * prog('S01', t));
-}
-function S02(t, c) {
-  // S02 — Dar akıntı
-  const s = local('S02', t);
-  const force = .37 + .63 * ease(s, 0, T.donus - SC.S02[0]);
-  street(t, c, lerp(force, .12, ease(t, T.donusSonu, T.durak)));
-}
-function S03(t, c) {
-  // S03 — Işığın altında
-  street(t, c, lerp(.12, .04, prog('S03', t)));
-}
-const DRAW = { S01, S02, S03 };
-const TRANSITIONS = [
-  { from: 'S01', to: 'S02', a: T.firca1, b: SC.S01[1] },
-  { from: 'S02', to: 'S03', a: T.firca2, b: SC.S02[1] },
+
+const BOYA_TON = [
+  [PAL.su, 0.11],
+  [PAL.golge, 0.33],
+  [PAL.su, 0.07]
 ];
+function tonCiz(t, c, bolum) {
+  const [renk, guc] = BOYA_TON[bolum];
+  ctx.save();
+  dünyaUzayı(c);
+  suKlibi();
+  const g = ctx.createLinearGradient(0, SU.y - 50, 0, SU.y + 140);
+  g.addColorStop(0, renk);
+  g.addColorStop(1, 'transparent');
+  ctx.globalAlpha = guc;
+  ctx.fillStyle = g;
+  ctx.fillRect(WORLD.x, SU.y - 90, WORLD.w, 250);
+  ctx.restore();
+}
 
-const YAZILAR = [];
-window.TEXTS = () => YAZILAR.slice();
+// S01 — İlk damla
+function S01(t, c) { tonCiz(t, c, 0); }
+// S02 — Dar akıntı
+function S02(t, c) { tonCiz(t, c, 1); }
+// S03 — Işığın altında
+function S03(t, c) { tonCiz(t, c, 2); }
+const DRAW = { S01, S02, S03 };
 
-window.render = t => {
-  t = clamp(t, SC.S01[0], window.DUR);
+const GECIS = { S01: [T.ilkFırça, 'S02'], S02: [T.ikinciFırça, 'S03'] };
+function boyaKenari(t, c, scene) {
+  const sonraki = GECIS[scene.id];
+  if (!sonraki || t < sonraki[0]) {
+    DRAW[scene.id](t, c);
+    return;
+  }
+  const k = ss(seg(t, sonraki[0], scene.t1));
+  const x = lerp(-38 * U, W + 38 * U, k);
+  const gelen = new Path2D();
+  gelen.moveTo(-40 * U, 0);
+  for (let i = 0; i <= 30; i++) {
+    const y = H * i / 30;
+    gelen.lineTo(x + U * (12 * Math.sin(i * 0.68) + 7 * Math.sin(i * 1.66)), y);
+  }
+  gelen.lineTo(-40 * U, H);
+  gelen.closePath();
+  const giden = new Path2D(gelen);
+  giden.rect(-44 * U, 0, W + 88 * U, H);
+  ctx.save();
+  ctx.clip(giden, 'evenodd');
+  DRAW[scene.id](t, c);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(gelen);
+  DRAW[sonraki[1]](t, c);
+  ctx.restore();
+}
+
+// 8. Yazı ve altyazı
+window.TEXTS = () => [];
+window.SUBS = [];
+window.VO = [];
+
+// 9. Kare
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.filter = 'none';
   ctx.shadowBlur = 0;
   ctx.shadowColor = 'transparent';
+  ctx.setLineDash([]);
+  ctx.drawImage(KAGIT, 0, 0, W, H);
   const c = cam(t);
-  const tr = TRANSITIONS.find(scene => t >= scene.a && t < scene.b);
-  const active = window.SCENES.find(s => t >= s.t0 && t < s.t1)?.id ?? 'S03';
+  const sahne = window.SCENES.find((s) => t >= s.t0 && t < s.t1) || window.SCENES.at(-1);
+  dünyaResmi(UZAK, c, 0.24);
+  yagmur(t, c, false);
+  dünyaResmi(SOKAK, c, 1);
+  boyaKenari(t, c, sahne);
+  dünyaResmi(ISIK_BOYASI, c, 1);
   ctx.save();
-  DRAW[tr?.to ?? active](t, c);
+  dünyaUzayı(c);
+  suKlibi();
+  golge(t);
+  lambaSeridi(t);
+  akintiCiz(t, c);
   ctx.restore();
-  if (tr) {
-    const x = lerp(W + 45 * U, -45 * U, ease(t, tr.a, tr.b));
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let row = 0; row <= 14; row++) {
-      const y = H * row / 14;
-      ctx.lineTo(x + Math.sin(row * 1.4) * 29 * U, y);
-    }
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.clip();
-    DRAW[tr.from](t, c);
-    ctx.restore();
-  }
+  tekneKat(t, c, true);
+  ctx.save();
+  dünyaUzayı(c);
+  suKlibi();
+  imzaCiz(t);
+  halkalar(t);
+  ctx.restore();
+  lambaCiz(c);
+  tekneKat(t, c, false);
+  yakinDamlalar(t, c);
+  yagmur(t, c, true);
+  kagitLifi();
 };
 
+// 10. Ses
+const sesRng = mulberry(5407);
+function sesKonumu(x, t) {
+  const c = cam(t);
+  return clamp((toScreen({ x, y: SU.y }, c).x / W - 0.5) * 2, -1, 1);
+}
+function suSesi(cue) {
+  const v = akis(cue.x);
+  const yakinlik = clamp(cam(cue.t).z, 1, 1.45);
+  return { t: cue.t, type: 'sicrama', d: 0.22 + 0.10 * cue.guc,
+    gain: 0.23 * cue.guc * yakinlik * lerp(0.81, 1.21, sesRng()),
+    pitch: lerp(0.89, 1.12, sesRng()), pan: sesKonumu(cue.x, cue.t),
+    uzak: lerp(0.27, 0.12, clamp(v / 270)) };
+}
+function damlaSesi(d, i) {
+  return { t: d.t, type: 'damla', buyuk: i === 0, pan: sesKonumu(d.x, d.t), uzak: d.uzak,
+    gain: (i === 0 ? 0.52 : 0.34) * lerp(0.80, 1.20, sesRng()) * cam(d.t).z,
+    pitch: (i === 0 ? 0.86 : 1.12) * lerp(0.90, 1.10, sesRng()) };
+}
+function akisYatagi(a, b, x, uzak, fad) {
+  const ort = (a + b) / 2;
+  return { t: a, type: 'amb:akinti', d: b - a, fade: fad,
+    gain: (0.07 + akis(x) / 1450) * cam(ort).z, pan: sesKonumu(x, ort), uzak };
+}
+const YATAK = [
+  akisYatagi(T.darSes, 5.52, 355, 0.43, 0.12),
+  akisYatagi(5.10, T.ikinciSessiz[0], 577, 0.22, 0.41),
+  akisYatagi(T.ikinciSessiz[1], T.genisle + 0.6, HAVUZ.x - HAVUZ.r + 52, 0.34, 0.12),
+  akisYatagi(T.genisle + 0.15, window.DUR, HAVUZ.x - HAVUZ.r + 158, 0.53, 0.35)
+];
 window.EV = [
-  { t: SC.S01[0], type: 'amb:yagmur', d: T.kisaSessizlik, fade: .18, gain: .43 },
-  { t: T.kayis, type: 'amb:yagmur', d: T.durak - T.kayis, fade: .33, gain: .48 },
-  { t: SC.S03[0], type: 'amb:yagmur', d: SC.S03[1] - SC.S03[0], fade: .58, gain: .27 },
-  ...hits.map(hit => ({
-    t: hit.t, type: 'damla', gain: hit.gain, pitch: hit.pitch,
-    pan: clamp((toScreen(hit, cam(hit.t)).x / W - .5) * 2, -1, 1),
-  })),
+  ...RAIN_SEG.map(([a, b, yogunluk, uzak], i) => ({ t: a, type: 'amb:yagmur',
+    yuzey: i < 2 ? 'asfalt' : 'su', d: b - a, fade: i === 0 ? 0.09 : 0.16,
+    gain: yogunluk * 0.41 * (1 - uzak * 0.55), pan: i < 2 ? -0.11 : 0.16, uzak })),
+  ...YATAK,
+  ...DARBE.map(damlaSesi),
+  ...KOPUK.filter((cue) => cue.t !== T.darSes && cue.t !== T.ikinciSessiz[1]).map(suSesi)
 ].sort((a, b) => a.t - b.t);
 window.MUSIC = [];
-window.MIX = { ambiyans: 1, efekt: 1, oda: 0 };
+window.MIX = { muzik: 0, efekt: 1.05, ambiyans: 0.84, anlatici: 0, oda: 0 };
 
+// 11. Hazır
 await document.fonts.ready;
 window.render(0);
 window.READY = true;
