@@ -289,7 +289,9 @@ async function yukle(req, env) {
   const cevap = (ok, mesaj) => new Response(JSON.stringify({ ok, mesaj }), { headers: { 'content-type': 'application/json' } });
   const g = await req.json().catch(() => ({}));
   const kisi = await initDogrula(g.initData, env.TELEGRAM_TOKEN);
-  if (!kisi || !sahipKimligi(env) || String(kisi.id) !== sahipKimligi(env)) return cevap(false, 'Yetkisiz. Sayfayı bottaki düğmeden aç.');
+  if (!sahipKimligi(env)) return cevap(false, 'Köprüde sahip kimliği yok: GitHub › Actions › kopru › Run workflow çalıştır (TELEGRAM_CHAT_ID sırrı eklendikten sonra).');
+  if (!kisi) return cevap(false, 'Telegram imzası doğrulanamadı. Sayfayı kapatıp bottaki 📋 Yapıştır düğmesinden yeniden aç.');
+  if (String(kisi.id) !== sahipKimligi(env)) return cevap(false, 'Yetkisiz: bu bot yalnızca sahibine çalışır.');
   const metin = String(g.metin || '');
   if (!metin.trim()) return cevap(false, 'Metin boş.');
   const bilgi = incele(metin);
@@ -319,27 +321,31 @@ const SAYFA = `<!doctype html>
 <div>GPT'nin cevabını (kod blokları dahil) yapıştır. Cevap birkaç mesajdaysa hepsini art arda ekle.</div>
 <textarea id="m" placeholder="---\nfilm_id: ...\n\n\`\`\`html index.html\n..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
 <div class="bilgi" id="b"></div>
-<button onclick="pano()">Panodan ekle</button><button onclick="m.value='';goster()">Temizle</button>
+<button class="ana" id="g" onclick="gonder()" disabled>🚀 Gönder</button><button onclick="pano()">Panodan ekle</button><button onclick="m.value='';goster()">Temizle</button>
 <script>
 const incele = ${incele.toString()};
 const tw = window.Telegram && Telegram.WebApp;
-const m = document.getElementById('m'), b = document.getElementById('b');
+const m = document.getElementById('m'), b = document.getElementById('b'), g = document.getElementById('g');
 if (tw) { tw.ready(); tw.expand(); tw.MainButton.setText('GitHub\\'a gönder'); tw.MainButton.onClick(gonder); }
-function goster() {
+function goster(ek) {
   const x = incele(m.value);
-  const tamam = x.dosyalar.length && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x.film);
-  b.innerHTML = !m.value.trim() ? '' : tamam
-    ? '<span class="ok">✓ ' + x.film + ' · ' + x.islem + ' · ' + x.dosyalar.join(', ') + '</span>'
-    : '<span class="kotu">' + (x.dosyalar.length ? 'Film kimliği (film_id) bulunamadı.' : 'Kod bloğu bulunamadı: GPT cevabını tamamen kopyala.') + '</span>';
+  const tamam = !!(x.dosyalar.length && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x.film));
+  b.innerHTML = (!m.value.trim() ? '' : tamam
+    ? '<span class="ok">✓ ' + x.film + ' · ' + x.islem + ' · ' + x.dosyalar.join(', ') + ' — Gönder\\'e bas.</span>'
+    : '<span class="kotu">' + (x.dosyalar.length ? 'Film kimliği (film_id) bulunamadı.' : 'Kod bloğu bulunamadı: GPT cevabını tamamen kopyala.') + '</span>')
+    + (ek ? '<br>' + ek : '');
+  g.disabled = !tamam;
   if (tw) tamam ? tw.MainButton.show() : tw.MainButton.hide();
   return tamam;
 }
 async function pano() {
   try { const t = await navigator.clipboard.readText(); m.value += (m.value ? '\\n\\n' : '') + t; goster(); }
-  catch { b.textContent = 'Pano okunamadı: kutuya uzun basıp Yapıştır de.'; }
+  catch { goster('Pano okunamadı: kutuya tıklayıp Ctrl+V (telefonda uzun basıp Yapıştır).'); }
 }
+let gidiyor = false;
 async function gonder() {
-  if (!goster()) return;
+  if (gidiyor || !goster()) return;
+  gidiyor = true; g.disabled = true; g.textContent = 'Gönderiliyor…';
   tw && tw.MainButton.showProgress();
   try {
     const r = await fetch('/yukle', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -349,6 +355,7 @@ async function gonder() {
     else b.innerHTML = '<span class="kotu">' + j.mesaj + '</span>';
   } catch (e) { b.innerHTML = '<span class="kotu">Gönderilemedi: ' + e.message + '</span>'; }
   tw && tw.MainButton.hideProgress();
+  gidiyor = false; g.textContent = '🚀 Gönder'; g.disabled = false;
 }
 m.addEventListener('input', goster);
 </script></body></html>`;

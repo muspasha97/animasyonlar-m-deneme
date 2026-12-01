@@ -28,7 +28,7 @@ Değişmez kısıtlar (CLAUDE.md'de de var):
 | Issue, yorum, push, workflow_dispatch yolları | ✅ önceki oturumlarda doğrulandı |
 | `gelen/` teslim yolu (Telegram'ın kullandığı) | ✅ Actions'ta denendi: dosya dağıtıldı, `gelen/` temizlendi, prova yeşil |
 | Telegram köprüsü kurulumu (`kopru.yml`) | ✅ Worker yayında: `https://film-kopru.muspasha97.workers.dev`, bot `@animasyon97_bot`, webhook kurulu |
-| Sırlar | ✅ `TELEGRAM_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `KOPRU_GH_TOKEN`, `TELEGRAM_CHAT_ID` eklendi; kopru ikinci kez çalıştırıldı |
+| Sırlar | ✅ `TELEGRAM_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `KOPRU_GH_TOKEN`, `TELEGRAM_CHAT_ID` eklendi. Not: kopru ilk kez `TELEGRAM_CHAT_ID`'den önce çalışmıştı, Worker sahibi tanımıyordu ("Sohbet kimliğin…" cevabı); 2026-12-01 akşamı yeniden çalıştırıldı |
 | Actions → Telegram bildirimi | ✅ `ilk-deneme` provasında `telegram.py` adımları hatasız; kullanıcının mesajları aldığını teyit etmesi bekleniyor |
 | Kural dosyaları sürüm 2 | ✅ yazıldı; `ilk-deneme` yeni senaryo biçimiyle hattan yeşil geçti |
 
@@ -81,6 +81,8 @@ Değişmez kısıtlar (CLAUDE.md'de de var):
 - `dogrula.py` senaryodan şunları okur: front matter, "Zaman çizelgesi" satırları (`| n | S01 | ad | t0–t1 |`), "Prova ve kabul" satırları (`| S01-K08-1 | t |`). Plan tablosunun sütunları serbest.
 - Telegram istemcileri ters tırnak, `**` ve `__` işaretlerini biçimlendirmeye çeviriyor. Kod yalnızca Mini App ya da belge olarak alınır.
 - Cloudflare workers.dev alt alan API'si doğrulanamadı. Adres wrangler deploy çıktısından okunuyor. Yeni hesapta panelden "Hello World" Worker oluşturmak alt alanı açıyor; kullanıcı bunu yaptı.
+- Worker sırları yalnızca `kopru.yml` çalışınca güncellenir: `TELEGRAM_CHAT_ID` ya da başka bir sır değişirse kopru'yu yeniden çalıştır.
+- Mini App'te Telegram'ın MainButton'ı masaüstü istemcide görünmeyebiliyor; sayfada ayrıca 🚀 Gönder düğmesi var.
 - `filmler/*/senaryo.md` ya da `index.html` push'u prova başlatır. Sırlar eklendiği için her prova kullanıcıya Telegram mesajı gönderir.
 
 ## 6. Önemli dosyalar
