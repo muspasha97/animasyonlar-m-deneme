@@ -59,7 +59,7 @@ jobs:
           s=$(date +%s.%N)
           npx remotion render src/index.ts "${{ steps.req.outputs.comp }}" out/stills \
             --frames="${{ steps.req.outputs.frames }}" --image-format=jpeg --jpeg-quality=90 \
-            --gl=swiftshader --concurrency=${{ steps.req.outputs.cores }} --log=info
+            --gl=swangle --concurrency=${{ steps.req.outputs.cores }} --log=info
           e=$(date +%s.%N)
           n=$(ls out/stills | wc -l)
           echo "stills: $n frames in $(echo "$e - $s" | bc) s" >> out/REPORT.txt
@@ -74,7 +74,7 @@ jobs:
           esac
           s=$(date +%s.%N)
           npx remotion render src/index.ts "${{ steps.req.outputs.comp }}" out/raw.mp4 \
-            --scale=$SCALE --codec=h264 --crf=14 --gl=swiftshader \
+            --scale=$SCALE --codec=h264 --crf=14 --gl=swangle \
             --concurrency=${{ steps.req.outputs.cores }} --log=info
           e=$(date +%s.%N)
           frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 out/raw.mp4)

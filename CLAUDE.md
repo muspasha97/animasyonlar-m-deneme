@@ -35,7 +35,7 @@ Senaryo eksiksizse doğrudan üretime geçilir. Yalnızca filmi değiştirecek b
 7. **Final:** `final` modunda (1,5 kat render, 1080p'ye küçültme, gren, -14 LUFS). Teslim: `teslim/<slug>/final-*/film.mp4`. Kullanıcıya dosya yolu ve kısa bir özet verilir: süre, neler yapıldı, bilinen sınırlar.
 8. **Kontrol listesi:** senaryoda bir "son kontrol" listesi varsa madde madde işaretlenir.
 
-## Remotion kuralları (bulutta SwiftShader ile)
+## Remotion kuralları (bulutta swangle = ANGLE + SwiftShader ile)
 - Bütün animasyon `useCurrentFrame()` ile sürülür. `useFrame()`, `Math.random()` ve saate bağlı kod yasak. Rastgelelik tohumlu (seed) olmalı.
 - 3B içerik `<ThreeCanvas width height>` içinde. Canvas içindeki `<Sequence>` her zaman `layout="none"` kullanır.
 - Koordinatlar senaryo düzeninde yazılır ve `P(x, y, z)` ile çevrilir (x sağ, y derin, z yukarı).
