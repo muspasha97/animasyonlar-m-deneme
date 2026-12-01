@@ -29,4 +29,10 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 2. Push et (`filmler/**` tetikler; işlem senaryodaki `istek` alanından) ya da Actions › film › Run workflow.
 3. Sonucu Actions özetinden ya da Releases'tan al.
 
-Örnek: `filmler/ilk-deneme/` (paper-lantern, 20 sn).
+Örnekler: `filmler/ilk-deneme/` (paper-lantern, Canvas2D, 20 sn) · `filmler/fener-adasi/` (lowpoly-island, three.js 3B, 8 sn).
+
+## Bilinen tuzaklar (hat)
+- raw.githubusercontent.com dal adıyla verilen linki dakikalarca önbellekte tutar ve sorgu parametresini yok sayar: kare linkleri commit SHA'lı verilir (`yayinla.sh`).
+- `film.yml` checkout'u sığdır: push'ta değişen dosyalar olayın `commits` listesinden okunur (`issue_al.py`).
+- Issue formu var olmayan etiketi ekleyemez: `film` etiketi iş akışında oluşturulur; başlığı `[Film]` ile başlayan Issue'lar da kabul edilir.
+- `uret.sh` hata olsa da 0 döner (rapor ve yayın çalışsın diye); işi kırmızıya çeviren son adım `Sonuç`'tur.

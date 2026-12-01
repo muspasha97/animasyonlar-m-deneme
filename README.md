@@ -269,7 +269,8 @@ Güvenlik: yalnızca repo sahibinin ya da yazma yetkisi olanların Issue ve yoru
 |---|---|
 | `KURALLAR/` | İki kural dosyası (yapay zekâya verilecek) |
 | `filmler/<film_id>/` | `senaryo.md`, `index.html` (+ `film.js`), bot dosyaları (`LLM-PAKETI.md`) |
-| `filmler/ilk-deneme/` | Hattı doğrulayan örnek film (senaryo + kod); kendi filmine örnek |
+| `filmler/ilk-deneme/` | Örnek 2B film (paper-lantern, Canvas2D, 20 sn): senaryo + kod |
+| `filmler/fener-adasi/` | Örnek 3B film (lowpoly-island, three.js, 8 sn): bulutta GPU'suz 3B |
 | `konseptler/` | `katalog.json`, Türkçe çeviriler, sabit lemo-opuscar sürümü |
 | `scripts/` | Actions betikleri: issue okuma, paket, kontrol, doğrulama, ses, rapor, yayın |
 | `.github/workflows/film.yml` | Üretim hattı · `katalog.yml`: kataloğu yeniler |
