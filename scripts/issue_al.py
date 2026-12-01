@@ -137,7 +137,7 @@ def main():
     elif olay in ('issues', 'issue_comment'):
         iss = veri.get('issue', {})
         issue = str(iss.get('number', ''))
-        alan = form_alanlari(iss.get('body', ''))
+        alan = form_alanlari((iss.get('body', '') or '').replace('\r\n', '\n'))
         film_id = alan.get('Film kimliği', '').strip()
         konsept = ilk_kelime(alan.get('Konsept', '')) or 'senaryodaki'
         if olay == 'issues':
@@ -153,7 +153,7 @@ def main():
                 else:
                     dosyalar['_fikir.md'] = sen  # paket için ham fikir (dosyaya yazılmaz)
         else:
-            yorum = veri.get('comment', {}).get('body', '') or ''
+            yorum = (veri.get('comment', {}).get('body', '') or '').replace('\r\n', '\n')
             komut = re.search(r'^/(paket|prova|final)\b', yorum.strip(), flags=re.M)
             ks = re.search(r'^konsept:\s*([a-z0-9-]+)', yorum.strip(), flags=re.M)
             if ks:
