@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="module">
+import { clamp } from '/core/lib.js';
+window.FILM = { id: 'bozuk', revizyon: 'r01', konsept: 'chalkboard', fps: 24, w: 1920, h: 1080, dil: 'tr' };
+window.DUR = 4;
+window.SCENES = [{ id: 'S01', t0: 0, t1: 4 }];
+window.CHECKS = [{ id: 'S01-K08-1', t: 2, olcut: 'Beyaz kare ortada' }];
+const cv = document.getElementById('c'); cv.width = 800; cv.height = 600;
+const ctx = cv.getContext('2d');
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.fillStyle = '#123'; ctx.fillRect(0, 0, 800, 600);
+  ctx.fillStyle = '#fff'; ctx.fillRect(100 + Math.random() * 400, 250, 60, 60);
+};
+window.EV = [{ t: 1, type: 'patlama', gain: 0.5 }];
+window.render(0); window.READY = true;
+</script></body></html>
