@@ -148,7 +148,7 @@ function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez, ayGuc) {
   kg.setTransform(1, 0, 0, 1, 0, 0); kg.globalCompositeOperation = 'source-over'; kg.clearRect(0, 0, KENAR.width, KENAR.height);
   kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
   kg.fillStyle = `rgba(255,214,160,${0.18 + 0.4 * aydinlik})`; kg.fill(sekil);
-  kg.globalCompositeOperation = 'destination-out';
+  kg.globalCompositeOperation = 'destination-out'; kg.fillStyle = '#000';   // opak: kaydırılmış biçimin altını tamamen siler
   kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2 + 4) * U); kg.fill(sekil);
   g.drawImage(KENAR, 0, 0);
   // alt kenarda koyu bant
