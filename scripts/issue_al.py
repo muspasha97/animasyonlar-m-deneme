@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Actions isteğini okur: Issue formu, Issue yorumu, elle çalıştırma (workflow_dispatch) ya da push.
 
+- Push'ta gelen/ altına bırakılmış teslim dosyası (Telegram köprüsü) önceliklidir: içindeki kod blokları
+  filmler/<film_id>/'ye dağıtılır, gelen/ dosyası silinir (silme işi film.yml'deki kaydetme adımında).
 - Kod bloklarını ve senaryoyu yalnızca filmler/<film_id>/ altına, izinli dosya adlarıyla yazar.
-- Issue metni ASLA kabuğa verilmez; yalnızca bu betik dosya olarak okur.
-- Çıktılar GITHUB_OUTPUT'a yazılır: film_id, islem, konsept, issue, devam, degisti.
+- Issue ve teslim metni ASLA kabuğa verilmez; yalnızca bu betik dosya olarak okur.
+- Çıktılar GITHUB_OUTPUT'a yazılır: film_id, islem, konsept, issue, devam, degisti, gelen.
 """
 import json
 import os
@@ -15,6 +17,7 @@ KOK = os.getcwd()
 IZINLI = {'index.html', 'film.js', 'film2.js', 'senaryo.md'}
 ID_RE = re.compile(r'^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$')
 ISLEMLER = ('prova', 'final', 'paket')
+GELEN = []  # işlenen gelen/ dosyaları (başarıda da hatada da silinir)
 
 
 def cikti(**kv):
@@ -30,7 +33,7 @@ def hata(mesaj, issue=''):
     with open('istek_hatasi.md', 'w', encoding='utf-8') as f:
         f.write('### ⚠️ İstek işlenemedi\n\n' + mesaj + '\n\n'
                 'Ayrıntılar: README › "Telefondan 4 adımda film".\n')
-    cikti(film_id='', islem='', konsept='', issue=issue, devam='false', degisti='false')
+    cikti(film_id='', islem='', konsept='', issue=issue, devam='false', degisti='false', gelen=' '.join(GELEN))
     sys.exit(0)
 
 
@@ -78,11 +81,14 @@ def ilk_kelime(s):
 
 def on_bilgi(yol):
     """senaryo.md YAML ön bilgisi (basit anahtar: değer)."""
-    d = {}
     if not os.path.isfile(yol):
-        return d
-    metin = open(yol, encoding='utf-8').read()
-    m = re.match(r'^---\s*\n(.*?)\n---', metin, flags=re.S)
+        return {}
+    return on_bilgi_metin(open(yol, encoding='utf-8').read())
+
+
+def on_bilgi_metin(metin):
+    d = {}
+    m = re.match(r'^\s*---\s*\n(.*?)\n---', (metin or '').replace('\r\n', '\n'), flags=re.S)
     if not m:
         return d
     for satir in m.group(1).splitlines():
@@ -91,6 +97,25 @@ def on_bilgi(yol):
             v = re.sub(r'\s+#.*$', '', v).strip().strip('"').strip("'")
             d[k.strip()] = v
     return d
+
+
+def teslim_oku(yol):
+    """gelen/<...> teslim dosyası → (film_id, islem, dosyalar). Biçim: KOD-KURALLARI §20."""
+    metin = open(yol, encoding='utf-8', errors='replace').read().replace('\r\n', '\n').lstrip('\ufeff')
+    if len(metin.encode()) > 400_000:
+        hata(f'Teslim dosyası çok büyük ({len(metin.encode()) // 1024} KB). Sınır: 400 KB.')
+    bas = on_bilgi_metin(metin)
+    dosyalar = kod_bloklari(metin)
+    sen = on_bilgi_metin(dosyalar.get('senaryo.md', ''))
+    film_id = bas.get('film_id') or sen.get('film_id', '')
+    if not film_id:
+        for ad in ('index.html', 'film.js'):
+            m = re.search(r'FILM\s*=\s*\{[^}]*?\bid\s*:\s*[\'"]([a-z0-9-]+)[\'"]', dosyalar.get(ad, ''))
+            if m:
+                film_id = m.group(1)
+                break
+    islem = bas.get('islem') or bas.get('istek') or sen.get('istek') or 'prova'
+    return film_id, islem, dosyalar
 
 
 def yaz(film_id, dosyalar):
@@ -126,7 +151,20 @@ def main():
         for c in veri.get('commits') or []:
             for k in ('added', 'modified'):
                 degisen.update(c.get(k) or [])
-        if not degisen:
+        gelen = sorted(p for p in degisen if re.fullmatch(r'gelen/[A-Za-z0-9][A-Za-z0-9._-]{0,120}', p)
+                       and not p.endswith('.gitkeep') and os.path.isfile(os.path.join(KOK, p)))
+        if gelen:
+            GELEN.extend(gelen)
+            if len(gelen) > 1:
+                print(f'::warning::{len(gelen)} teslim dosyası geldi; yalnızca sonuncusu ({gelen[-1]}) işleniyor.')
+            film_id, islem, dosyalar = teslim_oku(os.path.join(KOK, gelen[-1]))
+            if not dosyalar:
+                hata('Teslim dosyasında kod bloğu bulunamadı. Beklenen: ```` ```markdown senaryo.md ```` ve '
+                     '```` ```html index.html ```` blokları (KOD-KURALLARI §20).')
+            if not film_id:
+                hata('Teslim dosyasında film kimliği yok: başa `film_id: ...` satırı, ya da senaryo.md bloğu ekle.')
+            konsept = 'senaryodaki'
+        if not gelen and not degisen:
             once = veri.get('before', '')
             try:
                 subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', once], capture_output=True, timeout=60)
@@ -136,18 +174,21 @@ def main():
                 degisen = set()
         filmler = sorted({p.split('/')[1] for p in degisen if p.startswith('filmler/') and p.count('/') >= 2
                           and os.path.isfile(os.path.join(KOK, 'filmler', p.split('/')[1], 'index.html'))})
-        if not filmler:
+        if gelen:
+            pass
+        elif not filmler:
             # yalnızca silme ya da henüz kodu olmayan klasör: üretilecek bir şey yok, hata değil
             print('Push içinde üretilecek film yok.')
-            cikti(film_id='', islem='', konsept='', issue='', devam='false', degisti='false')
+            cikti(film_id='', islem='', konsept='', issue='', devam='false', degisti='false', gelen='')
             sys.exit(0)
-        if len(filmler) > 1:
-            print(f'::warning::Bu push {len(filmler)} filmi değiştirdi ({", ".join(filmler)}); yalnızca '
-                  f'"{filmler[0]}" üretiliyor. Diğerleri için Actions › film › Run workflow.')
-        film_id = filmler[0]
-        fm = on_bilgi(os.path.join(KOK, 'filmler', film_id, 'senaryo.md'))
-        islem = fm.get('istek', 'prova') or 'prova'
-        konsept = 'senaryodaki'
+        else:
+            if len(filmler) > 1:
+                print(f'::warning::Bu push {len(filmler)} filmi değiştirdi ({", ".join(filmler)}); yalnızca '
+                      f'"{filmler[0]}" üretiliyor. Diğerleri için Actions › film › Run workflow.')
+            film_id = filmler[0]
+            fm = on_bilgi(os.path.join(KOK, 'filmler', film_id, 'senaryo.md'))
+            islem = fm.get('istek', 'prova') or 'prova'
+            konsept = 'senaryodaki'
 
     elif olay in ('issues', 'issue_comment'):
         iss = veri.get('issue', {})
@@ -204,7 +245,8 @@ def main():
              '```` ```html index.html ```` bloğunu yorum olarak yapıştır.', issue)
     if konsept in ('', 'senaryodaki'):
         konsept = on_bilgi(os.path.join(klasor, 'senaryo.md')).get('konsept', '') or 'senaryodaki'
-    cikti(film_id=film_id, islem=islem, konsept=konsept, issue=issue, devam='true', degisti='true' if degisti else 'false')
+    cikti(film_id=film_id, islem=islem, konsept=konsept, issue=issue, devam='true',
+          degisti='true' if degisti else 'false', gelen=' '.join(GELEN))
 
 
 if __name__ == '__main__':

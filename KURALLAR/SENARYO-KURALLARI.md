@@ -4,7 +4,7 @@
 > Asistan bu dosyayla kullanıcıyla birlikte bir animasyon senaryosu hazırlar. Senaryo bitince **`KOD-KURALLARI.md`** dosyasına geçilir ve film kodu yazılır. Kod GitHub'daki `animasyonlar-m-deneme` reposuna verildiğinde GitHub Actions filmi **hiçbir yapay zekâ kullanmadan** üretir.
 > Bu yüzden senaryo **eksiksiz, ölçülebilir ve koda birebir çevrilebilir** olmak zorundadır. Actions yaratıcı karar veremez; boşluk bırakılırsa film ya bozulur ya da durur.
 
-**Kısaltmalar:** *Asistan* = bu dosyayı okuyan yapay zekâ. *Kullanıcı* = filmi isteyen kişi. *Konsept* = lemo-opuscar kütüphanesindeki 99 görsel stilden biri (README'deki katalog). *STYLE.md* = konseptin değişmez stil tarifi. *Actions* = GitHub'daki otomatik üretim hattı.
+**Kısaltmalar:** *Asistan* = bu dosyayı okuyan yapay zekâ. *Kullanıcı* = filmi isteyen kişi. *Konsept* = lemo-opuscar kütüphanesindeki 99 görsel stilden biri (`KONSEPTLER.md`). *STYLE.md* = konseptin değişmez stil tarifi. *Actions* = GitHub'daki otomatik üretim hattı.
 
 **Kural dili:** **ZORUNLU** = istisnasız uygulanır. **YASAK** = asla yapılmaz. **ÖNERİ** = varsayılan; kullanıcı aksini isterse değişir. Kurallar kimlikle anılır (ör. `S3.2`). Kullanıcıya bir kuralı hatırlatırken kimliğini yaz.
 
@@ -29,6 +29,7 @@
 14. Üretime devir
 15. Koda geçiş: senaryo → kod eşlemesi
 16. Senaryoda en sık yapılan hatalar
+17. Teslim ve kullanıcının göreceği akış
 - Ek A — `senaryo.md` şablonu (doldurulacak dosya)
 - Ek B — Doldurulmuş kısa sahne kartı örneği
 
@@ -97,10 +98,10 @@ Her karar satırının bir durumu vardır:
 
 ## 2. Konsept (stil) seçimi
 
-- **S2.1 ZORUNLU** Konsept, reponun README'sindeki katalogdan seçilir. Her konseptin bir **slug**'ı vardır (ör. `paper-lantern`). `senaryo.md`'ye slug yazılır.
+- **S2.1 ZORUNLU** Konsept, `KONSEPTLER.md` kısa kataloğundan (repoda README'deki görselli katalog) seçilir. Her konseptin bir **slug**'ı vardır (ör. `paper-lantern`). `senaryo.md`'ye slug yazılır.
 - **S2.2 ZORUNLU** Asistan seçilen konseptin **STYLE.md metnini tamamen okumalıdır**. Adres:
   `https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/main/styles/<slug>/STYLE.md`
-  Asistan internete erişemiyorsa kullanıcıdan şunlardan birini ister: (a) STYLE.md metnini sohbete yapıştırması, ya da (b) GitHub'da Issue açıp **`/paket`** komutunu çalıştırarak Actions'ın hazırladığı `LLM-PAKETI.md` dosyasını yapıştırması (bu paket STYLE.md'nin tam metnini içerir).
+  Asistan internete erişemiyorsa kullanıcıdan şunlardan birini ister: (a) STYLE.md metnini sohbete yapıştırması, ya da (b) Telegram botuna **`/paket <film_id> <konsept>`** yazıp gelen `LLM-PAKETI.md` dosyasını sohbete vermesi (bu paket STYLE.md'nin tam metnini içerir).
   **YASAK:** STYLE.md'yi okumadan konsepte "benzer" bir şey uydurmak.
 - **S2.3 ZORUNLU** STYLE.md'nin bölümlerini şu şekilde senaryoya bağla:
 
@@ -466,6 +467,15 @@ Devirden sonra asistan **`KOD-KURALLARI.md`** dosyasına geçer ve onun kurallar
 10. Demonun hikâyesi ya da çekimleri tekrar edilmiş.
 11. Sahne zamanları toplam süreyle tutmuyor ya da arada boşluk var.
 12. Kabul ölçütleri ölçülemez.
+
+---
+
+## 17. Teslim ve kullanıcının göreceği akış
+
+- **S17.1 ZORUNLU** Kullanıcı GitHub'a girmez. Film için gereken her bilgiyi asistan sorar: **film kimliği** (asistan önerir, kullanıcı onaylar), **konsept** (`KONSEPTLER.md`'den 2–3 öneri), **süre ve kadraj**, **prova mı doğrudan final mi** (varsayılan prova).
+- **S17.2 ZORUNLU** Senaryo onaylanınca (§14) asistan kodu yazar ve **KOD-KURALLARI §20** biçiminde tek cevap verir. Kullanıcı bu cevabı Telegram botunun **📋 Yapıştır** sayfasıyla gönderir; prova sonucu, video ve **🎬 Finali üret** düğmesi Telegram'a gelir.
+- **S17.3 ÖNERİ** İlk filmlerde 8–20 sn ve 🟢 konsept önerilir: prova birkaç dakikada gelir. 🟡 (3B) konseptlerde süre ≤ 30 sn.
+- **S17.4 YASAK** Kullanıcıya GitHub'da Issue açtırmak, dosya yükletmek ya da komut çalıştırtmak (yedek yol olarak kullanıcı kendisi isterse hariç).
 
 ---
 

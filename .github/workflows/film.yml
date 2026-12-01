@@ -5,6 +5,8 @@ name: film
 #   prova : kod kontrolleri, kabul kareleri, 960×540 / 12 fps sesli video
 #   final : tam çözünürlük, konseptin fps'i, ses, gren, −14 LUFS
 # Kurallar: KURALLAR/SENARYO-KURALLARI.md, KURALLAR/KOD-KURALLARI.md
+# Girişler: Telegram köprüsü (kopru/ → gelen/<dosya> push'u), Issue, push (filmler/), elle çalıştırma.
+# Telegram bildirimi: TELEGRAM_TOKEN + TELEGRAM_CHAT_ID sırları varsa her sonuç Telegram'a da gider.
 
 on:
   issues:
@@ -13,7 +15,7 @@ on:
     types: [created]
   push:
     branches: [main]
-    paths: ['filmler/*/index.html', 'filmler/*/film*.js', 'filmler/*/senaryo.md']
+    paths: ['filmler/*/index.html', 'filmler/*/film*.js', 'filmler/*/senaryo.md', 'gelen/**']
   workflow_dispatch:
     inputs:
       film_id:
@@ -142,6 +144,9 @@ concurrency:
 
 jobs:
   hazirla:
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && !contains(github.event.head_commit.message, '[bot]')) ||
@@ -186,13 +191,18 @@ jobs:
           GIRDI_KONSEPT: ${{ inputs.konsept }}
         run: python scripts/issue_al.py
 
-      - name: Değişen film dosyalarını kaydet
-        if: steps.al.outputs.degisti == 'true'
+      - name: Değişen film dosyalarını kaydet (gelen/ teslim dosyası silinir)
+        if: steps.al.outputs.degisti == 'true' || steps.al.outputs.gelen != ''
+        env:
+          ID: ${{ steps.al.outputs.film_id }}
+          NO: ${{ steps.al.outputs.issue }}
+          GELEN: ${{ steps.al.outputs.gelen }}
         run: |
           git config user.name "film-bot"
           git config user.email "film-bot@users.noreply.github.com"
-          git add "filmler/${{ steps.al.outputs.film_id }}"
-          git commit -m "film: ${{ steps.al.outputs.film_id }} güncellendi (#${{ steps.al.outputs.issue }}) [bot] [skip ci]"
+          if [ -n "$ID" ] && [ -d "filmler/$ID" ]; then git add "filmler/$ID"; fi
+          for f in $GELEN; do git rm -q --ignore-unmatch -- "$f"; done
+          git commit -q -m "film: ${ID:-teslim} güncellendi${NO:+ (#$NO)} [bot] [skip ci]" || true
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 3; done
 
       - name: Paket hazırla (LLM'e verilecek tek dosya)
@@ -211,6 +221,7 @@ jobs:
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 3; done
           if [ -n "$ISSUE" ]; then gh issue comment "$ISSUE" --body-file cikti_paket.md; fi
           cat cikti_paket.md >> "$GITHUB_STEP_SUMMARY"
+          python scripts/telegram.py belge "filmler/$FILM/LLM-PAKETI.md" "$FILM için LLM paketi: GPT'ye dosya olarak ver." || true
 
       - name: İstek hatası bildir
         if: steps.al.outputs.devam != 'true' && hashFiles('istek_hatasi.md') != ''
@@ -220,6 +231,7 @@ jobs:
         run: |
           cat istek_hatasi.md >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$NO" ]; then gh issue comment "$NO" --body-file istek_hatasi.md; fi
+          python scripts/telegram.py hata istek_hatasi.md || true
           echo "::error::İstek işlenemedi: $(grep -v '^###' istek_hatasi.md | tr '\n' ' ' | head -c 300)"
           exit 1
 
@@ -233,6 +245,8 @@ jobs:
       ISLEM: ${{ needs.hazirla.outputs.islem }}
       KONSEPT: ${{ needs.hazirla.outputs.konsept }}
       ISSUE: ${{ needs.hazirla.outputs.issue }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       LEMO_ANGLE: swiftshader
       GH_TOKEN: ${{ github.token }}
       PYTHONUNBUFFERED: "1"
@@ -248,6 +262,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Telegram'a haber ver (başladı)
+        run: python scripts/telegram.py basladi || true
 
       - name: lemo sürümü
         run: echo "LEMO_SHA=$(cut -d' ' -f1 konseptler/lemo-surumu.txt)" >> "$GITHUB_ENV"
@@ -304,6 +321,10 @@ jobs:
       - name: Rapor (Issue yorumu ve özet)
         if: always()
         run: lib/.venv/bin/python scripts/rapor.py || python scripts/rapor.py
+
+      - name: Telegram (rapor, kontak sayfası, video)
+        if: always()
+        run: python scripts/telegram.py sonuc || true
 
       - name: Çıktıları sakla
         if: always()

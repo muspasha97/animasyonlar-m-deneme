@@ -1,0 +1,6 @@
+# Telegram ↔ GitHub köprüsü. Kurulum: Actions › kopru › Run workflow (bilgisayar gerekmez).
+# GH_REPO değişkeni ve sırlar (TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, GH_TOKEN, WEBHOOK_SECRET) kopru.yml'den gelir.
+name = "film-kopru"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true

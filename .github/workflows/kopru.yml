@@ -1,0 +1,57 @@
+name: kopru
+
+# Telegram botunu kurar/günceller (bir kez çalıştırmak yeter; bot ya da sırlar değişince tekrar).
+# Cloudflare Workers ücretsiz katmanı. Bilgisayar gerekmez; telefondan: Actions › kopru › Run workflow.
+# Gereken sırlar: TELEGRAM_TOKEN, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, KOPRU_GH_TOKEN
+# İkinci çalıştırmada: TELEGRAM_CHAT_ID (bot /start'a cevap olarak söyler)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kopru
+  cancel-in-progress: false
+
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_TOKEN: ${{ secrets.KOPRU_GH_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sırlar tamam mı
+        run: |
+          eksik=""
+          for s in TELEGRAM_TOKEN GH_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "${!s}" ] || eksik="$eksik $s"
+          done
+          if [ -n "$eksik" ]; then
+            echo "::error::Eksik sır:${eksik/GH_TOKEN/KOPRU_GH_TOKEN}. Settings › Secrets and variables › Actions › New repository secret."
+            exit 1
+          fi
+          [ -n "$TELEGRAM_CHAT_ID" ] || echo "::notice::TELEGRAM_CHAT_ID henüz yok: kurulumdan sonra bota /start yaz."
+
+      - name: workers.dev adresi
+        run: python3 kopru/kur.py altalan
+
+      - name: Worker'ı yükle
+        working-directory: kopru
+        run: npx --yes wrangler@4 deploy --var "GH_REPO:${{ github.repository }}"
+
+      - name: Worker sırları
+        working-directory: kopru
+        run: |
+          python3 kur.py sirlar
+          npx --yes wrangler@4 secret bulk .sirlar.json
+          rm -f .sirlar.json
+
+      - name: Telegram (webhook, menü düğmesi, komutlar)
+        run: python3 kopru/kur.py telegram

@@ -18,7 +18,16 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 | `scripts/dogrula.py` | Senaryo ↔ kod uyumu, EV/MUSIC, parlaklık, süre tahmini; hata kodları E01–E20 |
 | `scripts/ses.py` | EV (lemo sfx + ek efektler + ambiyans), MUSIC (synth:* + lemo sampler), VO (edge-tts) |
 | `scripts/yayinla.sh`, `scripts/rapor.py` | Video → Release, kareler → `ciktilar` dalı, Issue yorumu |
-| `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri) |
+| `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri, `KURALLAR/KONSEPTLER.md`) |
+| `scripts/telegram.py` | Actions → Telegram: başladı, rapor + kontak + video + düğmeler, istek hatası, paket dosyası. Sır yoksa sessizce atlar |
+| `kopru/worker.js` | Telegram ↔ GitHub köprüsü (Cloudflare Worker, LLM yok): 📋 Yapıştır Mini App'i, belge alma → `gelen/` commit, düğmeler/komutlar → workflow_dispatch. Kurulum `kopru.yml` + `kopru/kur.py` |
+
+## Ana giriş yolu: ChatGPT Free + Telegram
+- Kullanıcı ChatGPT projesine `KURALLAR/BASLA.md`, iki kural dosyası ve `KONSEPTLER.md`'yi ekler. GPT tek cevap verir (KOD-KURALLARI §20 biçimi), kullanıcı bunu Telegram'da 📋 Yapıştır ile gönderir.
+- Köprü `gelen/<zaman>-<film>.film.md` commit'ler (kullanıcının PAT'ı, bu yüzden push film.yml'yi tetikler). `issue_al.py` dosyayı `filmler/<id>/`'ye dağıtır, `gelen/` dosyası bot commit'inde silinir.
+- Teslim biçimi değişirse üç yeri birlikte güncelle: KOD-KURALLARI §20 + BASLA.md, `issue_al.py` (`teslim_oku`, `kod_bloklari`), `kopru/worker.js` (`incele`).
+- Sırlar: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `KOPRU_GH_TOKEN` (fine-grained: contents + actions write), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Token'lar asla sohbete, loga ya da dosyaya yazılmaz.
+- ChatGPT Free GitHub'a yazamaz (Codex Cloud ücretli); bu yüzden köprü var.
 
 - Kütüphane: lemo-opuscar, sabit sürüm `konseptler/lemo-surumu.txt`. Actions bunu `lib/` altına klonlar; film `lib/films/<id>/` olarak sunulur.
 - Bulutta GPU yok: `LEMO_ANGLE=swiftshader`. ffmpeg 8 statik build (lemo 7+ ister).
@@ -36,3 +45,5 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 - `film.yml` checkout'u sığdır: push'ta değişen dosyalar olayın `commits` listesinden okunur (`issue_al.py`).
 - Issue formu var olmayan etiketi ekleyemez: `film` etiketi iş akışında oluşturulur; başlığı `[Film]` ile başlayan Issue'lar da kabul edilir.
 - `uret.sh` hata olsa da 0 döner (rapor ve yayın çalışsın diye); işi kırmızıya çeviren son adım `Sonuç`'tur.
+- Telegram istemcileri ters tırnak, `**`, `__` işaretlerini biçimlendirmeye çevirir: kod asla düz mesajla alınmaz, yalnızca Mini App (`/yapistir`) ya da belge.
+- Kabuktaki heredoc'la Türkçe/ters bölü içeren Python betiği yazma (kaçışlar bozuluyor); Write/Edit aracını kullan.

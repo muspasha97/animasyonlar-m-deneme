@@ -1,30 +1,61 @@
 # 🎬 Animasyon Fabrikası — senaryodan filme, ücretsiz ve bulutta
 
-Bir senaryo yaz, ücretsiz bir yapay zekâ sohbetine (ChatGPT, Gemini, Claude…) **iki kural dosyasıyla** kodunu yazdır, kodu bu repoya ver. **GitHub Actions filmi kendisi üretir.** Bulutta hiçbir yapay zekâ kullanılmaz, hiçbir ücret ödenmez ve bilgisayarın çalışmaz. Her adım **telefondaki GitHub uygulamasından** yapılabilir.
+Filmi ücretsiz bir yapay zekâ sohbetinde (ChatGPT Free, Gemini, Claude…) kural dosyalarıyla konuş, kodunu yazdır, cevabı **Telegram botuna** yapıştır. **GitHub Actions filmi kendisi üretir, video Telegram'a gelir.** Bulutta hiçbir yapay zekâ kullanılmaz, hiçbir ücret ödenmez, bilgisayarın çalışmaz. Günlük kullanımda GitHub sayfasına girmen gerekmez.
 
 ```
- Fikir ──► [Sohbet + SENARYO-KURALLARI.md] ──► senaryo.md (onaylı)
-                                                   │
-           [Sohbet + KOD-KURALLARI.md + STYLE.md] ◄┘
-                          │
-                          ▼  kod blokları (index.html …)
-   GitHub Issue "🎬 Film üret"  ──►  Actions (LLM yok)
-                                       ├─ paket : LLM'e verilecek tek dosya
-                                       ├─ prova : kontrol + kabul kareleri + hızlı video
-                                       └─ final : 1080p MP4, ses, −14 LUFS
-                                                   │
-                         Issue'ya yorum: kareler + video linki ◄┘
+ Fikir ──► [ChatGPT + BASLA.md + kurallar] ──► senaryo (onaylı) ──► kod (tek cevap)
+                                                                       │ kopyala
+   Telegram › 📋 Yapıştır ──► köprü (Cloudflare, ücretsiz) ──► repo gelen/ ──► Actions (LLM yok)
+                                                                       │
+   Telegram ◄── ⏳ başladı · kontak sayfası · rapor · 🎞️ video · [🎬 Finali üret] ◄┘
 ```
 
 ## İçindekiler
-- [Telefondan 4 adımda film](#telefondan-4-adimda-film)
+- [Telefondan film: ChatGPT + Telegram](#telegram)
+- [Telegram botunu kurmak (bir kez)](#telegram-kurulum)
+- [Yedek yol: GitHub Issue](#telefondan-4-adimda-film)
 - [Kural dosyaları](#kural-dosyalari)
 - [Actions işlemleri](#actions-islemleri)
 - [Konsept kataloğu](#konsept-katalogu) — hangi tarzda film yapabilirsin
 - [Klasörler](#klasorler) · [Sınırlar](#sinirlar) · [Lisans](#lisans)
 
+<a id="telegram"></a>
+## 📱 Telefondan film: ChatGPT + Telegram
+
+1. **ChatGPT'de bir proje aç** (Free planda da var) ve şu dört dosyayı ekle: [`KURALLAR/BASLA.md`](KURALLAR/BASLA.md), [`SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md), [`KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md), [`KONSEPTLER.md`](KURALLAR/KONSEPTLER.md). Her film için bu projede yeni bir sohbet aç ve fikrini anlat: *"BASLA.md'ye göre bir film yapalım: …"*.
+2. **GPT'nin sorularını cevapla.** Film kimliği, konsept, süre, sahneler, kamera ve ses gibi bilgileri GPT sana kendisi sorar. Senaryoyu onaylayınca kodu yazar ve **tek bir cevap** verir.
+3. **Cevabı kopyala → Telegram'da bota → 📋 Yapıştır → GitHub'a gönder.** GPT bir `.film.md` dosyası verdiyse dosyayı doğrudan bota da atabilirsin.
+4. **Bekle.** Önce ⏳ "başladı" mesajı gelir, birkaç dakika sonra kontak sayfası, rapor ve prova videosu.
+   - Beğendiysen **🎬 Finali üret** düğmesine bas. Tam kalite video yine Telegram'a gelir (50 MB'ı aşarsa indirme linki gelir).
+   - Hata çıkarsa bot **HATA RAPORU** metnini gönderir. Onu GPT'ye yapıştır, yeni cevabı yine 📋 Yapıştır ile gönder.
+
+Bot komutları: `/prova <film>` · `/final <film>` · `/paket <film> [konsept]` (GPT linkleri açamıyorsa STYLE.md paketini dosya olarak getirir) · `/durum` · `/yardim`
+
+> Kodu düz Telegram mesajı olarak yapıştırma: Telegram ters tırnakları ve `**` işaretlerini biçimlendirmeye çevirip kodu bozar. Her zaman 📋 Yapıştır düğmesini ya da dosyayı kullan.
+
+<a id="telegram-kurulum"></a>
+## 🔧 Telegram botunu kurmak (bir kez, telefondan)
+
+Köprü Cloudflare Workers'ın ücretsiz katmanında çalışır ve hiçbir yapay zekâ kullanmaz, yalnızca taşır. Kurulumu GitHub Actions yapar.
+
+1. **Bot oluştur.** Telegram'da **@BotFather** › `/newbot` › bota bir ad ver. BotFather'ın verdiği **token**'ı kopyala. *Token'ı kimseyle ve hiçbir sohbette paylaşma; yalnızca 4. adımda GitHub'a yapıştır.*
+2. **Cloudflare (ücretsiz).** [dash.cloudflare.com](https://dash.cloudflare.com) üzerinden hesap aç. Sonra:
+   - **Workers & Pages** sayfasını bir kez aç. Alt alan sorarsa bir ad seç.
+   - **Account ID**'yi kopyala (Workers & Pages sayfasının sağında ya da hesap ana sayfasında).
+   - Profil › **API Tokens** › Create Token › **"Edit Cloudflare Workers"** şablonu › Create. Çıkan token'ı kopyala.
+3. **GitHub token'ı.** GitHub › Settings › Developer settings › **Fine-grained tokens** › Generate new token.
+   - Repository access: **Only select repositories** › bu repo.
+   - Permissions: **Contents: Read and write** ve **Actions: Read and write**.
+   - Token'ı kopyala.
+4. **Sırları ekle.** Bu repo › Settings › Secrets and variables › Actions › **New repository secret**. Her biri ayrı bir sır olarak:
+   - `TELEGRAM_TOKEN`: 1. adımdaki token.
+   - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`: 2. adımdakiler.
+   - `KOPRU_GH_TOKEN`: 3. adımdaki token.
+5. **Kur.** Actions › **kopru** › Run workflow. İş birkaç dakikada biter.
+6. **Sahiplen.** Telegram'da botuna `/start` yaz. Bot sohbet kimliğini söyler. Onu `TELEGRAM_CHAT_ID` adıyla sır olarak ekle, sonra **kopru** işini bir kez daha çalıştır. Bot "✅ Köprü hazır" yazınca kurulum biter. Bundan sonra bot yalnızca sana cevap verir.
+
 <a id="telefondan-4-adimda-film"></a>
-## 📱 Telefondan 4 adımda film
+## 🗂️ Yedek yol: GitHub Issue ile film
 
 1. **Konsept seç.** Aşağıdaki [katalogdan](#konsept-katalogu) senaryona uyan bir tarz seç (🟢 olanlar bulutta en rahatı). "Demoyu izle" linkinde o tarzda yapılmış örnek film var.
 2. **Senaryoyu yazdır.** Sohbetteki yapay zekâya [`KURALLAR/SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md) dosyasını ver ve konsepti söyle (`STYLE.md` linkini de ver), sonra fikrini anlat. Asistan sorular sorup `senaryo.md` dosyasını doldurur. Sen "üretime hazır, onaylıyorum" deyince tam dosyayı verir.
@@ -40,7 +71,9 @@ Bir senaryo yaz, ücretsiz bir yapay zekâ sohbetine (ChatGPT, Gemini, Claude…
 | Dosya | Kime | Ne işe yarar |
 |---|---|---|
 | [`KURALLAR/SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md) | Sohbetteki yapay zekâya | Görüşme protokolü, konsept seçimi, hikâye, kamera, ritim, ses, kabul ölçütleri, F01–F07 / K01–K08 kararları, `senaryo.md` şablonu |
-| [`KURALLAR/KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md) | Sohbetteki yapay zekâya | Sayfa sözleşmesi, kopyalanabilir iskelet, determinizm, API'ler, ses sözlüğü, performans bütçesi, öz-kontrol listesi, hata kodları (E01–E20) |
+| [`KURALLAR/KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md) | Sohbetteki yapay zekâya | Sayfa sözleşmesi, kopyalanabilir iskelet, determinizm, API'ler, ses sözlüğü, performans bütçesi, öz-kontrol listesi, hata kodları (E01–E20), teslim biçimi (§20) |
+| [`KURALLAR/BASLA.md`](KURALLAR/BASLA.md) | Sohbetteki yapay zekâya (ilk) | Sıra, GPT'nin soracakları, tek cevaplık teslim biçimi, düzeltme turları |
+| [`KURALLAR/KONSEPTLER.md`](KURALLAR/KONSEPTLER.md) | Sohbetteki yapay zekâya | 99 konseptin kısa listesi (`katalog.py` üretir) |
 
 <a id="actions-islemleri"></a>
 ## ⚙️ Actions işlemleri (yapay zekâsız)
@@ -52,7 +85,8 @@ Bir senaryo yaz, ücretsiz bir yapay zekâ sohbetine (ChatGPT, Gemini, Claude…
 | **final** | Tam çözünürlük, konseptin kare hızı, sentezlenmiş ses (efekt, ambiyans, müzik, isteğe bağlı Türkçe anlatıcı), gren, −14 LUFS | 2B: ~10–25 dk · 3B: daha uzun |
 
 Tetikleme yolları:
-- **Issue formu "🎬 Film üret"** (telefon için en kolayı).
+- **Telegram botu** (📋 Yapıştır ya da dosya → `gelen/` push'u; düğmeler ve komutlar → Run workflow).
+- **Issue formu "🎬 Film üret"**.
 - Issue yorumları: `/paket`, `/prova`, `/final`, `konsept: <slug>` ya da yeni kod blokları.
 - **Actions › film › Run workflow** (film kimliği, işlem, konsept seçimi).
 - `filmler/<film_id>/` klasörüne push.
@@ -267,7 +301,9 @@ Güvenlik: yalnızca repo sahibinin ya da yazma yetkisi olanların Issue ve yoru
 
 | Yol | İçerik |
 |---|---|
-| `KURALLAR/` | İki kural dosyası (yapay zekâya verilecek) |
+| `KURALLAR/` | Yapay zekâya verilecek dosyalar: BASLA, iki kural dosyası, kısa konsept listesi |
+| `kopru/` | Telegram köprüsü (Cloudflare Worker) · kurulum: `.github/workflows/kopru.yml` |
+| `gelen/` | Telegram'dan gelen teslim dosyaları; Actions dağıtıp siler |
 | `filmler/<film_id>/` | `senaryo.md`, `index.html` (+ `film.js`), bot dosyaları (`LLM-PAKETI.md`) |
 | `filmler/ilk-deneme/` | Örnek 2B film (paper-lantern, Canvas2D, 20 sn): senaryo + kod |
 | `filmler/fener-adasi/` | Örnek 3B film (lowpoly-island, three.js, 8 sn): bulutta GPU'suz 3B |

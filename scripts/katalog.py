@@ -2,7 +2,8 @@
 """Konsept kataloğunu üretir (LLM yok).
 
 Girdi : lemo-opuscar'ın sabit sürümü (konseptler/lemo-surumu.txt) + konseptler/ceviri.json
-Çıktı : konseptler/katalog.json, README.md katalog bölümü, Issue formu ve film.yml konsept seçenekleri
+Çıktı : konseptler/katalog.json, README.md katalog bölümü, Issue formu ve film.yml konsept seçenekleri,
+        KURALLAR/KONSEPTLER.md (GPT'ye verilen kısa liste)
 
 Kullanım:
   python scripts/katalog.py                 # stilleri GitHub'dan okur (raw)
@@ -136,6 +137,28 @@ def readme_bolumu(liste, ceviri):
     return '\n'.join(s) + '\n'
 
 
+def kisa_katalog(liste, ceviri):
+    """GPT projesine eklenen kısa konsept listesi (SENARYO-KURALLARI §2, §17)."""
+    by = {k['slug']: k for k in liste}
+    s = ['# KONSEPTLER — kısa katalog', '',
+         '> Bu dosya `scripts/katalog.py` tarafından üretilir; elle düzenleme. Asistan konsepti buradan önerir '
+         '(SENARYO-KURALLARI §2), seçilen konseptin STYLE.md metnini tabloda verilen adresten okur.', '',
+         f'Kütüphane: lemo-opuscar `{SHA[:8]}`. STYLE.md adresi: '
+         f'`https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/{SHA}/styles/<slug>/STYLE.md` · '
+         'Demo: `https://lemomo-ai.github.io/lemo-opuscar/styles/<slug>/`', '',
+         '**Uygunluk:** 🟢 bulutta rahat (2B) · 🟡 orta (3B ya da 60 fps; ≤ 30 sn) · 🔴 önerilmez', '',
+         '## Senaryo türüne göre hızlı seçim', '']
+    for baslik, slugs in ceviri['_hizli_secim']:
+        s.append(f'- **{baslik}:** ' + ', '.join(f'`{x}` {by[x]["uygunluk"]}' for x in slugs if x in by))
+    kat = None
+    for k in liste:
+        if k['kategori'] != kat:
+            kat = k['kategori']
+            s += ['', f'## {kat}', '', '| slug | ad | ne için | uyg. | fps |', '|---|---|---|---|---|']
+        s.append(f'| `{k["slug"]}` | {k["ad"]} | {", ".join(k["ne_icin"])} | {k["uygunluk"]} | {k["fps"]} |')
+    return '\n'.join(s) + '\n'
+
+
 def degistir(yol, bas, son, yeni):
     metin = open(yol, encoding='utf-8').read()
     i, j = metin.find(bas), metin.find(son)
@@ -155,7 +178,9 @@ def main():
     with open(os.path.join(KOK, 'konseptler', 'katalog.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump({'lemo_surumu': SHA, 'konseptler': liste}, f, ensure_ascii=False, indent=1)
     degistir(os.path.join(KOK, 'README.md'), '<!-- KATALOG:BASLA -->', '<!-- KATALOG:BITIS -->', readme_bolumu(liste, ceviri))
-    secenek = '\n'.join(f'        - "{k["slug"]} — {k["ad"].replace(chr(34), "")} {k["uygunluk"]}"' for k in liste)
+    with open(os.path.join(KOK, 'KURALLAR', 'KONSEPTLER.md'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(kisa_katalog(liste, ceviri))
+    secenek = '\n'.join(f'        - "{k["slug"]} —{k["ad"].replace(chr(34), "")} {k["uygunluk"]}"' for k in liste)
     degistir(os.path.join(KOK, '.github', 'ISSUE_TEMPLATE', 'film.yml'), '# KONSEPTLER:BASLA', '        # KONSEPTLER:BITIS',
              '        - "senaryodaki (senaryo.md içindeki konsept)"\n' + secenek + '\n')
     secenek2 = '\n'.join(f'          - "{k["slug"]}"' for k in liste)

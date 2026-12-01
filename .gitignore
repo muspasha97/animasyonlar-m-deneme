@@ -21,3 +21,4 @@ filmler/kabustan-sabaha/referanslar/08_kum_firtinasi_doku.png
 
 __pycache__/
 *.pyc
+.sirlar.json

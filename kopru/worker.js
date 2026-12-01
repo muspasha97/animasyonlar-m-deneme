@@ -1,0 +1,350 @@
+// Telegram ↔ GitHub köprüsü (Cloudflare Workers, ücretsiz katman). Yapay zekâ YOK: yalnızca taşır.
+//
+//  POST /telegram  : Telegram webhook (gizli başlıkla korunur)
+//  GET  /yapistir  : Telegram içinde açılan yapıştırma sayfası (Mini App)
+//  POST /yukle     : yapıştırma sayfasının gönderimi (Telegram initData imzası doğrulanır)
+//
+// Sırlar (kopru.yml aktarır): TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, GH_TOKEN, WEBHOOK_SECRET
+// Değişkenler (wrangler.toml / kopru.yml): GH_REPO ("sahip/repo")
+//
+// Teslim edilen metin gelen/<zaman>-<film>.film.md olarak repoya yazılır; film.yml bu push'la çalışır,
+// dosyayı filmler/<film>/'ye dağıtır ve sonucu (video dahil) Telegram'a gönderir.
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+const IZINLI = ['index.html', 'film.js', 'film2.js', 'senaryo.md'];
+const AZAMI = 400 * 1024;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      if (req.method === 'POST' && url.pathname === '/telegram') return await webhook(req, env);
+      if (req.method === 'GET' && url.pathname === '/yapistir')
+        return new Response(SAYFA, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      if (req.method === 'POST' && url.pathname === '/yukle') return await yukle(req, env);
+      if (url.pathname === '/') return new Response('film köprüsü çalışıyor');
+      return new Response('yok', { status: 404 });
+    } catch (e) {
+      console.log('hata', e && e.message);
+      return new Response('ok'); // Telegram'ın aynı güncellemeyi tekrar tekrar göndermesini önle
+    }
+  },
+};
+
+// ---------------- Telegram ----------------
+async function tg(env, metot, govde) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${metot}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(govde),
+  });
+  return r.json().catch(() => ({}));
+}
+
+function yaz(env, chat, metin, ekstra = {}) {
+  return tg(env, 'sendMessage', { chat_id: chat, text: metin.slice(0, 4096), parse_mode: 'HTML',
+    disable_web_page_preview: true, ...ekstra });
+}
+
+function sahipKimligi(env) {
+  const c = String(env.TELEGRAM_CHAT_ID || '').trim();
+  return /^-?\d+$/.test(c) ? c : ''; // kurulumun ilk turunda 'yok'
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function yapistirDugmesi(req) {
+  const u = new URL(req.url);
+  return { inline_keyboard: [[{ text: '📋 Yapıştır ve gönder', web_app: { url: `${u.origin}/yapistir` } }]] };
+}
+
+const YARDIM = `<b>Film botu</b> — GPT'nin verdiği film dosyasını GitHub'a taşır, videoyu buraya getirir.
+
+<b>Göndermek için</b>
+• GPT'nin cevabını kopyala → <b>📋 Yapıştır ve gönder</b> → yapıştır → Gönder
+• ya da GPT'nin verdiği <code>.film.md</code> dosyasını buraya at
+
+<b>Komutlar</b>
+/prova &lt;film&gt; — prova üret
+/final &lt;film&gt; — final üret
+/paket &lt;film&gt; [konsept] — GPT için STYLE paketi
+/durum — son çalışmalar
+/yardim — bu mesaj
+
+Not: Uzun kodu düz mesaj olarak yapıştırma; Telegram \`işaretlerini\` biçimlendirmeye çevirip kodu bozar.`;
+
+async function webhook(req, env) {
+  if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.WEBHOOK_SECRET) return new Response('yetkisiz', { status: 401 });
+  const u = await req.json();
+  const sahip = sahipKimligi(env);
+
+  if (u.callback_query) {
+    const cq = u.callback_query;
+    if (!sahip || String(cq.from.id) !== sahip) return new Response('ok');
+    const [islem, film] = String(cq.data || '').split(':');
+    let not = 'Bilinmeyen düğme';
+    if (['prova', 'final'].includes(islem) && ID_RE.test(film || '')) {
+      const r = await calistir(env, film, islem, 'senaryodaki');
+      not = r.ok ? `${islem} başlatıldı` : 'Başlatılamadı';
+      await yaz(env, cq.message.chat.id, r.ok ? `▶️ <b>${esc(film)}</b> · ${islem} başlatıldı. Bitince buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
+    }
+    await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: not });
+    return new Response('ok');
+  }
+
+  const m = u.message;
+  if (!m || !m.chat || m.chat.type !== 'private') return new Response('ok');
+  const chat = String(m.chat.id);
+
+  // Kurulum aşaması: sahip tanımlı değilse yalnızca sohbet kimliğini söyle.
+  if (!sahip) {
+    await yaz(env, chat, `Sohbet kimliğin: <code>${chat}</code>\n\nBunu GitHub › Settings › Secrets › Actions'a <b>TELEGRAM_CHAT_ID</b> adıyla ekle, sonra Actions › <b>kopru</b> › Run workflow'u bir kez daha çalıştır.`);
+    return new Response('ok');
+  }
+  if (chat !== sahip) return new Response('ok'); // yabancılara cevap yok
+
+  if (m.document) {
+    await belgeAl(env, chat, m.document, m.caption || '');
+    return new Response('ok');
+  }
+
+  const metin = (m.text || '').trim();
+  const [komut, ...arg] = metin.split(/\s+/);
+  const k = komut.toLowerCase().replace(/@.*$/, '');
+  if (k === '/start' || k === '/yardim' || k === '/help') {
+    await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
+  } else if (k === '/prova' || k === '/final') {
+    const film = (arg[0] || '').toLowerCase();
+    if (!ID_RE.test(film)) return yaz(env, chat, `Kullanım: ${k} &lt;film-kimliği&gt;`).then(() => new Response('ok'));
+    const r = await calistir(env, film, k.slice(1), 'senaryodaki');
+    await yaz(env, chat, r.ok ? `▶️ <b>${esc(film)}</b> · ${k.slice(1)} başlatıldı.` : `⚠️ ${esc(r.hata)}`);
+  } else if (k === '/paket') {
+    const film = (arg[0] || '').toLowerCase();
+    const konsept = (arg[1] || 'senaryodaki').toLowerCase();
+    if (!ID_RE.test(film) || !/^[a-z0-9-]{2,40}$/.test(konsept))
+      return yaz(env, chat, 'Kullanım: /paket &lt;film-kimliği&gt; [konsept-slug]').then(() => new Response('ok'));
+    const r = await calistir(env, film, 'paket', konsept);
+    await yaz(env, chat, r.ok ? `📦 <b>${esc(film)}</b> paketi hazırlanıyor; dosya buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
+  } else if (k === '/durum') {
+    await yaz(env, chat, await durum(env));
+  } else if (/```|<!doctype|<html|^---\s*$/im.test(metin)) {
+    await yaz(env, chat, 'Kodu düz mesajla gönderme: Telegram biçimlendirmesi kodu bozar. <b>📋 Yapıştır ve gönder</b> düğmesini kullan ya da dosya olarak at.',
+      { reply_markup: yapistirDugmesi(req) });
+  } else {
+    await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
+  }
+  return new Response('ok');
+}
+
+async function belgeAl(env, chat, doc, aciklama) {
+  const ad = String(doc.file_name || 'dosya.md');
+  if (!/\.(md|markdown|txt|html?|js)$/i.test(ad)) return yaz(env, chat, `Bu dosya türü alınmaz: ${esc(ad)}. Beklenen: .film.md / .md / .txt / .html`);
+  if ((doc.file_size || 0) > AZAMI) return yaz(env, chat, `Dosya çok büyük (${Math.round(doc.file_size / 1024)} KB; sınır 400 KB).`);
+  const f = await tg(env, 'getFile', { file_id: doc.file_id });
+  if (!f.ok) return yaz(env, chat, 'Dosya Telegram\'dan alınamadı, tekrar dene.');
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_TOKEN}/${f.result.file_path}`);
+  let metin = await r.text();
+  // Tek başına .html / .js dosyası: kod bloğuna sar, film kimliği açıklamadan (caption) ya da koddan alınır
+  if (/\.(html?|js)$/i.test(ad)) {
+    const dosyaAdi = /\.js$/i.test(ad) ? (IZINLI.includes(ad) ? ad : 'film.js') : 'index.html';
+    const id = (aciklama.match(/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]/) || [])[0] || '';
+    metin = (id ? `---\nfilm_id: ${id}\n---\n\n` : '') + sar(dosyaAdi, metin);
+  }
+  await teslimEt(env, chat, metin);
+}
+
+// ---------------- teslim: incele → commit ----------------
+function sar(ad, icerik) {
+  const enUzun = Math.max(2, ...(icerik.match(/`{3,}/g) || []).map((x) => x.length));
+  const cit = '`'.repeat(enUzun + 1);
+  const dil = ad.endsWith('.html') ? 'html' : ad.endsWith('.md') ? 'markdown' : 'js';
+  return `${cit}${dil} ${ad}\n${icerik.replace(/\s+$/, '')}\n${cit}\n`;
+}
+
+// Python tarafındaki issue_al.py ile aynı kurallar (kaba ön kontrol; asıl doğrulama Actions'ta).
+function incele(ham) {
+  const m = String(ham || '').replace(/\r\n/g, '\n').replace(/^﻿/, '');
+  const fm = (t) => {
+    const x = t.match(/^\s*---\s*\n([\s\S]*?)\n---/);
+    const d = {};
+    if (x) for (const s of x[1].split('\n')) {
+      const i = s.indexOf(':');
+      if (i > 0 && !s.trim().startsWith('#')) d[s.slice(0, i).trim()] = s.slice(i + 1).replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
+    }
+    return d;
+  };
+  const bas = fm(m);
+  const dosyalar = {};
+  const re = /^(`{3,})[ \t]*([A-Za-z0-9+-]*)[ \t]*([A-Za-z0-9_.\-/]*)[ \t]*\n([\s\S]*?)\n\1[ \t]*$/gm;
+  let b;
+  while ((b = re.exec(m))) {
+    const dil = b[2].toLowerCase(); let ad = b[3].split('/').pop(); const ic = b[4];
+    if (!ad) {
+      if (ic.trimStart().startsWith('---') && ic.slice(0, 400).includes('film_id')) ad = 'senaryo.md';
+      else if (['html', 'htm'].includes(dil) || /<html|<!doctype/i.test(ic.slice(0, 500))) ad = 'index.html';
+      else if (['js', 'javascript'].includes(dil)) ad = dosyalar['film.js'] ? 'film2.js' : 'film.js';
+      else if (['md', 'markdown'].includes(dil) && ic.slice(0, 600).includes('film_id')) ad = 'senaryo.md';
+    }
+    if (['index.html', 'film.js', 'film2.js', 'senaryo.md'].includes(ad)) dosyalar[ad] = ic;
+  }
+  if (!Object.keys(dosyalar).length && /^\s*(<!doctype|<html)/i.test(m)) dosyalar['index.html'] = m;
+  const sen = fm(dosyalar['senaryo.md'] || '');
+  let film = bas.film_id || sen.film_id || '';
+  if (!film) for (const a of ['index.html', 'film.js']) {
+    const x = (dosyalar[a] || '').match(/FILM\s*=\s*\{[^}]*?\bid\s*:\s*['"]([a-z0-9-]+)['"]/);
+    if (x) { film = x[1]; break; }
+  }
+  const islem = bas.islem || bas.istek || sen.istek || 'prova';
+  return { film, islem, dosyalar: Object.keys(dosyalar), bas: !!Object.keys(bas).length };
+}
+
+async function teslimEt(env, chat, metin) {
+  const bilgi = incele(metin);
+  if (!bilgi.dosyalar.length)
+    return yaz(env, chat, '⚠️ İçinde kod bloğu bulamadım. GPT\'nin cevabını <b>tamamen</b> kopyala (```html index.html … ``` blokları dahil).');
+  if (!ID_RE.test(bilgi.film))
+    return yaz(env, chat, '⚠️ Film kimliği bulunamadı. GPT\'den dosyanın başına <code>film_id: ...</code> satırını eklemesini iste (KOD-KURALLARI §20).');
+  if (!['prova', 'final'].includes(bilgi.islem)) bilgi.islem = 'prova';
+  // Başlık yoksa ekle: Actions kimliği ve işlemi kesin bilsin
+  if (!bilgi.bas) metin = `---\nfilm_teslim: 1\nfilm_id: ${bilgi.film}\nislem: ${bilgi.islem}\n---\n\n${metin}`;
+  const r = await commitle(env, bilgi.film, metin);
+  if (!r.ok) return yaz(env, chat, `⚠️ GitHub'a yazılamadı: ${esc(r.hata)}`);
+  return yaz(env, chat, `📥 <b>${esc(bilgi.film)}</b> alındı (${bilgi.dosyalar.join(', ')}). ${bilgi.islem} başlıyor; sonuç buraya gelecek.`);
+}
+
+// ---------------- GitHub ----------------
+async function gh(env, yol, metot = 'GET', govde) {
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}${yol}`, {
+    method: metot,
+    headers: {
+      authorization: `Bearer ${env.GH_TOKEN}`, accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28', 'user-agent': 'film-kopru',
+      ...(govde ? { 'content-type': 'application/json' } : {}),
+    },
+    body: govde ? JSON.stringify(govde) : undefined,
+  });
+  const metin = await r.text();
+  let veri = {};
+  try { veri = metin ? JSON.parse(metin) : {}; } catch { /* boş */ }
+  return { ok: r.ok, durum: r.status, veri, hata: r.ok ? '' : `HTTP ${r.status} ${(veri.message || '').slice(0, 200)}` };
+}
+
+function b64(metin) {
+  const bayt = new TextEncoder().encode(metin);
+  let s = '';
+  for (let i = 0; i < bayt.length; i += 0x8000) s += String.fromCharCode.apply(null, bayt.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function commitle(env, film, metin) {
+  if (new TextEncoder().encode(metin).length > AZAMI) return { ok: false, hata: 'metin 400 KB sınırını aşıyor' };
+  const z = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const yol = `gelen/${z}-${film}.film.md`;
+  return gh(env, `/contents/${yol}`, 'PUT', { message: `telegram: ${film} teslim`, content: b64(metin), branch: 'main' });
+}
+
+async function calistir(env, film, islem, konsept) {
+  const r = await gh(env, '/actions/workflows/film.yml/dispatches', 'POST',
+    { ref: 'main', inputs: { film_id: film, islem, konsept } });
+  if (!r.ok && r.durum === 422) r.hata += ' (konsept adı katalogda yok mu?)';
+  return r;
+}
+
+async function durum(env) {
+  const r = await gh(env, '/actions/workflows/film.yml/runs?per_page=5');
+  if (!r.ok) return `⚠️ ${esc(r.hata)}`;
+  const isaret = { success: '✅', failure: '❌', cancelled: '⏹', skipped: '⏭' };
+  const satir = (r.veri.workflow_runs || []).map((x) => {
+    const i = x.status !== 'completed' ? '⏳' : (isaret[x.conclusion] || '•');
+    return `${i} <a href="${x.html_url}">${esc((x.display_title || '').slice(0, 60))}</a> · ${esc(x.event)} · ${x.created_at.slice(5, 16).replace('T', ' ')}`;
+  });
+  return satir.length ? `<b>Son çalışmalar</b>\n${satir.join('\n')}` : 'Henüz çalışma yok.';
+}
+
+// ---------------- Mini App ----------------
+async function initDogrula(initData, token) {
+  const p = new URLSearchParams(initData || '');
+  const hash = p.get('hash');
+  if (!hash) return null;
+  p.delete('hash');
+  const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('\n');
+  const enc = new TextEncoder();
+  const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const gizli = await crypto.subtle.sign('HMAC', k1, enc.encode(token));
+  const k2 = await crypto.subtle.importKey('raw', gizli, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const imza = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)))]
+    .map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (imza !== hash) return null;
+  if (Date.now() / 1000 - Number(p.get('auth_date') || 0) > 86400) return null;
+  try { return JSON.parse(p.get('user') || '{}'); } catch { return null; }
+}
+
+async function yukle(req, env) {
+  const cevap = (ok, mesaj) => new Response(JSON.stringify({ ok, mesaj }), { headers: { 'content-type': 'application/json' } });
+  const g = await req.json().catch(() => ({}));
+  const kisi = await initDogrula(g.initData, env.TELEGRAM_TOKEN);
+  if (!kisi || !sahipKimligi(env) || String(kisi.id) !== sahipKimligi(env)) return cevap(false, 'Yetkisiz. Sayfayı bottaki düğmeden aç.');
+  const metin = String(g.metin || '');
+  if (!metin.trim()) return cevap(false, 'Metin boş.');
+  const bilgi = incele(metin);
+  if (!bilgi.dosyalar.length) return cevap(false, 'Kod bloğu bulunamadı.');
+  if (!ID_RE.test(bilgi.film)) return cevap(false, 'Film kimliği bulunamadı (film_id).');
+  await teslimEt(env, String(kisi.id), metin); // sonucu sohbete yazar
+  return cevap(true, `${bilgi.film} gönderildi.`);
+}
+
+const SAYFA = `<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Film gönder</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 12px; font: 15px/1.4 system-ui, sans-serif;
+    background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #111); }
+  textarea { width: 100%; box-sizing: border-box; height: 58vh; font: 12px/1.35 ui-monospace, monospace;
+    background: var(--tg-theme-secondary-bg-color, #f3f3f3); color: inherit; border: 1px solid #8884; border-radius: 8px; padding: 8px; }
+  .bilgi { margin: 8px 0; font-size: 14px; min-height: 2.8em; }
+  .ok { color: #2a8a3a; } .kotu { color: #c0392b; }
+  button { padding: 10px 14px; border: 0; border-radius: 8px; font-size: 15px; margin-right: 6px;
+    background: var(--tg-theme-secondary-bg-color, #ddd); color: inherit; }
+  button.ana { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+</style></head><body>
+<div>GPT'nin cevabını (kod blokları dahil) yapıştır. Cevap birkaç mesajdaysa hepsini art arda ekle.</div>
+<textarea id="m" placeholder="---\nfilm_id: ...\n\n\`\`\`html index.html\n..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<div class="bilgi" id="b"></div>
+<button onclick="pano()">Panodan ekle</button><button onclick="m.value='';goster()">Temizle</button>
+<script>
+const incele = ${incele.toString()};
+const tw = window.Telegram && Telegram.WebApp;
+const m = document.getElementById('m'), b = document.getElementById('b');
+if (tw) { tw.ready(); tw.expand(); tw.MainButton.setText('GitHub\\'a gönder'); tw.MainButton.onClick(gonder); }
+function goster() {
+  const x = incele(m.value);
+  const tamam = x.dosyalar.length && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x.film);
+  b.innerHTML = !m.value.trim() ? '' : tamam
+    ? '<span class="ok">✓ ' + x.film + ' · ' + x.islem + ' · ' + x.dosyalar.join(', ') + '</span>'
+    : '<span class="kotu">' + (x.dosyalar.length ? 'Film kimliği (film_id) bulunamadı.' : 'Kod bloğu bulunamadı: GPT cevabını tamamen kopyala.') + '</span>';
+  if (tw) tamam ? tw.MainButton.show() : tw.MainButton.hide();
+  return tamam;
+}
+async function pano() {
+  try { const t = await navigator.clipboard.readText(); m.value += (m.value ? '\\n\\n' : '') + t; goster(); }
+  catch { b.textContent = 'Pano okunamadı: kutuya uzun basıp Yapıştır de.'; }
+}
+async function gonder() {
+  if (!goster()) return;
+  tw && tw.MainButton.showProgress();
+  try {
+    const r = await fetch('/yukle', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: tw ? tw.initData : '', metin: m.value }) });
+    const j = await r.json();
+    if (j.ok) { b.innerHTML = '<span class="ok">✓ ' + j.mesaj + '</span>'; setTimeout(() => tw && tw.close(), 900); }
+    else b.innerHTML = '<span class="kotu">' + j.mesaj + '</span>';
+  } catch (e) { b.innerHTML = '<span class="kotu">Gönderilemedi: ' + e.message + '</span>'; }
+  tw && tw.MainButton.hideProgress();
+}
+m.addEventListener('input', goster);
+</script></body></html>`;

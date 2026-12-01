@@ -30,6 +30,7 @@
 17. Teslim öncesi öz-kontrol listesi
 18. Actions hata kodları ve düzeltme
 19. Düzeltme turu protokolü
+20. Teslim: tek cevap, Telegram ile gönderim
 
 ---
 
@@ -51,7 +52,7 @@
   ```
   ````
   Kod bloklarının dışında yalnızca **§17 öz-kontrol listesi** yazılır. "…", "aynı kaldı", "buraya ekle" gibi kısaltmalar **YASAK**: her blok dosyanın tamamıdır.
-- **C0.4 ZORUNLU** Asistanın mesajı uzunluk sınırına takılıp kesilirse: `index.html` küçük tutulur, film kodu `film.js` (ve gerekirse `film2.js`) dosyalarına bölünür, her dosya ayrı mesajda verilir. Kullanıcı her mesajı GitHub'da ayrı yorum olarak yapıştırabilir.
+- **C0.4 ZORUNLU** Asistanın mesajı uzunluk sınırına takılıp kesilirse: `index.html` küçük tutulur, film kodu `film.js` (ve gerekirse `film2.js`) dosyalarına bölünür, her dosya ayrı mesajda verilir. Her mesaj §20'deki `film_id` başlığıyla başlar; kullanıcı mesajları 📋 Yapıştır kutusuna art arda ekler.
 - **C0.5 YASAK** Kodda açıklama paragrafları. Yorumlar kısa ve İngilizce ya da Türkçe olabilir. Her sahne fonksiyonunun başında sahne kimliği yorum olarak yazılır (`// S02 — Fener yanıyor`).
 
 ---
@@ -659,7 +660,7 @@ Asistan kodu verdikten sonra bu listeyi **her maddeyi işaretleyerek** yazar. İ
 
 ## 18. Actions hata kodları ve düzeltme
 
-Actions bir sorun bulursa GitHub'daki Issue'ya **"LLM'e yapıştır"** başlıklı bir blok yazar. Blokta hata kodu, açıklama, kural kimliği ve varsa sayfanın hata mesajı ve satır numarası bulunur.
+Actions bir sorun bulursa Telegram'a (ve varsa GitHub Issue'ya) **"HATA RAPORU"** ile başlayan bir metin gönderir; kullanıcı bunu sohbete aynen yapıştırır. Blokta hata kodu, açıklama, kural kimliği ve varsa sayfanın hata mesajı ve satır numarası bulunur.
 
 | Kod | Anlamı | Düzeltme |
 |---|---|---|
@@ -695,3 +696,29 @@ Actions bir sorun bulursa GitHub'daki Issue'ya **"LLM'e yapıştır"** başlıkl
   4. öz-kontrol listesini yeniden yazar
 - **C19.2 YASAK** Hata düzeltirken senaryoyu, sahne zamanlarını ya da kabul ölçütlerini sessizce değiştirmek. Bunlar değişecekse senaryo revizyonu açılır (SENARYO S1.11–S1.12).
 - **C19.3 ZORUNLU** Prova karelerine bakan kullanıcı bir ölçütün tutmadığını söylerse, asistan ilgili ölçüt kimliğini, sorunun nedenini ve düzeltmeyi yazar; sonra C19.1'i uygular.
+
+---
+
+## 20. Teslim: tek cevap, Telegram ile gönderim
+
+Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botundaki **📋 Yapıştır** düğmesiyle gönderir (ya da `<film_id>.film.md` dosyasını bota atar). Bot metni repoya `gelen/` altına koyar; Actions dosyaları ayırıp `filmler/<film_id>/`'ye yazar, provayı ya da finali üretir ve sonucu Telegram'a gönderir.
+
+- **C20.1 ZORUNLU — Biçim.** Teslim cevabı şu sırayla:
+  1. Başlık (cevabın ilk satırları):
+     ```
+     ---
+     film_teslim: 1
+     film_id: <senaryodaki film_id>
+     islem: prova
+     ---
+     ```
+     `islem`: `prova` (varsayılan) ya da `final`. Kullanıcı açıkça "doğrudan final" demedikçe `prova`.
+  2. Senaryo değiştiyse ya da ilk teslimse: tam `senaryo.md`, **dört** ters tırnaklı blokta: ````` ````markdown senaryo.md ````` … ````` ```` `````.
+  3. Kod dosyaları, C0.3'teki gibi dosya adlı bloklarda (`index.html`, gerekirse `film.js`, `film2.js`).
+  4. §17 öz-kontrol listesi (```` ```text ```` bloğu; Actions bunu yok sayar).
+- **C20.2 ZORUNLU** Başlıktaki `film_id`, senaryodaki `film_id` ve koddaki `FILM.id` **aynıdır**. Aynı film için her turda aynı kimlik; yeni film yeni kimlik.
+- **C20.3 ZORUNLU** Cevap bölünürse (C0.4) **her parça** aynı başlıkla başlar. Kullanıcı parçaları tek kutuda birleştirip bir kez gönderir.
+- **C20.4 ÖNERİ** Asistan dosya oluşturabiliyorsa aynı içeriği `<film_id>.film.md` dosyası olarak da verir. Oluşturamıyorsa yalnızca metin yeterlidir.
+- **C20.5 ZORUNLU** Teslimden sonra kullanıcıya tek cümle yazılır: **"Bu cevabı tamamen kopyala, Telegram'da 📋 Yapıştır ile gönder."** GitHub, Issue, dosya yolu ya da komut anlatılmaz.
+- **C20.6 YASAK** Kodu düz Telegram mesajı olarak göndermeyi önermek: Telegram ters tırnak, `**` ve `__` işaretlerini biçimlendirmeye çevirip kodu bozar. Yalnızca 📋 Yapıştır sayfası ya da dosya.
+- **C20.7 Telegram'da kullanıcının görecekleri** (asistan bilmeli, kullanıcı sorarsa anlatır): ⏳ başladı mesajı; bitince kontak sayfası, rapor ve video. Provada **🎬 Finali üret** ve **🔁 Tekrar prova** düğmeleri. Hata varsa "HATA RAPORU" metni (sohbete yapıştırılır, C19.1). Komutlar: `/prova <film>`, `/final <film>`, `/paket <film> [konsept]` (STYLE.md'nin tam metni dosya olarak gelir), `/durum`.

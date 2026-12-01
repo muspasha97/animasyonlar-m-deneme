@@ -119,6 +119,23 @@ elif basarili and ISLEM == 'final':
 elif hatalar:
     s.append('**Sıradaki adım:** Yukarıdaki "LLM\'e yapıştır" bloğunu sohbete ver, düzeltilmiş kod bloklarını buraya yorum olarak yapıştır.')
 
+# Telegram için düz özet (scripts/telegram.py okur)
+tg_satir = [f'Konsept {F.get("konsept", "?")} · {F.get("revizyon", "?")}']
+if ayar.get('dur'):
+    tg_satir.append(f'{ayar.get("w")}×{ayar.get("h")} · {ayar.get("fps")} fps · {ayar.get("dur")} sn')
+if lufs:
+    tg_satir.append(f'Ses {lufs.group(1)} LUFS')
+if tm.get('final_tahmin_dk') and ISLEM == 'prova':
+    tg_satir.append(f'Final tahmini ~{tm["final_tahmin_dk"]} dk')
+if uyarilar:
+    tg_satir.append(f'{len(uyarilar)} uyarı (ayrıntı Actions özetinde)')
+with open(os.path.join(OUT, 'telegram.json'), 'w', encoding='utf-8') as f:
+    json.dump({'basarili': basarili, 'durum': durum, 'satirlar': tg_satir, 'video_url': yayin.get('VIDEO_URL', ''),
+               'hatalar': [f'{h["kod"]} ({h.get("kural", "—")}): {h["mesaj"]}' for h in hatalar],
+               'llm': '\n'.join(blok) if hatalar else '',
+               'ayar': {'width': ayar.get('w'), 'height': ayar.get('h'), 'duration': ayar.get('dur')}},
+              f, ensure_ascii=False)
+
 metin = '\n'.join(s) + '\n'
 with open(os.path.join(OUT, 'rapor.md'), 'w', encoding='utf-8') as f:
     f.write(metin)
