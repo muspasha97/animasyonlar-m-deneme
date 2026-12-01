@@ -10,3 +10,7 @@ teslim/
 
 # original package folder (its copy lives in filmler/kabustan-sabaha/)
 Kabus_Claude_Paketi/
+
+# third-party references kept local only (not ours to publish)
+filmler/kabustan-sabaha/referanslar/01_ruh_emici.png
+filmler/kabustan-sabaha/referanslar/08_kum_firtinasi_doku.png
