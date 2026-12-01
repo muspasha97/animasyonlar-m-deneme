@@ -269,14 +269,18 @@ async function initDogrula(initData, token) {
   const hash = p.get('hash');
   if (!hash) return null;
   p.delete('hash');
-  const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('\n');
   const enc = new TextEncoder();
   const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const gizli = await crypto.subtle.sign('HMAC', k1, enc.encode(token));
   const k2 = await crypto.subtle.importKey('raw', gizli, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const imza = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)))]
-    .map((x) => x.toString(16).padStart(2, '0')).join('');
-  if (imza !== hash) return null;
+  const imzala = async (haric) => {
+    const dcs = [...p.entries()].filter(([k]) => !haric.includes(k))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('\n');
+    return [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)))]
+      .map((x) => x.toString(16).padStart(2, '0')).join('');
+  };
+  // Belgeler 'signature' alanının dahil olup olmadığında net değil: iki biçim de denenir
+  if ((await imzala([])) !== hash && (await imzala(['signature'])) !== hash) return null;
   if (Date.now() / 1000 - Number(p.get('auth_date') || 0) > 86400) return null;
   try { return JSON.parse(p.get('user') || '{}'); } catch { return null; }
 }

@@ -39,12 +39,21 @@ jobs:
           fi
           [ -n "$TELEGRAM_CHAT_ID" ] || echo "::notice::TELEGRAM_CHAT_ID henüz yok: kurulumdan sonra bota /start yaz."
 
-      - name: workers.dev adresi
+      - name: workers.dev alt alanı (yoksa oluşturmayı dene)
+        continue-on-error: true
         run: python3 kopru/kur.py altalan
 
       - name: Worker'ı yükle
         working-directory: kopru
-        run: npx --yes wrangler@4 deploy --var "GH_REPO:${{ github.repository }}"
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy --var "GH_REPO:${{ github.repository }}" 2>&1 | tee /tmp/deploy.log
+
+      - name: workers.dev adresi
+        run: |
+          u=$(grep -o 'https://film-kopru\.[a-z0-9.-]*\.workers\.dev' /tmp/deploy.log | head -1 || true)
+          if [ -n "$u" ]; then echo "KOPRU_URL=$u" >> "$GITHUB_ENV"; echo "Köprü adresi: $u"
+          else python3 kopru/kur.py altalan; fi
 
       - name: Worker sırları
         working-directory: kopru
