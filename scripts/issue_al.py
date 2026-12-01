@@ -121,14 +121,29 @@ def main():
         konsept = os.environ.get('GIRDI_KONSEPT', 'senaryodaki').strip()
 
     elif olay == 'push':
-        once = veri.get('before', '')
-        try:
-            degisen = subprocess.run(['git', 'diff', '--name-only', once, 'HEAD'], capture_output=True, text=True).stdout.split()
-        except Exception:
-            degisen = []
-        filmler = sorted({p.split('/')[1] for p in degisen if p.startswith('filmler/') and p.count('/') >= 2})
+        # Değişen dosyalar önce olayın kendi commit listesinden okunur (sığ checkout'ta 'before' commit'i yoktur).
+        degisen = set()
+        for c in veri.get('commits') or []:
+            for k in ('added', 'modified'):
+                degisen.update(c.get(k) or [])
+        if not degisen:
+            once = veri.get('before', '')
+            try:
+                subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', once], capture_output=True, timeout=60)
+                degisen = set(subprocess.run(['git', 'diff', '--name-only', once, 'HEAD'],
+                                             capture_output=True, text=True).stdout.split())
+            except Exception:
+                degisen = set()
+        filmler = sorted({p.split('/')[1] for p in degisen if p.startswith('filmler/') and p.count('/') >= 2
+                          and os.path.isfile(os.path.join(KOK, 'filmler', p.split('/')[1], 'index.html'))})
         if not filmler:
-            hata('Push içinde film dosyası bulunamadı.')
+            # yalnızca silme ya da henüz kodu olmayan klasör: üretilecek bir şey yok, hata değil
+            print('Push içinde üretilecek film yok.')
+            cikti(film_id='', islem='', konsept='', issue='', devam='false', degisti='false')
+            sys.exit(0)
+        if len(filmler) > 1:
+            print(f'::warning::Bu push {len(filmler)} filmi değiştirdi ({", ".join(filmler)}); yalnızca '
+                  f'"{filmler[0]}" üretiliyor. Diğerleri için Actions › film › Run workflow.')
         film_id = filmler[0]
         fm = on_bilgi(os.path.join(KOK, 'filmler', film_id, 'senaryo.md'))
         islem = fm.get('istek', 'prova') or 'prova'

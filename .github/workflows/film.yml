@@ -213,10 +213,15 @@ jobs:
           cat cikti_paket.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: İstek hatası bildir
-        if: steps.al.outputs.devam != 'true' && steps.al.outputs.issue != ''
+        if: steps.al.outputs.devam != 'true' && hashFiles('istek_hatasi.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue comment "${{ steps.al.outputs.issue }}" --body-file istek_hatasi.md
+          NO: ${{ steps.al.outputs.issue }}
+        run: |
+          cat istek_hatasi.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$NO" ]; then gh issue comment "$NO" --body-file istek_hatasi.md; fi
+          echo "::error::İstek işlenemedi: $(grep -v '^###' istek_hatasi.md | tr '\n' ' ' | head -c 300)"
+          exit 1
 
   uret:
     needs: hazirla
