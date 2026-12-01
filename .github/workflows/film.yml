@@ -307,3 +307,11 @@ jobs:
           name: film-${{ env.FILM }}-${{ env.ISLEM }}-${{ github.run_number }}
           path: cikti
           retention-days: 14
+
+      - name: Sonuç (film tamamlanmadıysa iş kırmızı görünür)
+        run: |
+          d=$(cat cikti/durum.txt 2>/dev/null || echo "bilinmiyor")
+          if [ "$d" != "tamam" ]; then
+            echo "::error::Film üretilemedi (durulan aşama: $d). Hatalar ve 'LLM'e yapıştır' bloğu Issue yorumunda ve bu çalışmanın özetinde."
+            exit 1
+          fi
