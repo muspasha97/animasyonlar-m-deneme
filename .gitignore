@@ -1,16 +1,23 @@
-# local-only skill texts and tool docs (recreate with scripts/skills-kur.sh)
+# yerel araçlar ve skill metinleri (repoya ait değil)
 .claude/
 araclar/
 
-# installs and renders happen in the cloud; downloads land in teslim/
+# Actions çalışma klasörleri
+lib/
+cikti/
+fikir.txt
+istek_hatasi.md
+cikti_paket.md
 node_modules/
-out/
 teslim/
 *.log
 
-# original package folder (its copy lives in filmler/kabustan-sabaha/)
+# orijinal paket klasörü (kopyası filmler/kabustan-sabaha/ içinde)
 Kabus_Claude_Paketi/
 
-# third-party references kept local only (not ours to publish)
+# üçüncü taraf referans görseller: yalnızca yerelde (yayınlanmaz)
 filmler/kabustan-sabaha/referanslar/01_ruh_emici.png
 filmler/kabustan-sabaha/referanslar/08_kum_firtinasi_doku.png
+
+__pycache__/
+*.pyc

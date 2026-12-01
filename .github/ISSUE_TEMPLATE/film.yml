@@ -1,0 +1,156 @@
+name: "🎬 Film üret"
+description: "Senaryo ve/veya kod ver; Actions paket hazırlar, prova ya da final film üretir. Yapay zekâ kullanılmaz."
+title: "[Film] "
+labels: ["film"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Nasıl kullanılır?**
+        1. Konsepti README'deki katalogdan seç.
+        2. **paket**: Senaryo yoksa ya da LLM'e verilecek tek dosyayı istiyorsan. Actions kuralları, konseptin tam stil tarifini ve senaryonu tek dosyada birleştirir.
+        3. **prova**: LLM'in yazdığı kodu yapıştır. Kontrol + kabul kareleri + hızlı video gelir.
+        4. **final**: Tam kalite MP4.
+
+        Sonradan bu konuya yorumla devam edebilirsin: `/paket`, `/prova`, `/final` ya da yeni kod blokları (kod gelince otomatik prova).
+        Kod çok uzunsa (GitHub 65.536 karakter sınırı) burayı boş bırak, kodu ayrı yorumlarda gönder.
+  - type: input
+    id: film_id
+    attributes:
+      label: Film kimliği
+      description: "Küçük harf, rakam ve tire (ör. fenerin-isigi). senaryo.md'deki film_id ile aynı olmalı."
+      placeholder: fenerin-isigi
+    validations:
+      required: true
+  - type: dropdown
+    id: islem
+    attributes:
+      label: İşlem
+      options:
+        - "prova — kontrol, kabul kareleri ve hızlı video"
+        - "final — tam kalite MP4"
+        - "paket — LLM'e verilecek tek dosyayı hazırla (render yok)"
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: konsept
+    attributes:
+      label: Konsept
+      description: "README'deki katalogdan. 'senaryodaki' seçilirse senaryo.md içindeki konsept kullanılır."
+      options:
+        # KONSEPTLER:BASLA
+        - "senaryodaki (senaryo.md içindeki konsept)"
+        - "caption-news — Altyazılı Haber 🔴"
+        - "newsreel — 1920'ler Haber Filmi 🔴"
+        - "countdown — Canlı Geri Sayım Bölünmüş Ekran 🔴"
+        - "city-symphony — Şehir Senfonisi 🔴"
+        - "visual-investigation — Görsel Soruşturma 🔴"
+        - "kino-montage — Konstrüktivist Montaj 🔴"
+        - "telestrator — Spor Analiz Çizimi 🔴"
+        - "news-package — TV Haber Paketi 🔴"
+        - "crayon-book — Pastel Boya Resimli Kitap 🟢"
+        - "watercolor — Suluboya Fırça 🟢"
+        - "impasto — Kalın Fırça Yağlı Boya 🟢"
+        - "urban-sketch — Kentsel Eskiz · Kalem ve Suluboya 🟢"
+        - "colored-pencil — Kuru Boya Bilim Çizimi 🟢"
+        - "one-line — Tek Çizgi Çizim 🟢"
+        - "whiteboard — Beyaz Tahta Anlatımı 🟢"
+        - "chalkboard — Kara Tahta 🟢"
+        - "sketchnote — Görsel Not (Sketchnote) 🟢"
+        - "stick-explainer — Çöp Adam Anlatımı 🟡"
+        - "ipad-sketch — Tablet Eskiz Anlatımı 🟢"
+        - "marker-paper — Beyaz Kâğıda Keçeli Kalem 🟢"
+        - "ink-wash — Çin Mürekkebi 🟢"
+        - "shadow-puppet — Gölge Oyunu 🟢"
+        - "ukiyoe — Ukiyo-e 🟢"
+        - "papercut-red — Kırmızı Kâğıt Kesme 🟢"
+        - "paper-lantern — Kâğıt Kesik Işık Kutusu 🟢"
+        - "stained-glass — Vitray 🟢"
+        - "gilded-illumination — Altın Varaklı Tezhip 🟢"
+        - "risograph — Risograf Baskı 🟢"
+        - "halftone-dossier — Yarım Ton Dosya 🟢"
+        - "woodcut — Gravür (Ağaç Baskı) 🟢"
+        - "engraving — Bakır Gravür 🟢"
+        - "silkscreen-poster — Serigrafi Seyahat Afişi 🟢"
+        - "printed-long-take — Kazıma Baskı Uzun Plan 🟢"
+        - "pop-art — Pop Art 🟢"
+        - "vintage-collage — Eski Gravür Kolajı 🟢"
+        - "swiss-motion — İsviçre Hareketli Grafik 🟢"
+        - "spy-titles — 60'lar Casus Filmi Jeneriği 🟢"
+        - "art-deco — Art Deco 🟢"
+        - "pictogram-motion — Piktogram Hareketi 🟢"
+        - "bauhaus-shapes — Bauhaus Geometri 🟢"
+        - "flat-space-explainer — Ölçek Yakınlaştırma Anlatımı 🟢"
+        - "text-flash-cuts — Metin Flaş Kesmeleri ✦ 🔴"
+        - "silhouette-rhythm — Siluet Ritmi 🟢"
+        - "blueprint — Mühendislik Planı (Blueprint) 🟢"
+        - "iso-infographic — İzometrik İnfografik 🟡"
+        - "teardown — Patlatılmış Parça Görünümü 🟡"
+        - "hardcore-info — Çizgi Kesit Çizimi 🟢"
+        - "precise-mechanism — Renk Kodlu Mekanizma 🟡"
+        - "instruction-manual — Kullanım Kılavuzu Çizimi 🟢"
+        - "pen-plotter — Kalem Çizici (Plotter) 🟢"
+        - "assembly-line-diagram — Üretim Bandı Diyagramı 🟢"
+        - "rubber-hose — 1930'lar Lastik Kollu Çizgi Film 🟢"
+        - "cel-anime-80s — 80'ler Selüloit Anime 🟢"
+        - "scifi-toon — Bilimkurgu Sitcom Çizgi Filmi 🟢"
+        - "midcentury-toon — 50'ler Düz Çizgi Film 🟢"
+        - "comic-history — Komik Tarih Çizgi Filmi ✦ 🔴"
+        - "manga-panels — Siyah-Beyaz Manga Panelleri ✦ 🔴"
+        - "pixel-rpg — 16-bit Piksel RPG 🟢"
+        - "hd-2d — 2,5B Piksel Sanatı 🟡"
+        - "microgame — Mikro Oyun Çılgınlığı 🟢"
+        - "game-show — Ritim Yarışma Programı 🟢"
+        - "ascii-crt — CRT ASCII Terminal 🟢"
+        - "silent-film — 1920'ler Sessiz Film 🟢"
+        - "backrooms — Arada Kalmış Buluntu Kaset 🟡"
+        - "scratch-film — Filme Kazıma 🟢"
+        - "double-exposure — Çift Pozlama 🟡"
+        - "dark-keynote — Karanlık Teknoloji Sunumu 🟢"
+        - "living-screencast — Maskotlu Ekran Kaydı 🟢"
+        - "hologram-hud — Bilimkurgu Hologram Arayüz 🟢"
+        - "desktop-flythrough — Masaüstü Uygulama Uçuşu 🟡"
+        - "spreadsheet — Tablo Filmi 🟢"
+        - "one-bit-dither — 1-bit Nokta Tarama 🟢"
+        - "circuit-board — Devre Kartı 🟢"
+        - "firefly-pointillism — Ateş Böceği Noktacılığı 🟡"
+        - "flow-field — Akış Alanı Rüzgâr Çizgileri 🟢"
+        - "oscilloscope-math — Osiloskop Matematiği 🟢"
+        - "neon-tubes — Neon Tüpler 🟢"
+        - "brick-toy — Oyuncak Tuğla 🟡"
+        - "paper-popup — Kâğıt Açılır Kitap 🟡"
+        - "tilt-shift — Tilt-Shift Minyatür 🟡"
+        - "lowpoly-island — Low-poly İzometrik Ada 🟡"
+        - "glass-product — Cam Ürün Render 🟡"
+        - "memphis-diorama — Memphis Diorama 🟡"
+        - "isometric-picture-book — İzometrik İnsan Sahnesi 🟡"
+        - "crayon-world — Pastel Boya 3B Dünya 🟡"
+        - "satellite-briefing — Uydu Brifingi 🔴"
+        - "briefing-board — Mühendislik Brifing Panosu 🟢"
+        - "lidar-survey — LiDAR Tarama 🔴"
+        - "microscope — Mikroskop Altında 🟡"
+        - "archive-lighttable — Arşiv Işık Masası 🔴"
+        - "security-xray — Güvenlik Röntgeni 🟡"
+        - "dark-documentary — Radar Taramalı Belgesel 🟡"
+        - "thermal-camera — Termal Kamera 🟡"
+        - "dataviz — Veri Hikâyesi 🟢"
+        - "white-model — Projeksiyonlu Beyaz Maket 🟡"
+        - "data-physical — Verinin Nesneye Dönüşümü 🟡"
+        - "transit-map — Metro Hattı Haritası 🟢"
+        - "map-explainer — 3B Harita Anlatımı 🔴"
+        - "pip-simulation — Damla Simülasyonu 🟡"
+        # KONSEPTLER:BITIS
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: senaryo
+    attributes:
+      label: Senaryo (senaryo.md)
+      description: "İsteğe bağlı. LLM'in verdiği tam senaryo.md (--- ile başlayan). Paket için ham fikrini de yazabilirsin."
+  - type: textarea
+    id: kod
+    attributes:
+      label: Kod
+      description: "İsteğe bağlı. LLM'in verdiği kod bloklarını (```html index.html … ```) olduğu gibi yapıştır."

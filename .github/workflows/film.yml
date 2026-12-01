@@ -1,0 +1,300 @@
+name: film
+
+# Senaryodan filme hattı. Bulutta HİÇBİR yapay zekâ kullanılmaz:
+#   paket : kurallar + konseptin STYLE.md metni + senaryo → LLM-PAKETI.md
+#   prova : kod kontrolleri, kabul kareleri, 960×540 / 12 fps sesli video
+#   final : tam çözünürlük, konseptin fps'i, ses, gren, −14 LUFS
+# Kurallar: KURALLAR/SENARYO-KURALLARI.md, KURALLAR/KOD-KURALLARI.md
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+  push:
+    branches: [main]
+    paths: ['filmler/*/index.html', 'filmler/*/film*.js', 'filmler/*/senaryo.md']
+  workflow_dispatch:
+    inputs:
+      film_id:
+        description: "Film kimliği (filmler/<film_id>)"
+        required: true
+      islem:
+        description: "İşlem"
+        type: choice
+        default: prova
+        options: [prova, final, paket]
+      konsept:
+        description: "Konsept (paket için; 'senaryodaki' = senaryo.md'deki)"
+        type: choice
+        default: senaryodaki
+        options:
+          # KONSEPTLER:BASLA
+          - "senaryodaki"
+          - "caption-news"
+          - "newsreel"
+          - "countdown"
+          - "city-symphony"
+          - "visual-investigation"
+          - "kino-montage"
+          - "telestrator"
+          - "news-package"
+          - "crayon-book"
+          - "watercolor"
+          - "impasto"
+          - "urban-sketch"
+          - "colored-pencil"
+          - "one-line"
+          - "whiteboard"
+          - "chalkboard"
+          - "sketchnote"
+          - "stick-explainer"
+          - "ipad-sketch"
+          - "marker-paper"
+          - "ink-wash"
+          - "shadow-puppet"
+          - "ukiyoe"
+          - "papercut-red"
+          - "paper-lantern"
+          - "stained-glass"
+          - "gilded-illumination"
+          - "risograph"
+          - "halftone-dossier"
+          - "woodcut"
+          - "engraving"
+          - "silkscreen-poster"
+          - "printed-long-take"
+          - "pop-art"
+          - "vintage-collage"
+          - "swiss-motion"
+          - "spy-titles"
+          - "art-deco"
+          - "pictogram-motion"
+          - "bauhaus-shapes"
+          - "flat-space-explainer"
+          - "text-flash-cuts"
+          - "silhouette-rhythm"
+          - "blueprint"
+          - "iso-infographic"
+          - "teardown"
+          - "hardcore-info"
+          - "precise-mechanism"
+          - "instruction-manual"
+          - "pen-plotter"
+          - "assembly-line-diagram"
+          - "rubber-hose"
+          - "cel-anime-80s"
+          - "scifi-toon"
+          - "midcentury-toon"
+          - "comic-history"
+          - "manga-panels"
+          - "pixel-rpg"
+          - "hd-2d"
+          - "microgame"
+          - "game-show"
+          - "ascii-crt"
+          - "silent-film"
+          - "backrooms"
+          - "scratch-film"
+          - "double-exposure"
+          - "dark-keynote"
+          - "living-screencast"
+          - "hologram-hud"
+          - "desktop-flythrough"
+          - "spreadsheet"
+          - "one-bit-dither"
+          - "circuit-board"
+          - "firefly-pointillism"
+          - "flow-field"
+          - "oscilloscope-math"
+          - "neon-tubes"
+          - "brick-toy"
+          - "paper-popup"
+          - "tilt-shift"
+          - "lowpoly-island"
+          - "glass-product"
+          - "memphis-diorama"
+          - "isometric-picture-book"
+          - "crayon-world"
+          - "satellite-briefing"
+          - "briefing-board"
+          - "lidar-survey"
+          - "microscope"
+          - "archive-lighttable"
+          - "security-xray"
+          - "dark-documentary"
+          - "thermal-camera"
+          - "dataviz"
+          - "white-model"
+          - "data-physical"
+          - "transit-map"
+          - "map-explainer"
+          - "pip-simulation"
+          # KONSEPTLER:BITIS
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: film-${{ github.event.issue.number || inputs.film_id || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  hazirla:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && !contains(github.event.head_commit.message, '[bot]')) ||
+      (github.event_name == 'issues' &&
+        contains(github.event.issue.labels.*.name, 'film') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+        contains(github.event.issue.labels.*.name, 'film') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        (startsWith(github.event.comment.body, '/') || contains(github.event.comment.body, '```') ||
+         startsWith(github.event.comment.body, 'konsept:')))
+    runs-on: ubuntu-latest
+    outputs:
+      film_id: ${{ steps.al.outputs.film_id }}
+      islem: ${{ steps.al.outputs.islem }}
+      konsept: ${{ steps.al.outputs.konsept }}
+      issue: ${{ steps.al.outputs.issue }}
+      devam: ${{ steps.al.outputs.devam }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: İsteği oku (issue / yorum / elle / push)
+        id: al
+        env:
+          GIRDI_FILM: ${{ inputs.film_id }}
+          GIRDI_ISLEM: ${{ inputs.islem }}
+          GIRDI_KONSEPT: ${{ inputs.konsept }}
+        run: python scripts/issue_al.py
+
+      - name: Değişen film dosyalarını kaydet
+        if: steps.al.outputs.degisti == 'true'
+        run: |
+          git config user.name "film-bot"
+          git config user.email "film-bot@users.noreply.github.com"
+          git add "filmler/${{ steps.al.outputs.film_id }}"
+          git commit -m "film: ${{ steps.al.outputs.film_id }} güncellendi (#${{ steps.al.outputs.issue }}) [bot] [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 3; done
+
+      - name: Paket hazırla (LLM'e verilecek tek dosya)
+        if: steps.al.outputs.devam == 'true' && steps.al.outputs.islem == 'paket'
+        env:
+          FILM: ${{ steps.al.outputs.film_id }}
+          KONSEPT: ${{ steps.al.outputs.konsept }}
+          ISSUE: ${{ steps.al.outputs.issue }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/paket.py
+          git config user.name "film-bot"
+          git config user.email "film-bot@users.noreply.github.com"
+          git add "filmler/$FILM/LLM-PAKETI.md"
+          git commit -q -m "paket: $FILM [bot] [skip ci]" || true
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 3; done
+          if [ -n "$ISSUE" ]; then gh issue comment "$ISSUE" --body-file cikti_paket.md; fi
+          cat cikti_paket.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: İstek hatası bildir
+        if: steps.al.outputs.devam != 'true' && steps.al.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment "${{ steps.al.outputs.issue }}" --body-file istek_hatasi.md
+
+  uret:
+    needs: hazirla
+    if: needs.hazirla.outputs.devam == 'true' && (needs.hazirla.outputs.islem == 'prova' || needs.hazirla.outputs.islem == 'final')
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      FILM: ${{ needs.hazirla.outputs.film_id }}
+      ISLEM: ${{ needs.hazirla.outputs.islem }}
+      KONSEPT: ${{ needs.hazirla.outputs.konsept }}
+      ISSUE: ${{ needs.hazirla.outputs.issue }}
+      LEMO_ANGLE: swiftshader
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: lemo sürümü
+        run: echo "LEMO_SHA=$(cut -d' ' -f1 konseptler/lemo-surumu.txt)" >> "$GITHUB_ENV"
+
+      - name: Önbellek (kütüphane paketleri ve tarayıcı)
+        uses: actions/cache@v4
+        with:
+          path: |
+            lib/node_modules
+            lib/.venv
+            ~/.cache/ms-playwright
+          key: lemo-${{ env.LEMO_SHA }}-v1
+
+      - name: Önbellek (müzik enstrüman örnekleri)
+        uses: actions/cache@v4
+        with:
+          path: lib/core/audio/instruments
+          key: enstruman-v1-${{ github.run_id }}
+          restore-keys: enstruman-v1-
+
+      - name: ffmpeg 8 (statik) ve fontlar
+        run: |
+          set -e
+          mkdir -p "$HOME/ffmpeg"
+          for u in \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz; do
+            if curl -fsSL "$u" -o /tmp/ff.tar.xz; then break; fi
+          done
+          tar -xJf /tmp/ff.tar.xz -C "$HOME/ffmpeg" --strip-components=1
+          echo "$HOME/ffmpeg/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-noto-core fonts-dejavu-core >/dev/null
+          "$HOME/ffmpeg/bin/ffmpeg" -version | head -1
+
+      - name: lemo-opuscar kütüphanesi (sabit sürüm) ve bağımlılıklar
+        run: |
+          set -e
+          mkdir -p lib && cd lib
+          if [ ! -d .git ]; then git init -q && git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git; fi
+          git fetch -q --depth 1 origin "$LEMO_SHA"
+          git checkout -q -f FETCH_HEAD
+          sh plugin/skills/lemo-opuscar/scripts/setup.sh deps
+          npm install --no-save --no-audit --no-fund --loglevel=error gsap@3.15.1
+          sudo "$(command -v node)" node_modules/playwright-core/cli.js install-deps chromium-headless-shell >/dev/null 2>&1 || true
+
+      - name: Üret (kontrol → doğrulama → render → ses → birleştirme)
+        run: bash scripts/uret.sh
+
+      - name: Yayınla (Release ve ciktilar dalı)
+        if: always()
+        run: bash scripts/yayinla.sh
+
+      - name: Rapor (Issue yorumu ve özet)
+        if: always()
+        run: lib/.venv/bin/python scripts/rapor.py || python scripts/rapor.py
+
+      - name: Çıktıları sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: film-${{ env.FILM }}-${{ env.ISLEM }}-${{ github.run_number }}
+          path: cikti
+          retention-days: 14

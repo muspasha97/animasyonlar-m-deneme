@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Son Pencere</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<link rel="stylesheet" href="./_fontlar/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: paper-lantern
+// Malzeme: 5 düz kâğıt katmanı; lif dokusu, üst kenarda sıcak ışık çizgisi, alt kenarda koyu bant, katmanlar arası yumuşak gölge
+// Renk: gök #0a1330 → uzak #6a86c2 → köy #3f5a92 → yakın #1c2a55 → ön #0e1532; ışık #ffb862; tek vurgu #c8403a (kuşun göğsü)
+// Hareket: kâğıt sopada kayar/döner, bükülmez; kuş eklemli siluet (yalnızca dönme); katmanlar 0.4 sn arayla aydınlanır
+// Kamera: kısa hareketler: sabit → yatay kaydırma → içeri kayma → kutudan dışarı; savurma ve dijital zoom yok
+// Tuzak: ön katman açık renk olmaz; kutu çerçevesi ya tam dışarıda ya tam içeride; durum her karede sıfırlanır
+import { clamp, lerp, seg, ss, eio, eo, mulberry, hash, vnoise, TAU, track, env } from '/core/lib.js';
+
+// ---------- 1. Film bilgisi (senaryo.md ile birebir) ----------
+window.FILM = { id: 'ilk-deneme', revizyon: 'r01', konsept: 'paper-lantern', fps: 30, w: 1920, h: 1080, dil: 'tr', gren: 1 };
+window.DUR = 20;
+
+// ---------- 2. Zaman çizelgesi: TEK kaynak ----------
+const SC = { S01: [0, 5], S02: [5, 11], S03: [11, 16], S04: [16, 20] };
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1, karanlik: id === 'S01' }));
+const T = {
+  delik: 0.3, ay: 3.0,
+  katman: [1.2, 1.6, 2.0, 2.4, 2.8],            // gök, uzak, köy, yakın, ön: 0.4 sn arayla aydınlanır
+  kusGir: 5.0, sessiz1: [11.4, 12.2], kivilcim: 12.2, kon: 14.0, don: 15.0,
+  cekil: [16.0, 19.2], sessiz2: [18.6, 19.2], son: 19.2,
+};
+const KANAT_P = 0.5;
+const KANATLAR = [];                               // her çırpışın başlangıcı (iniş vuruşu)
+for (let s = 5.5; s <= 11.0 + 1e-9; s += KANAT_P) KANATLAR.push(+s.toFixed(3));
+KANATLAR.push(12.4, 12.9, 13.4);
+
+// ---------- 3. Kabul ölçütleri (senaryo K08) ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 3.00, olcut: 'Ay dolunay, sol üstte; uzak tepeler açık mavi, ön katman en koyu (değer merdiveni)' },
+  { id: 'S02-K08-1', t: 8.00, olcut: 'Kuş silueti kanatları açık, ay ile sağdaki karanlık pencere arasında; gagasında amber kıvılcım' },
+  { id: 'S03-K08-1', t: 13.00, olcut: 'Son pencere amber yanıyor; sıcak ışık çevre katmanlara yayılmış; kuş pencerenin üstünde' },
+  { id: 'S04-K08-1', t: 19.80, olcut: 'Kutunun ahşap çerçevesi kadrajın dört kenarında; içeride tüm pencereler yanık, kuş çatıda' },
+];
+
+// ---------- 4. Dünya (1080p birimi; merkez 0,0; y aşağı) ----------
+const PAL = { gok: '#0a1330', gok2: '#16234f', uzak: '#6a86c2', koy: '#3f5a92', yakin: '#1c2a55', on: '#0e1532',
+  isik: '#ffb862', vurgu: '#c8403a', kus: '#0b1026', ahsap: '#3a2414', oda: '#070504' };
+const AY = { x: -560, y: -300, r: 95 };
+const HEDEF = { x: 440, y: 262, w: 54, h: 64 };     // son pencere (yakın katman)
+const CATI = { x: 440, y: 84 };                      // kuşun konacağı yer
+const LW = 2500, LH = 1450;                           // katman tuvali (dünya birimi)
+const DER = { gok: 0, uzak: 0.25, koy: 0.5, yakin: 0.75, on: 1 };
+
+// ---------- 5. Tuval ve ölçek ----------
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+// ---------- 6. Hazırlık: kâğıt katmanları (tohumlu, bir kez) ----------
+const yeniTuval = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+const lif = (() => {                                 // kâğıt lifi dokusu
+  const c = yeniTuval(256, 256), g = c.getContext('2d'), r = mulberry(7);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    const v = Math.floor(90 + r() * 80);
+    g.strokeStyle = `rgba(${v},${v},${v},${0.25 + r() * 0.35})`;
+    g.lineWidth = 0.5 + r() * 1.2;
+    const x = r() * 256, y = r() * 256, a = r() * TAU, l = 3 + r() * 14;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  return c;
+})();
+
+// katman biçimleri: Path2D (dünya biriminde, katman tuvalinin merkezine göre)
+function tepeler() {
+  const p = new Path2D(); p.moveTo(-LW / 2, LH / 2);
+  for (let x = -LW / 2; x <= LW / 2; x += 40) p.lineTo(x, 70 + 120 * vnoise(x * 0.0024 + 3) + 45 * vnoise(x * 0.009 + 7));
+  p.lineTo(LW / 2, LH / 2); p.closePath(); return p;
+}
+const KOY_EVLER = (() => {                           // köy (orta katman) evleri, tohumlu
+  const r = mulberry(31), ev = []; let x = -LW / 2 + 40;
+  while (x < LW / 2 - 60) {
+    const w = 90 + r() * 70, h = 80 + r() * 90, cat = 35 + r() * 45, kule = r() < 0.12;
+    ev.push({ x, w, h: kule ? h + 90 : h, cat: kule ? 90 : cat, kule });
+    x += w + 8 + r() * 30;
+  }
+  return ev;
+})();
+function koy() {
+  const p = new Path2D(), zemin = 270; p.moveTo(-LW / 2, LH / 2); p.lineTo(-LW / 2, zemin);
+  for (const e of KOY_EVLER) {
+    const ust = zemin - e.h;
+    p.lineTo(e.x, zemin); p.lineTo(e.x, ust); p.lineTo(e.x + e.w / 2, ust - e.cat); p.lineTo(e.x + e.w, ust); p.lineTo(e.x + e.w, zemin);
+  }
+  p.lineTo(LW / 2, zemin); p.lineTo(LW / 2, LH / 2); p.closePath(); return p;
+}
+const YAKIN_EVLER = [
+  { x0: -880, x1: -620, ust: 230, tepe: 150 },
+  { x0: -380, x1: -200, ust: 262, tepe: 205 },
+  { x0: 330, x1: 550, ust: 190, tepe: 110 },        // hedef ev
+  { x0: 760, x1: 990, ust: 240, tepe: 168 },
+];
+function yakin() {
+  const p = new Path2D(), zemin = 420; p.moveTo(-LW / 2, LH / 2); p.lineTo(-LW / 2, zemin);
+  for (const e of YAKIN_EVLER) {
+    p.lineTo(e.x0, zemin); p.lineTo(e.x0, e.ust); p.lineTo((e.x0 + e.x1) / 2, e.tepe); p.lineTo(e.x1, e.ust); p.lineTo(e.x1, zemin);
+  }
+  p.lineTo(LW / 2, zemin); p.lineTo(LW / 2, LH / 2); p.closePath();
+  for (const [cx, cy, rr] of [[-1080, 210, 150], [-980, 120, 120], [-1150, 90, 100], [1150, 250, 120], [1060, 190, 90]]) {
+    p.moveTo(cx + rr, cy); p.arc(cx, cy, rr, 0, TAU);
+  }
+  p.rect(-1095, 210, 30, 230); p.rect(1140, 250, 24, 190);
+  return p;
+}
+function on() {
+  const p = new Path2D(), r = mulberry(53); p.moveTo(-LW / 2, LH / 2);
+  for (let x = -LW / 2; x <= LW / 2; x += 26) {
+    const y = 470 + 22 * vnoise(x * 0.01 + 2);
+    p.lineTo(x, y); if (r() < 0.45) { p.lineTo(x + 6, y - 26 - r() * 30); p.lineTo(x + 12, y); }
+  }
+  p.lineTo(LW / 2, LH / 2); p.closePath();
+  // sol üstten sarkan dal
+  p.moveTo(-LW / 2, -560); p.quadraticCurveTo(-900, -520, -700, -430); p.lineTo(-690, -415); p.quadraticCurveTo(-900, -470, -LW / 2, -500); p.closePath();
+  for (let i = 0; i < 14; i++) { const t = i / 13, x = lerp(-1150, -720, t), y = lerp(-540, -440, t) + 18; p.moveTo(x + 22, y + 18); p.ellipse(x, y + 18, 22, 11, 0.9 + (i % 3) * 0.4, 0, TAU); }
+  return p;
+}
+
+function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez) {
+  const c = yeniTuval(LW * U, LH * U), g = c.getContext('2d');
+  g.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
+  g.fillStyle = renk; g.fill(sekil);
+  g.globalCompositeOperation = 'source-atop';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 0.10; g.fillStyle = g.createPattern(lif, 'repeat'); g.fillRect(0, 0, c.width, c.height);
+  g.globalAlpha = 1;
+  if (aydinlik < 1) { g.fillStyle = `rgba(2,3,10,${1 - aydinlik})`; g.fillRect(0, 0, c.width, c.height); }
+  // üst kenarda sıcak ışık çizgisi, alt kenarda koyu bant
+  g.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2 + 2.5) * U);
+  g.strokeStyle = `rgba(255,214,160,${0.18 + 0.4 * aydinlik})`; g.lineWidth = 5; g.stroke(sekil);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createLinearGradient(0, c.height * 0.55, 0, c.height);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  if (isikMerkez && aydinlik >= 1) {                 // ay tarafında arkadan ışık (soğuk)
+    const mx = (isikMerkez.x + LW / 2) * U, my = (isikMerkez.y + LH / 2) * U;
+    const rg = g.createRadialGradient(mx, my, 0, mx, my, 1100 * U);
+    rg.addColorStop(0, 'rgba(220,230,255,0.22)'); rg.addColorStop(1, 'rgba(220,230,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, c.width, c.height);
+  }
+  return c;
+}
+function golgeCiz(kaynak) {                         // yumuşak gölge (yarım çözünürlük)
+  const c = yeniTuval(kaynak.width / 2, kaynak.height / 2), g = c.getContext('2d');
+  g.filter = `blur(${Math.max(2, 9 * U)}px)`; g.drawImage(kaynak, 0, 0, c.width, c.height); g.filter = 'none';
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+const KATMAN = [];
+for (const [ad, sekil, renk, tohum] of [['uzak', tepeler(), PAL.uzak, 1], ['koy', koy(), PAL.koy, 2], ['yakin', yakin(), PAL.yakin, 3], ['on', on(), PAL.on, 4]]) {
+  const isikli = katmanCiz(sekil, renk, 1, tohum, AY), karanlik = katmanCiz(sekil, renk, 0.32, tohum, null);
+  KATMAN.push({ ad, d: DER[ad], isikli, karanlik, golge: ad === 'uzak' ? null : golgeCiz(isikli), sira: KATMAN.length + 1 });
+}
+const YILDIZ = (() => { const r = mulberry(91), a = []; for (let i = 0; i < 150; i++) a.push({ x: (r() - 0.5) * LW, y: -LH / 2 + r() * 620, s: 0.8 + r() * 1.8, k: r() * 100 }); return a; })();
+const PENCERE = (() => {                             // diğer pencereler: köy + yakın
+  const a = [], sec = KOY_EVLER.filter((e, i) => i % 3 === 1 && !e.kule).slice(0, 7);
+  sec.forEach((e, i) => a.push({ d: DER.koy, x: e.x + e.w / 2, y: 270 - e.h * 0.45, w: 16, h: 20, t: 3.2 + (i % 6) * 0.3 }));
+  a.push({ d: DER.yakin, x: -750, y: 300, w: 40, h: 50, t: 3.5 }, { d: DER.yakin, x: -290, y: 320, w: 34, h: 40, t: 4.1 }, { d: DER.yakin, x: 875, y: 300, w: 40, h: 48, t: 4.7 });
+  return a;
+})();
+
+// ---------- 7. Kamera ve dünya→ekran ----------
+function cam(t) {
+  let x = lerp(-60, 240, eio(seg(t, 5.0, 11.0)));                    // S02 yatay kaydırma
+  const b = eio(seg(t, 11.0, 13.0));                                 // S03 içeri kayma
+  x = lerp(x, 330, b); let y = lerp(0, 90, b), z = lerp(1, 1.12, b);
+  const c = eio(seg(t, T.cekil[0], T.cekil[1]));                     // S04 kutudan dışarı
+  x = lerp(x, 0, c); y = lerp(y, 0, c); z = lerp(z, 0.8, c);
+  x += (vnoise(t * 0.7 + 11) - 0.5) * 1.2; y += (vnoise(t * 0.6 + 23) - 0.5) * 1.2;   // ~0.6 birim el titremesi
+  return { x, y, z };
+}
+function donusum(d, c) {                                             // katman derinliği d için ölçek ve kaydırma
+  const k = U * (1 + (c.z - 1) * (0.6 + 0.4 * d)), par = 0.25 + 0.75 * d;
+  return { k, ox: W / 2 - c.x * par * k, oy: H / 2 - c.y * par * k };
+}
+const ekran = (p, d, c) => { const m = donusum(d, c); return { x: m.ox + p.x * m.k, y: m.oy + p.y * m.k, k: m.k }; };
+
+// ---------- 8. Kuş: eklemli kâğıt siluet ----------
+const KUS_YOL = track([[5.0, [-600, -300]], [7.0, [-260, -205]], [9.0, [110, -215]], [11.0, [320, 120]], [12.0, [362, 236]], [12.2, [362, 236]],
+  [13.0, [395, 160]], [14.0, [CATI.x, CATI.y]], [20, [CATI.x, CATI.y]]]);
+function kanatAci(t) {                             // omuz eklemi açısı (radyan): -0.3 yukarı … 2.3 aşağı
+  if (t >= 13.6) return lerp(1.0, 2.75, eo(seg(t, 13.6, 14.2))) + 0.08 * Math.sin(Math.max(0, t - 14.2) * 9) * Math.exp(-Math.max(0, t - 14.2) * 6);
+  let s = -1; for (const k of KANATLAR) if (k <= t && t < k + KANAT_P) s = k;
+  if (s < 0) return 0.95;                          // süzülme: kanatlar açık
+  const u = (t - s) / KANAT_P;
+  return lerp(-0.3, 2.3, (1 - Math.cos(TAU * u)) / 2);
+}
+function kusDurum(t) {
+  const [x, y] = KUS_YOL(t);
+  let s = -1; for (const k of KANATLAR) if (k <= t && t < k + KANAT_P) s = k;
+  const zip = s >= 0 ? -6 * Math.sin(TAU * (t - s) / KANAT_P) : 2 * Math.sin(t * 2.1);
+  const yon = t < T.don ? 1 : Math.cos(Math.PI * eio(seg(t, T.don, T.don + 0.3)));   // dikey eksende dönüş
+  const egim = t < 13.8 ? -0.12 : lerp(-0.12, 0.05, eo(seg(t, 13.8, 14.4)));
+  return { x, y: y + (t < T.kon ? zip : 0), yon, egim, kanat: kanatAci(t), var: t >= T.kusGir };
+}
+function kanatYolu(g) {
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(-12, -50); g.lineTo(-40, -72); g.lineTo(-56, -44); g.lineTo(-30, -6); g.closePath();
+}
+function kusCiz(t, c, isik) {
+  const k = kusDurum(t); if (!k.var) return null;
+  const e = ekran(k, DER.yakin, c), s = e.k * 1.05;
+  ctx.save();
+  ctx.setTransform(s * k.yon, 0, 0, s, e.x, e.y); ctx.rotate(k.egim);
+  ctx.fillStyle = '#05081a';                                         // arka kanat
+  ctx.save(); ctx.translate(-2, -10); ctx.rotate(k.kanat + 0.18); kanatYolu(ctx); ctx.fill(); ctx.restore();
+  ctx.fillStyle = PAL.kus;
+  ctx.beginPath(); ctx.moveTo(-34, -4); ctx.lineTo(-72, -18); ctx.lineTo(-66, 7); ctx.lineTo(-34, 6); ctx.closePath(); ctx.fill();   // kuyruk
+  ctx.beginPath(); ctx.ellipse(0, 0, 38, 20, -0.08, 0, TAU); ctx.fill();                                                                    // gövde
+  ctx.beginPath(); ctx.arc(34, -13, 15, 0, TAU); ctx.fill();                                                                               // baş
+  ctx.beginPath(); ctx.moveTo(46, -16); ctx.lineTo(63, -11); ctx.lineTo(46, -7); ctx.closePath(); ctx.fill();                             // gaga
+  ctx.fillStyle = PAL.vurgu; ctx.globalAlpha = 0.92; ctx.beginPath(); ctx.ellipse(20, 6, 12, 8, 0.2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;   // göğüs
+  ctx.fillStyle = PAL.isik; ctx.beginPath(); ctx.arc(38, -16, 2.4, 0, TAU); ctx.fill();                                                   // göz deliği
+  if (t >= 13.6) { ctx.strokeStyle = PAL.kus; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(4, 18); ctx.lineTo(4, 30); ctx.moveTo(14, 18); ctx.lineTo(16, 30); ctx.stroke(); }
+  ctx.fillStyle = PAL.kus;                                           // ön kanat
+  ctx.save(); ctx.translate(0, -10); ctx.rotate(k.kanat); kanatYolu(ctx); ctx.fill();
+  if (isik > 0) { ctx.strokeStyle = `rgba(255,190,110,${0.55 * isik})`; ctx.lineWidth = 3; ctx.stroke(); }
+  ctx.restore();
+  if (isik > 0) {                                                    // gövdenin üst kenarında sıcak ışık
+    ctx.strokeStyle = `rgba(255,190,110,${0.6 * isik})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 38, 20, -0.08, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  }
+  ctx.restore();
+  return { gaga: ekran({ x: k.x + 62 * 1.05 * k.yon, y: k.y - 11 }, DER.yakin, c), k: e.k };
+}
+
+// ---------- 9. Işık öğeleri ----------
+const titresim = t => 1 + 0.06 * Math.sin(7.3 * t) * Math.sin(3.1 * t);
+function pencereCiz(p, acik, t, c) {
+  const e = ekran(p, p.d, c), w = p.w * e.k, h = p.h * e.k;
+  ctx.fillStyle = '#060918'; ctx.fillRect(e.x - w / 2, e.y - h / 2, w, h);
+  if (acik <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = clamp(acik * titresim(t + p.x * 0.01), 0, 1);
+  ctx.shadowColor = PAL.isik; ctx.shadowBlur = 26 * e.k;
+  ctx.fillStyle = PAL.isik; ctx.fillRect(e.x - w / 2, e.y - h / 2, w, h);
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(80,40,10,0.55)';
+  ctx.fillRect(e.x - 1.5 * e.k, e.y - h / 2, 3 * e.k, h); ctx.fillRect(e.x - w / 2, e.y - 1.5 * e.k, w, 3 * e.k);   // pencere kayıtları
+  ctx.restore();
+}
+function kivilcimCiz(p, r, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
+  g.addColorStop(0, `rgba(255,230,170,${0.95 * a})`); g.addColorStop(0.25, `rgba(255,170,80,${0.5 * a})`); g.addColorStop(1, 'rgba(255,150,60,0)');
+  ctx.fillStyle = g; ctx.fillRect(p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+  ctx.restore();
+}
+function cerceveCiz(c) {                                             // S04: ışık kutusunun ahşap çerçevesi ve oda
+  const s = c.z / 0.92; if (s >= 1.02) return;
+  const ow = W * s * 0.985, oh = H * s * 0.985, ox = (W - ow) / 2, oy = (H - oh) / 2, fw = 42 * U * s;
+  const oda = new Path2D(); oda.rect(0, 0, W, H); oda.rect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw);
+  ctx.fillStyle = PAL.oda; ctx.fill(oda, 'evenodd');
+  const sizinti = ctx.createRadialGradient(W / 2, oy + oh + fw, 0, W / 2, oy + oh + fw, W * 0.45);
+  sizinti.addColorStop(0, 'rgba(255,170,90,0.20)'); sizinti.addColorStop(1, 'rgba(255,170,90,0)');
+  ctx.save(); ctx.clip(oda, 'evenodd'); ctx.fillStyle = sizinti; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const cer = new Path2D(); cer.rect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw); cer.rect(ox, oy, ow, oh);
+  ctx.fillStyle = PAL.ahsap; ctx.fill(cer, 'evenodd');
+  ctx.save(); ctx.clip(cer, 'evenodd'); ctx.globalAlpha = 0.18; ctx.fillStyle = ctx.createPattern(lif, 'repeat'); ctx.fillRect(0, 0, W, H); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,200,140,0.25)'; ctx.lineWidth = 2 * U; ctx.strokeRect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw);
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 7 * U * s; ctx.strokeRect(ox + 3 * U * s, oy + 3 * U * s, ow - 6 * U * s, oh - 6 * U * s);   // siyah astar
+}
+
+// ---------- 10. Kare ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const c = cam(t);
+  const var0 = ss(seg(t, 0.4, 1.6));                                 // kâğıtlar karanlıktan belirir
+  const sicak = ss(seg(t, T.kivilcim, T.kivilcim + 1.6));             // imza an: sıcak ışık yayılır
+
+  // gök
+  const mg = donusum(0, c);
+  ctx.globalAlpha = var0 * (0.35 + 0.65 * ss(seg(t, T.katman[0], T.katman[0] + 0.6)));
+  const gg = ctx.createLinearGradient(0, mg.oy - (LH / 2) * mg.k, 0, mg.oy + 300 * mg.k);
+  gg.addColorStop(0, PAL.gok); gg.addColorStop(1, PAL.gok2);
+  ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  const yildizA = ss(seg(t, T.katman[0], T.katman[0] + 0.8));
+  if (yildizA > 0) {
+    ctx.fillStyle = '#dfe6ff';
+    for (const y of YILDIZ) {
+      const p = ekran(y, 0, c), parla = 0.4 + 0.6 * hash(y.k + Math.floor(t * 2));
+      ctx.globalAlpha = yildizA * parla * 0.8; ctx.fillRect(p.x, p.y, y.s * p.k, y.s * p.k);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // ay: önce iğne deliği, sonra dolunay
+  const ar = lerp(2, AY.r, eio(seg(t, T.delik, T.ay)));
+  if (t >= T.delik) {
+    const a = ekran(AY, 0, c), r = ar * a.k;
+    kivilcimCiz(a, r * 0.9, 0.55 * ss(seg(t, T.delik, T.delik + 0.4)));
+    ctx.fillStyle = '#fff1d8'; ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, TAU); ctx.fill();
+  }
+  // kâğıt katmanları: önce gölge (arkadakine düşer), sonra karanlık ve ışıklı sürüm
+  for (const L of KATMAN) {
+    const m = donusum(L.d, c), x0 = m.ox - (LW / 2) * m.k, y0 = m.oy - (LH / 2) * m.k, w = LW * m.k, h = LH * m.k;
+    const isik = ss(seg(t, T.katman[L.sira], T.katman[L.sira] + 0.6));
+    if (L.golge) { ctx.globalAlpha = var0 * (0.4 + 0.6 * isik); ctx.drawImage(L.golge, x0 + 12 * m.k, y0 + 16 * m.k, w, h); }
+    ctx.globalAlpha = var0; ctx.drawImage(L.karanlik, x0, y0, w, h);
+    if (isik > 0) { ctx.globalAlpha = var0 * isik; ctx.drawImage(L.isikli, x0, y0, w, h); }
+    ctx.globalAlpha = 1;
+    if (L.ad === 'koy' || L.ad === 'yakin') {
+      for (const p of PENCERE) if (p.d === L.d) pencereCiz(p, ss(seg(t, p.t, p.t + 0.25)), t, c);
+      if (L.ad === 'yakin') pencereCiz({ ...HEDEF, d: DER.yakin }, eo(seg(t, T.kivilcim, T.kivilcim + 0.15)), t, c);
+    }
+    if (L.ad === 'yakin') {                                          // kuş yakın katmanın önünde, ön katmanın arkasında
+      const kus = kusCiz(t, c, sicak * (1 - 0.6 * seg(t, 13.5, 16)));
+      // kıvılcım: gagada → pencereye; ardında iz
+      const tasima = seg(t, T.kivilcim, T.kivilcim + 0.3);
+      if (kus && t < T.kivilcim + 0.3) {
+        const hedef = ekran(HEDEF, DER.yakin, c);
+        const p = { x: lerp(kus.gaga.x, hedef.x, eio(tasima)), y: lerp(kus.gaga.y, hedef.y, eio(tasima)) };
+        for (let i = 6; i >= 1; i--) {
+          const tt = t - i * 0.05; if (tt < T.kusGir) continue;
+          const kk = kusDurum(tt), q = ekran({ x: kk.x + 62 * 1.05 * kk.yon, y: kk.y - 11 }, DER.yakin, c);
+          kivilcimCiz(q, 2.2 * kus.k, 0.12 * (1 - i / 7) * (1 - tasima));
+        }
+        kivilcimCiz(p, (5 + 1.5 * Math.sin(t * 13)) * kus.k, 1);
+      }
+    }
+  }
+  // imza an: sıcak ışık pencereden dalga gibi katmanlara yayılır
+  if (sicak > 0) {
+    const p = ekran(HEDEF, DER.yakin, c), r = (150 + 1100 * eo(seg(t, T.kivilcim, T.kivilcim + 1.6))) * p.k;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(255,184,98,${0.42 * sicak * titresim(t)})`); g.addColorStop(0.45, `rgba(255,150,70,${0.16 * sicak})`); g.addColorStop(1, 'rgba(255,140,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  // vinyet (lens)
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  cerceveCiz(c);
+};
+
+// ---------- 11. Ses olayları (aynı sabitlerden) ----------
+const panX = x => clamp(x / 900, -1, 1);
+const EV = [
+  { t: 0, type: 'amb:oda', d: 20, gain: 0.25 },
+  { t: T.delik, type: 'parilti', d: 2.6, gain: 0.32, pan: -0.45 },
+  { t: 0.6, type: 'amb:gece', d: T.sessiz1[0] - 0.6, fade: 1.5, gain: 0.55 },
+  { t: 9.0, type: 'whoosh', d: 0.9, gain: 0.25, pan: 0.1 },
+  { t: T.kivilcim, type: 'click', gain: 0.6, pan: 0.45 },
+  { t: T.kivilcim + 0.04, type: 'parilti', d: 1.8, gain: 0.38, pan: 0.45 },
+  { t: 12.5, type: 'amb:gece', d: T.sessiz2[0] - 12.5, fade: 1.6, gain: 0.45 },
+  { t: T.kon, type: 'thump', f: 120, gain: 0.22, pan: 0.45 },
+  { t: T.kon + 0.03, type: 'kagit', d: 0.3, gain: 0.18, pan: 0.45 },
+  { t: T.cekil[0], type: 'whoosh', d: 1.6, gain: 0.2 },
+  { t: T.son, type: 'ding', gain: 0.28, pan: -0.3 },
+];
+for (const p of PENCERE) EV.push({ t: p.t, type: 'click', pitch: 1.5, gain: 0.14, pan: panX(p.x) });
+for (const s of KANATLAR) if (!(s > T.sessiz1[0] && s < T.sessiz1[1])) EV.push({ t: s, type: 'kagit', d: 0.22, gain: 0.2, pan: panX(KUS_YOL(s)[0]) });
+[12.6, 13.0, 13.4].forEach((t, i) => EV.push({ t, type: 'cam', pitch: 1 + 0.2 * i, gain: 0.14, pan: 0.3 - 0.3 * i }));
+window.EV = EV;
+
+// ---------- 12. Müzik (hesaplanarak) ----------
+const BPM = 90, B = 60 / BPM, MUSIC = [];
+['E5', 'G5', 'B5', 'A5', 'G5', 'E5', 'D5'].forEach((p, i) =>
+  MUSIC.push({ t: +(T.kivilcim + 0.3 + i * B).toFixed(3), inst: 'synth:bell', pitch: p, dur: B * 1.5, vel: i % 4 === 0 ? 0.6 : 0.5, pan: 0.2 }));
+for (const p of ['E3', 'B3', 'G4']) MUSIC.push({ t: 12.4, inst: 'synth:pad', pitch: p, dur: 5.6, vel: 0.35 });
+MUSIC.push({ t: T.son, inst: 'synth:bell', pitch: 'E5', dur: 1.2, vel: 0.55, pan: -0.2 });
+for (const p of ['E3', 'B3', 'E4']) MUSIC.push({ t: T.son, inst: 'synth:pad', pitch: p, dur: 0.7, vel: 0.35 });
+window.MUSIC = MUSIC;
+window.MIX = { muzik: 1, efekt: 1, ambiyans: 1, oda: 0.35 };
+
+// ---------- 13. Hazır ----------
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>

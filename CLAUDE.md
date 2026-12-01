@@ -1,48 +1,32 @@
-# Film hattı: senaryodan bitmiş filme
+# Animasyon Fabrikası — Claude Code için notlar
 
-Bu repo tekrar kullanılabilir bir animasyon üretim hattıdır. Kullanıcı bir senaryo verdiğinde (metin, dosya ya da klasör, referans görsellerle ya da onlarsız), bu sürecin sonunda **bitmiş bir MP4** teslim edilir. Kullanıcıyla Türkçe konuş; kod ve yorumlar İngilizce.
+Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Actions'ta yapay zekâsız** filme çeviren bir hattır. Kullanıcıyla Türkçe konuş.
 
 ## Değişmez kurallar
-- **Kullanıcının bilgisayarında ağır iş yok.** Yerelde `npm install`, Remotion Studio, render, ffmpeg kodlaması ya da tarayıcı otomasyonu çalıştırma. Bütün kurulum ve render işleri GitHub Actions'ta (`.github/workflows/render.yml`) yapılır. Yerelde yalnızca dosya yazılır, git kullanılır ve `scripts/render.sh` çalıştırılır.
-- **Ücretli servis ya da API anahtarı kullanma.** Bir şey gerekiyorsa önce sor.
-- **cinecode ve Concat kullanılmaz.**
-- Referans görseller konsepttir. Ekrana yapıştırılmaz, pan/zoom slayt gösterisi yapılmaz. Karakterler ve mekânlar three.js ile kodla kurulur; hareket gerçekten canlandırılır.
-- Telifli karakterlerin (film, oyun, çizgi roman) kopyası yapılmaz. Arketipten özgün bir tasarım çıkarılır ve kullanıcıya bir satırla bildirilir.
-- Yapılamayan bir şey yapılmış gibi sunulmaz. Sınır dürüstçe söylenir (örneğin: "insan figürü stilize olur, fotogerçekçi olmaz").
+- **Kullanıcının bilgisayarında ağır iş yok.** Yerelde render, `npm install`, tarayıcı otomasyonu ya da ffmpeg kodlaması çalıştırma. Her üretim Actions'ta (`.github/workflows/film.yml`) yapılır. Yerelde yalnızca dosya düzenle, sözdizimi denetle (`node --check`, `py_compile`), git kullan.
+- **Ücretli servis yok.** Bulutta LLM yok (GitHub Models Temmuz 2026'da kapandı; gerek de yok).
+- Bir film için **iki kural dosyası** bağlayıcıdır: `KURALLAR/SENARYO-KURALLARI.md`, `KURALLAR/KOD-KURALLARI.md`. Film kodu yazarken bunlara harfiyen uy. Hat (scripts/) bu sözleşmeyi uygular; kural değişirse betikleri de güncelle, tersi de geçerli.
+- cinecode ve Concat kullanılmaz. Remotion ile yapılan eski çalışma `arsiv/remotion-kabus` dalındadır.
 
-## Klasörler
-| Yol | Ne |
+## Hat
+| Parça | Görev |
 |---|---|
-| `filmler/<slug>/` | Girdi: `SENARYO.md` (ya da kullanıcının dosyaları), `referanslar/`, `URETIM.md` (çekim listesi, kararlar, durum) |
-| `src/films/<slug>/` | Filmin kodu: `index.ts` (FilmDef), `layout.ts` (ölçüler), sahneler, filme özel karakterler |
-| `src/films/registry.ts` | Her film için bir satır |
-| `src/engine/` | Ortak motor: `space.ts` (P() koordinatları), `CameraRig.tsx` (mm→FOV, yol), `Cloak.tsx` (yırtık kumaş), `SandHead.tsx` (hacimli parçacık), `film.ts` (tipler). Yeni genel bir parça yazıldığında buraya eklenir. |
-| `public/<slug>/` | Sesler (CC0/açık lisans) ve `LICENSES.csv` |
-| `render-request.json` | Buluttan istenen iş. `scripts/render.sh` yazar, elle düzenlenmez. |
-| `teslim/<slug>/` | İnen sonuçlar (git'e girmez) |
-| `.claude/skills/` | Remotion, motion-design, motion-doctrine, seam-craft, hairline-create, cartoon-3d-short. Eksikse `scripts/skills-kur.sh` ile kurulur. |
-| `araclar/lemo-opuscar/styles/` | 100 görsel stil tarifi. Görünüm seçerken okunur. |
+| `scripts/issue_al.py` | Issue formu / yorum / elle / push isteğini okur, kodu `filmler/<id>/`'ye yazar |
+| `scripts/paket.py` | `LLM-PAKETI.md`: kurallar + konseptin STYLE.md metni + senaryo (aşamaya göre) |
+| `scripts/uret.sh` | kopyala → `fontlar.py` → `kontrol.mjs` → `dogrula.py` → render (lemo `video.mjs`) → `ses.py` → `mux.sh` → okuma kontrolü → ölçüm → kontak sayfası |
+| `scripts/kontrol.mjs` | Sayfayı lemo `page.mjs` ile açar; sözleşme, tuval boyutu, yasak çağrılar, determinizm, kareler |
+| `scripts/dogrula.py` | Senaryo ↔ kod uyumu, EV/MUSIC, parlaklık, süre tahmini; hata kodları E01–E20 |
+| `scripts/ses.py` | EV (lemo sfx + ek efektler + ambiyans), MUSIC (synth:* + lemo sampler), VO (edge-tts) |
+| `scripts/yayinla.sh`, `scripts/rapor.py` | Video → Release, kareler → `ciktilar` dalı, Issue yorumu |
+| `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri) |
 
-## Süreç (senaryo gelince)
-Senaryo eksiksizse doğrudan üretime geçilir. Yalnızca filmi değiştirecek bir boşluk varsa (süre, en-boy oranı, müzik var mı yok mu) tek seferde sorulur. Kullanıcı aşamaları görmek isterse 3. ve 4. adımlardan sonra onay alınır; varsayılan, sona kadar gidip ara kareleri ilerleme olarak göstermektir.
+- Kütüphane: lemo-opuscar, sabit sürüm `konseptler/lemo-surumu.txt`. Actions bunu `lib/` altına klonlar; film `lib/films/<id>/` olarak sunulur.
+- Bulutta GPU yok: `LEMO_ANGLE=swiftshader`. ffmpeg 8 statik build (lemo 7+ ister).
+- Hata kodu eklerken üç yeri birlikte güncelle: KOD-KURALLARI §18, `dogrula.py`/`kontrol.mjs`, `rapor.py`.
 
-1. **Kurulum:** `filmler/<slug>/` oluştur. Senaryoyu ve referansları buraya koy. `src/films/<slug>/index.ts` yaz ve `registry.ts`'e ekle.
-2. **Çekim listesi** (`filmler/<slug>/URETIM.md`): saniye saniye vuruşlar (kamera, aksiyon, ses), mekânın metre cinsinden düzeni (`layout.ts`, senaryodaki ölçüler ya da makul öneriler), karakter listesi, görünüm (gerekirse lemo-opuscar stilinden), teknik değerler (varsayılan 1920×1080, 24 fps).
-3. **Stil kareleri:** her ana bölümden 1–2 kare. `scripts/render.sh <slug> <comp> stills 0,240,...`. Kareleri incele (Read ile aç) ve kullanıcıya göster.
-4. **Animatik:** kaba gövdeler, gerçek kamera yolu ve zamanlama. `draft` modunda tam süre. Kontak sayfasına bak.
-5. **Canlandırma ve ses:** karakter hareketleri (zamanlamada motion-design ve motion-doctrine ilkeleri), kumaş, parçacık, ışık geçişleri. Sesler CC0 kaynaklardan web üzerinden bulunur, `public/<slug>/` klasörüne konur ve Remotion `<Audio>` ile yerleştirilir. Lisanslar `LICENSES.csv`'ye yazılır.
-6. **Taslak:** `draft` modunda tam film. `REPORT.txt` (siyah kare, donma, ses seviyesi) ve kontak sayfası incelenir. Somut hatalar düzeltilir.
-7. **Final:** `final` modunda (1,5 kat render, 1080p'ye küçültme, gren, -14 LUFS). Teslim: `teslim/<slug>/final-*/film.mp4`. Kullanıcıya dosya yolu ve kısa bir özet verilir: süre, neler yapıldı, bilinen sınırlar.
-8. **Kontrol listesi:** senaryoda bir "son kontrol" listesi varsa madde madde işaretlenir.
+## Yeni film (bilgisayardan)
+1. `filmler/<film_id>/senaryo.md` (SENARYO-KURALLARI Ek A şablonu) ve `index.html` (KOD-KURALLARI §4 iskeleti) yaz.
+2. Push et (`filmler/**` tetikler; işlem senaryodaki `istek` alanından) ya da Actions › film › Run workflow.
+3. Sonucu Actions özetinden ya da Releases'tan al.
 
-## Remotion kuralları (bulutta swangle = ANGLE + SwiftShader ile)
-- Bütün animasyon `useCurrentFrame()` ile sürülür. `useFrame()`, `Math.random()` ve saate bağlı kod yasak. Rastgelelik tohumlu (seed) olmalı.
-- 3B içerik `<ThreeCanvas width height>` içinde. Canvas içindeki `<Sequence>` her zaman `layout="none"` kullanır.
-- Koordinatlar senaryo düzeninde yazılır ve `P(x, y, z)` ile çevrilir (x sağ, y derin, z yukarı).
-- Maliyeti düşük tut: tek gölge haritası (1024), bloom ve ekran uzayı efekti yok, en fazla ~20 bin parçacık. Gren, renk ayarı ve ses seviyesi bulutta ffmpeg ile yapılır.
-- Her film için bir `<slug>` kompozisyonu (bütün film) olur; ayrıca gerektiğinde `<slug>-<bölüm>` kompozisyonları (hızlı test için).
-
-## Bulut ve kota
-- Özel repoda ayda 2000 ücretsiz dakika var. GitHub'ın verdiği sunucu 2 çekirdekli. Her `test`, `draft` ya da `final` çalıştırmasından sonra `REPORT.txt`'teki kare başına saniye not edilir; kalan kotayla bir sonraki işin süresi tahmin edilir. Gereksiz tam render alınmaz; önce `stills`.
-- `scripts/render.sh` uzun sürer. Arka planda çalıştırılır; tamamlanınca sonucu okunur.
-- Bir iş başarısız olursa betik başarısız adımı ve günlüğün son satırlarını yazar. Önce teşhis edilir, sonra düzeltilir.
+Örnek: `filmler/ilk-deneme/` (paper-lantern, 20 sn).

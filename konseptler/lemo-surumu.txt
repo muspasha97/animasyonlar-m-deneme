@@ -1,0 +1,1 @@
+439b98af08b04400f8fd8a8dd19cd773c0c96532  # lemo-opuscar main, 2026-11-26. Değiştirmek için: yeni SHA yaz, katalog.yml çalıştır.
