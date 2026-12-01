@@ -151,6 +151,20 @@ def main():
         for c in veri.get('commits') or []:
             for k in ('added', 'modified'):
                 degisen.update(c.get(k) or [])
+        if not degisen:
+            # yedek: checkout fetch-depth=2 olduğu için HEAD~1 mevcut; yoksa 'before' commit'i çekilir
+            once = veri.get('before', '')
+            for komut in (['git', 'diff', '--name-only', '--diff-filter=AM', 'HEAD~1', 'HEAD'],
+                          ['git', 'diff', '--name-only', '--diff-filter=AM', once, 'HEAD']):
+                try:
+                    if komut[-2] == once and once:
+                        subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', once], capture_output=True, timeout=60)
+                    degisen = set(subprocess.run(komut, capture_output=True, text=True, timeout=60).stdout.split())
+                except Exception:
+                    degisen = set()
+                if degisen:
+                    break
+        print('Değişen dosyalar:', ', '.join(sorted(degisen)) or '(yok)')
         gelen = sorted(p for p in degisen if re.fullmatch(r'gelen/[A-Za-z0-9][A-Za-z0-9._-]{0,120}', p)
                        and not p.endswith('.gitkeep') and os.path.isfile(os.path.join(KOK, p)))
         if gelen:
@@ -164,14 +178,6 @@ def main():
             if not film_id:
                 hata('Teslim dosyasında film kimliği yok: başa `film_id: ...` satırı, ya da senaryo.md bloğu ekle.')
             konsept = 'senaryodaki'
-        if not gelen and not degisen:
-            once = veri.get('before', '')
-            try:
-                subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', once], capture_output=True, timeout=60)
-                degisen = set(subprocess.run(['git', 'diff', '--name-only', once, 'HEAD'],
-                                             capture_output=True, text=True).stdout.split())
-            except Exception:
-                degisen = set()
         filmler = sorted({p.split('/')[1] for p in degisen if p.startswith('filmler/') and p.count('/') >= 2
                           and os.path.isfile(os.path.join(KOK, 'filmler', p.split('/')[1], 'index.html'))})
         if gelen:
