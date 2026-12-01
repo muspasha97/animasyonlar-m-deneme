@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Işığa Doğru</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<link rel="stylesheet" href="./_fontlar/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: watercolor
+// Malzeme: lifli sıcak kâğıt, saydam pigment ve kesik kuru fırça izleri.
+// Renk: mavi katlar derinlik verir, kâğıt rengini koruyan tekne en açık alandır.
+// Vurgu: amber suya kat kat boyanır ve teknenin kıvrımına kadar ulaşır.
+// Kamera: aynı yüzeyde yumuşak yanal kayış, yaklaşma ve geri açılma.
+// Ses: yağmur ve su. Yazı, anlatıcı, müzik ve altyazı yok.
+import { clamp, lerp, seg, ss, eio, mulberry, TAU, monotone } from '/core/lib.js';
+
+window.FILM = { id: 'isiga-dogru', revizyon: 'r01', konsept: 'watercolor',
+  fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
+
+const [bas, dar, isik, son] = [0, 4, 9.5, 15];
+const SC = { S01: [bas, dar], S02: [dar, isik], S03: [isik, son] };
+const AD = { S01: 'İlk damla', S02: 'Dar akıntı', S03: 'Işığın altında' };
+window.DUR = SC.S03[1];
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) =>
+  ({ id, t0, t1, ad: AD[id], karanlik: id !== 'S03' }));
+
+const T = {
+  damla: 0.5, yatis: 0.75, kisaSessizlik: 1, kayis: 1.5,
+  firca1: 3.375, suGiris: 3.75, daralma: 5.125, yaklas: 5.25,
+  donus: 6.5, donusSonu: 8.25, durak: 8.5, firca2: 8.875, sakinSu: 9.375,
+  imzaKontrol: 10.5, geri: 11.5, sonSabit: 13.25, sonDamla: 14, sonKontrol: 14.75,
+};
+const local = (id, t) => t - SC[id][0];
+const prog = (id, t) => seg(t, SC[id][0], SC[id][1]);
+const ease = (t, a, b) => ss(seg(t, a, b));
+
+window.CHECKS = [
+  { id: 'S01-K08-1', t: T.yatis, olcut: 'Tekne bütünüyle kadrajda, yana yatmış ve damla halkası yanında.' },
+  { id: 'S02-K08-1', t: T.donus, olcut: 'Tekne yana dönmüş ve katlı kâğıt silueti dar akıntıda okunuyor.' },
+  { id: 'S03-K08-1', t: T.imzaKontrol, olcut: 'Teknenin burnunun sağında üç ayrı kehribar fırça izi seçiliyor.' },
+  { id: 'S03-K08-2', t: T.sonKontrol, olcut: 'Tekne ışığın içinde, yüksekliği en az üçte bir ve lamba başı sağ üstte.' },
+];
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W;
+cv.height = H;
+const U = Math.min(W, H) / 1080;
+const PAL = {
+  kagit: '#e9ddc4', hasir: '#9caaaf', yagmur: '#617f92',
+  gece: '#2f4a64', golge: '#1e334b', isik: '#d9a365', murekkep: '#29303a',
+};
+
+function surface(w, h, scale, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(w * scale);
+  canvas.height = Math.ceil(h * scale);
+  const brush = canvas.getContext('2d');
+  brush.scale(scale, scale);
+  paint(brush);
+  return canvas;
+}
+
+function wash(g, points, color, alpha, seed, jitter = 9) {
+  const random = mulberry(seed);
+  g.save();
+  g.fillStyle = color;
+  g.globalAlpha = alpha / 3;
+  for (let pass = 0; pass < 3; pass++) {
+    g.beginPath();
+    for (const [i, [x, y]] of points.entries()) {
+      const px = x + (random() - .5) * jitter;
+      const py = y + (random() - .5) * jitter;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+function stroke(g, x0, x1, y, width, color, alpha, seed, slope = 0) {
+  const random = mulberry(seed);
+  const upper = [], lower = [];
+  for (let i = 0; i <= 16; i++) {
+    const k = i / 16;
+    const x = lerp(x0, x1, k);
+    const middle = y + slope * k + Math.sin(k * 5 + seed) * width * .11;
+    const radius = width * (.08 + .42 * Math.sin(Math.PI * k));
+    upper.push([x, middle - radius * lerp(.72, 1.25, random())]);
+    lower.push([x, middle + radius * lerp(.72, 1.25, random())]);
+  }
+  wash(g, upper.concat(lower.reverse()), color, alpha, seed + 19, width * .12);
+  g.save();
+  g.strokeStyle = color;
+  g.globalAlpha = alpha * .33;
+  g.lineCap = 'round';
+  g.lineWidth = 1.4;
+  for (let i = 0; i < 7; i++) {
+    const k = lerp(.06, .8, random());
+    const x = lerp(x0, x1, k);
+    const yy = y + width * lerp(-.42, .42, random()) + slope * k;
+    const gap = lerp(4, 16, random());
+    const length = Math.min(Math.abs(x1 - x0) * .065 + 5, 25);
+    g.beginPath();
+    g.moveTo(x, yy);
+    g.lineTo(x + length, yy + 1);
+    g.moveTo(x + length + gap, yy + 1);
+    g.lineTo(x + length * 1.6 + gap, yy + 2);
+    g.stroke();
+  }
+  g.restore();
+}
+
+const PAPER = surface(960, 540, 1, g => {
+  const random = mulberry(91);
+  g.fillStyle = PAL.kagit;
+  g.fillRect(0, 0, 960, 540);
+  for (let i = 0; i < 280; i++) {
+    const x = random() * 960, y = random() * 540, r = lerp(12, 110, random());
+    const pigment = g.createRadialGradient(x, y, 1, x, y, r);
+    g.globalAlpha = .055;
+    pigment.addColorStop(0, PAL.yagmur);
+    pigment.addColorStop(1, 'transparent');
+    g.fillStyle = pigment;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  g.strokeStyle = PAL.murekkep;
+  g.lineWidth = .65;
+  for (let i = 0; i < 4100; i++) {
+    const x = random() * 960, y = random() * 540;
+    g.globalAlpha = lerp(.035, .18, random());
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + 2, y - 1, x + 5 * random(), y + 1.2);
+    g.stroke();
+  }
+});
+
+const WORLD = { x: -1500, y: -900, w: 4400, h: 2100 };
+function plate(paint) {
+  const { x, y, w, h } = WORLD;
+  return surface(w, h, U * .78, g => {
+    g.translate(-x, -y);
+    paint(g);
+  });
+}
+
+const FAR = plate(g => {
+  const random = mulberry(180);
+  for (let i = 0; i < 9; i++) {
+    stroke(g, -1620, 3030, -670 + 102 * i, 425, PAL.yagmur, .50, i + 20);
+  }
+  const walls = [[-1610, -710, 622], [-1000, -560, 545], [-464, -740, 492],
+    [6, -617, 687], [675, -661, 425], [1080, -757, 708], [1765, -582, 450], [2190, -731, 846]];
+  for (const [i, [x, roof, width]] of walls.entries()) {
+    wash(g, [[x, roof + 23], [x + width * .4, roof], [x + width, roof + 22],
+      [x + width, 148], [x - 10, 141]], PAL.golge, .56, 300 + i, 51);
+    const door = x + width * .34;
+    const top = lerp(-335, -135, random());
+    wash(g, [[door - 21, 124], [door, top + 10], [door + 108, top],
+      [door + 144, 133]], PAL.golge, .41, 370 + i, 38);
+  }
+  for (let i = 0; i < 98; i++) {
+    const x = lerp(-1600, 3000, random()), y = lerp(-790, 147, random());
+    const width = lerp(68, 395, random());
+    stroke(g, x, x + width, y, lerp(18, 120, random()),
+      i % 4 ? PAL.hasir : PAL.golge, .09, 923 + i, lerp(-42, 43, random()));
+  }
+});
+
+const ROAD = plate(g => {
+  const random = mulberry(641);
+  const edge = [[-1580, 83], [-360, 101], [110, 122], [333, 144],
+    [532, 182], [704, 157], [914, 110], [1177, 91], [3000, 88]];
+  wash(g, edge.concat([[3000, 1240], [-1580, 1240]]), PAL.gece, .95, 734, 33);
+  wash(g, edge.map(([x, y]) => [x, y + 30]).concat([[3000, 1240], [-1580, 1240]]),
+    PAL.golge, .69, 710, 23);
+  for (let i = 0; i < edge.length - 1; i++) {
+    const [x, y] = edge[i], [nx, ny] = edge[i + 1];
+    stroke(g, x - 15, nx + 20, y + 4, 35, PAL.hasir, .41, 381 + i, ny - y);
+    stroke(g, x - 22, nx + 24, y + 45, 51, PAL.golge, .64, 401 + i, ny - y);
+  }
+  wash(g, [[-1580, 208], [-330, 232], [160, 211], [493, 227], [674, 203],
+    [866, 188], [1042, 166], [1238, 185], [1473, 263], [3000, 226],
+    [3000, 394], [1430, 402], [1160, 376], [942, 387], [719, 345], [492, 288],
+    [310, 348], [-450, 388], [-1580, 382]], PAL.yagmur, .78, 880, 31);
+  for (let i = 0; i < 144; i++) {
+    const x = lerp(-1560, 2970, random()), y = lerp(190, 890, random());
+    stroke(g, x, x + lerp(20, 320, random()), y, lerp(5, 29, random()),
+      i % 3 === 0 ? PAL.hasir : PAL.golge, .17, 916 + i, lerp(-12, 15, random()));
+  }
+});
+
+const FRONT = plate(g => {
+  for (let i = 0; i < 8; i++) {
+    stroke(g, -1620, 3030, 489 + 79 * i, 260, PAL.golge, .36, 228 + i, 33);
+  }
+});
+
+const BOAT = surface(504, 348, U * 1.6, g => {
+  g.translate(250, 248);
+  const hull = [[-232, -47], [-117, -22], [-44, -234], [36, -229],
+    [130, -46], [230, -62], [164, 28], [115, 73], [-123, 88], [-178, 57]];
+  g.fillStyle = PAL.kagit;
+  g.beginPath();
+  hull.forEach(([x, y], i) => i === 0 ? g.moveTo(x, y) : g.lineTo(x, y));
+  g.closePath();
+  g.fill();
+  g.save();
+  g.clip();
+  wash(g, [[-117, -22], [-44, -234], [6, -64], [-17, 20]], PAL.yagmur, .42, 72, 4);
+  wash(g, [[6, -64], [36, -229], [130, -46], [104, 28], [-17, 20]], PAL.hasir, .53, 80, 5);
+  wash(g, [[-242, -51], [-25, 3], [119, -5], [232, -66], [162, 25],
+    [111, 80], [-140, 89]], PAL.yagmur, .61, 91, 5);
+  wash(g, [[-187, 20], [-22, 35], [194, -10], [121, 84], [-137, 96]],
+    PAL.gece, .62, 151, 8);
+  stroke(g, -223, -10, -40, 16, PAL.kagit, .92, 79, 56);
+  stroke(g, -15, 229, 15, 15, PAL.kagit, .88, 81, -69);
+  stroke(g, -165, 133, 69, 12, PAL.murekkep, .57, 84, -6);
+  stroke(g, -95, 33, -110, 26, PAL.kagit, .35, 88, -13);
+  stroke(g, -140, 207, 44, 15, PAL.hasir, .40, 89, -38);
+  g.restore();
+});
+
+const LAMP = surface(184, 585, U * 1.55, g => {
+  g.translate(102, 52);
+  wash(g, [[45, 8], [61, 8], [64, 531], [46, 520]], PAL.murekkep, .89, 210, 5);
+  wash(g, [[-83, 1], [-64, -24], [5, -40], [46, -24], [63, 2],
+    [31, 16], [-61, 15]], PAL.murekkep, .96, 100, 7);
+  wash(g, [[-74, 3], [-45, 2], [32, 2], [53, 7], [26, 25], [-53, 23]],
+    PAL.isik, .98, 244, 4);
+  stroke(g, -65, 45, -3, 9, PAL.kagit, .44, 110);
+});
+
+const AMBER = [
+  { x: 1010, y: 158, w: 249, h: 34, seed: 561 },
+  { x: 975, y: 210, w: 350, h: 39, seed: 793 },
+  { x: 986, y: 271, w: 287, h: 39, seed: 519 },
+].map(mark => ({
+  ...mark, image: surface(mark.w + 37, mark.h + 22, U * 1.45, g =>
+    stroke(g, 6, mark.w, (mark.h + 22) / 2, mark.h, PAL.isik, .97, mark.seed, -2)),
+}));
+
+const KAMERA = [
+  [SC.S01[0], T.kayis, { x: 0, y: 0, z: 1 }],                   // S01-P01
+  [T.kayis, SC.S01[1], { x: 345.6, y: 0, z: 1 }],               // S01-P02
+  [SC.S02[0], T.yaklas, { x: 345.6, y: 0, z: 1 }],               // S02-P01
+  [T.yaklas, T.durak, { x: 810, y: 100, z: 1.45 }],              // S02-P02
+  [T.durak, T.geri, { x: 810, y: 100, z: 1.45 }],                // S02-P03, S03-P01
+  [T.geri, T.sonSabit, { x: 810, y: 20, z: 1.45 * .82 }],        // S03-P02
+  [T.sonSabit, SC.S03[1], { x: 810, y: 20, z: 1.45 * .82 }],     // S03-P03
+];
+function cam(t) {
+  let c = KAMERA[0][2];
+  for (const [a, b, target] of KAMERA) {
+    const k = eio(seg(t, a, b));
+    c = { x: lerp(c.x, target.x, k), y: lerp(c.y, target.y, k), z: lerp(c.z, target.z, k) };
+  }
+  return c;
+}
+function toScreen(p, c, depth = 1) {
+  const s = U * (1 + (c.z - 1) * (.6 + .4 * depth));
+  const par = .25 + .75 * depth;
+  return { x: W / 2 + (p.x - c.x * par) * s, y: H / 2 + (p.y - c.y * par) * s, s };
+}
+function imageAt(image, c, depth, x, y, w, h) {
+  const p = toScreen({ x, y }, c, depth);
+  ctx.drawImage(image, p.x, p.y, w * p.s, h * p.s);
+}
+function drawPlate(image, c, depth) {
+  imageAt(image, c, depth, WORLD.x, WORLD.y, WORLD.w, WORLD.h);
+}
+
+const ox = monotone([[SC.S01[0], -353], [T.damla, -318], [T.kayis, -242],
+  [SC.S01[1], 115], [T.daralma, 290], [T.donus, 512], [T.donusSonu, 672],
+  [T.durak, 687], [SC.S03[0], 727], [T.geri, 775], [T.sonSabit, 787], [SC.S03[1], 789]]);
+const oy = monotone([[SC.S01[0], 170], [T.yatis, 176], [T.kayis, 170], [SC.S01[1], 164],
+  [T.donus, 137], [T.donusSonu, 161], [SC.S03[0], 172], [T.geri, 176], [SC.S03[1], 176]]);
+const bend = monotone([[SC.S01[0], 0], [T.damla, -1], [T.yatis, 13], [T.kisaSessizlik, -2],
+  [T.kayis, 0], [T.daralma, 0], [T.yaklas, -3], [T.donus, 24],
+  [T.donusSonu, 4], [T.durak, 2], [SC.S03[0], 0], [T.sonDamla, 0],
+  [T.sonDamla + .25, 3], [T.sonKontrol, 0], [SC.S03[1], 0]]);
+const boat = t => ({ x: ox(t), y: oy(t) });
+
+const hits = [
+  { t: T.damla, x: -111, y: 294, gain: .61, pitch: 1, big: true },
+  { t: T.suGiris, x: 335, y: 225, gain: .20, pitch: .77 },
+  ...[[4.125, .22], [4.875, .24], [T.daralma, .28], [5.5, .25], [6.125, .33],
+    [T.donus, .43], [6.75, .34], [7.125, .28], [7.5, .23], [8, .16]].map(([t, gain], i) =>
+    ({ t, x: ox(t) + 64 + i * 8, y: oy(t) + 99 + (i % 3) * 5,
+      gain, pitch: .73 + (i % 4) * .09 })),
+  { t: T.sakinSu, x: 955, y: 243, gain: .16, pitch: .8 },
+  { t: SC.S03[0], x: 952, y: 224, gain: .31, pitch: .88 },
+  { t: T.sonDamla, x: 1018, y: 294, gain: .55, pitch: 1, big: true },
+];
+
+const randomRain = mulberry(9476);
+const rain = Array.from({ length: 137 }, () => ({
+  x: lerp(-1300, 2400, randomRain()), phase: randomRain(),
+  life: lerp(.48, 1.22, randomRain()), span: lerp(18, 48, randomRain()),
+  opacity: lerp(.11, .34, randomRain()), depth: lerp(.79, 1.13, randomRain()),
+}));
+
+function rainStreaks(t, c) {
+  ctx.save();
+  ctx.strokeStyle = PAL.kagit;
+  ctx.lineCap = 'round';
+  for (const drop of rain) {
+    const phase = (t / drop.life + drop.phase) % 1;
+    const p = toScreen({ x: drop.x + 63 * phase, y: -690 + 1470 * phase }, c, drop.depth);
+    ctx.globalAlpha = drop.opacity * Math.sin(Math.PI * phase);
+    ctx.lineWidth = 1.6 * p.s;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + drop.span * p.s * .16, p.y + drop.span * p.s);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function closeDrop(hit, t, c) {
+  if (!hit.big || t < hit.t - .25 || t >= hit.t) return;
+  const k = seg(t, hit.t - .25, hit.t);
+  const p = toScreen({ x: hit.x - 20 * (1 - k), y: hit.y - 310 * (1 - k) }, c);
+  ctx.save();
+  ctx.strokeStyle = PAL.kagit;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = .65 * ss(k);
+  ctx.lineWidth = 3.6 * p.s;
+  ctx.beginPath();
+  ctx.moveTo(p.x - 4 * p.s, p.y - 40 * p.s);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  ctx.restore();
+}
+function ripple(hit, t, c) {
+  const span = hit.big ? 1.08 : .57;
+  const dt = t - hit.t;
+  if (dt < 0 || dt >= span) return;
+  const p = toScreen(hit, c);
+  const k = dt / span;
+  ctx.save();
+  ctx.strokeStyle = hit.t >= T.sakinSu ? PAL.isik : PAL.kagit;
+  for (let i = 0; i < 3; i++) {
+    const r = (10 + (hit.big ? 110 : 44) * k) * p.s * (1 - .18 * i);
+    ctx.lineWidth = (3.4 - .83 * i) * p.s;
+    ctx.globalAlpha = (hit.big ? .68 : .32) * (1 - k) / (1 + .35 * i);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r * .30, -.032, .12 + .7 * i, 4.98 + .4 * i);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function glow(t, c) {
+  const reach = ease(t, T.kayis, SC.S01[1]);
+  const arrived = ease(t, SC.S03[0], T.imzaKontrol);
+  const p = toScreen({ x: lerp(1085, 937, arrived), y: 252 }, c);
+  const radius = lerp(329, 499, arrived);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s * .34);
+  const light = ctx.createRadialGradient(0, 0, 7, 0, 0, radius);
+  light.addColorStop(0, PAL.isik);
+  light.addColorStop(.36, PAL.isik);
+  light.addColorStop(1, 'transparent');
+  ctx.fillStyle = light;
+  ctx.globalAlpha = reach * (.25 + .46 * arrived);
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+  for (const [i, mark] of AMBER.entries()) {
+    const amount = ease(t, SC.S03[0] + i * 4 / window.FILM.fps, T.imzaKontrol);
+    const b = toScreen(mark, c);
+    ctx.save();
+    ctx.globalAlpha = reach * (.11 + .77 * amount);
+    ctx.beginPath();
+    ctx.rect(b.x - b.s, b.y - b.s, (4 + mark.w * (.28 + .72 * amount)) * b.s, (mark.h + 24) * b.s);
+    ctx.clip();
+    imageAt(mark.image, c, 1, mark.x, mark.y, mark.w + 37, mark.h + 22);
+    ctx.restore();
+  }
+}
+function drawBoat(t, c) {
+  const p = toScreen(boat(t), c);
+  const rotation = bend(t) * Math.PI / 180;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s);
+  ctx.fillStyle = PAL.golge;
+  for (let i = 0; i < 3; i++) {
+    ctx.globalAlpha = .11;
+    ctx.beginPath();
+    ctx.ellipse(-11, 75 + 3 * i, 210 - 21 * i, 26 - 4 * i, -.03, 0, TAU);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(0, 112);
+  ctx.scale(1, -.26);
+  ctx.rotate(-rotation * .35);
+  ctx.globalAlpha = .14;
+  ctx.drawImage(BOAT, -250, -248, 504, 348);
+  ctx.restore();
+  ctx.rotate(rotation);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(BOAT, -250, -248, 504, 348);
+  ctx.globalAlpha = .5 * ease(t, SC.S03[0], T.imzaKontrol);
+  ctx.fillStyle = PAL.isik;
+  ctx.beginPath();
+  ctx.moveTo(139, -30);
+  ctx.lineTo(226, -60);
+  ctx.lineTo(172, 5);
+  ctx.lineTo(148, 19);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+function current(t, c, force) {
+  ctx.save();
+  ctx.strokeStyle = PAL.hasir;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const phase = (t * (.29 + i * .008) + i * .367) % 1;
+    const x = lerp(160, 840, phase);
+    const y = 224 + i * 6 + 9 * Math.sin(phase * 4 + i);
+    const p = toScreen({ x, y }, c);
+    ctx.globalAlpha = (.12 + force * .34) * Math.sin(Math.PI * phase);
+    ctx.lineWidth = (2 + i % 3) * p.s;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.quadraticCurveTo(p.x + 27 * p.s, p.y - 5 * p.s, p.x + (55 + i * 4) * p.s, p.y - 2 * p.s);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function street(t, c, force) {
+  ctx.drawImage(PAPER, 0, 0, W, H);
+  drawPlate(FAR, c, .38);
+  drawPlate(ROAD, c, 1);
+  imageAt(LAMP, c, 1, 1338, -395, 184, 585);
+  glow(t, c);
+  current(t, c, force);
+  hits.forEach(hit => ripple(hit, t, c));
+  drawBoat(t, c);
+  drawPlate(FRONT, c, 1.10);
+  rainStreaks(t, c);
+  hits.forEach(hit => closeDrop(hit, t, c));
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = .20;
+  ctx.drawImage(PAPER, 0, 0, W, H);
+}
+function S01(t, c) {
+  // S01 — İlk damla
+  street(t, c, .15 + .22 * prog('S01', t));
+}
+function S02(t, c) {
+  // S02 — Dar akıntı
+  const s = local('S02', t);
+  const force = .37 + .63 * ease(s, 0, T.donus - SC.S02[0]);
+  street(t, c, lerp(force, .12, ease(t, T.donusSonu, T.durak)));
+}
+function S03(t, c) {
+  // S03 — Işığın altında
+  street(t, c, lerp(.12, .04, prog('S03', t)));
+}
+const DRAW = { S01, S02, S03 };
+const TRANSITIONS = [
+  { from: 'S01', to: 'S02', a: T.firca1, b: SC.S01[1] },
+  { from: 'S02', to: 'S03', a: T.firca2, b: SC.S02[1] },
+];
+
+const YAZILAR = [];
+window.TEXTS = () => YAZILAR.slice();
+
+window.render = t => {
+  t = clamp(t, SC.S01[0], window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  const c = cam(t);
+  const tr = TRANSITIONS.find(scene => t >= scene.a && t < scene.b);
+  const active = window.SCENES.find(s => t >= s.t0 && t < s.t1)?.id ?? 'S03';
+  ctx.save();
+  DRAW[tr?.to ?? active](t, c);
+  ctx.restore();
+  if (tr) {
+    const x = lerp(W + 45 * U, -45 * U, ease(t, tr.a, tr.b));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let row = 0; row <= 14; row++) {
+      const y = H * row / 14;
+      ctx.lineTo(x + Math.sin(row * 1.4) * 29 * U, y);
+    }
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    DRAW[tr.from](t, c);
+    ctx.restore();
+  }
+};
+
+window.EV = [
+  { t: SC.S01[0], type: 'amb:yagmur', d: T.kisaSessizlik, fade: .18, gain: .43 },
+  { t: T.kayis, type: 'amb:yagmur', d: T.durak - T.kayis, fade: .33, gain: .48 },
+  { t: SC.S03[0], type: 'amb:yagmur', d: SC.S03[1] - SC.S03[0], fade: .58, gain: .27 },
+  ...hits.map(hit => ({
+    t: hit.t, type: 'damla', gain: hit.gain, pitch: hit.pitch,
+    pan: clamp((toScreen(hit, cam(hit.t)).x / W - .5) * 2, -1, 1),
+  })),
+].sort((a, b) => a.t - b.t);
+window.MUSIC = [];
+window.MIX = { ambiyans: 1, efekt: 1, oda: 0 };
+
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
