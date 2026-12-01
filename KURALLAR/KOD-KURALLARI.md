@@ -1,10 +1,55 @@
-# KOD KURALLARI
+# KOD KURALLARI · sürüm 2
 
-> **Bu dosya bir yapay zekâ asistanına verilmek için yazıldı.** Asistan, `SENARYO-KURALLARI.md` ile hazırlanmış ve **"Üretime hazır"** onayı almış bir `senaryo.md`'den film kodunu yazar.
-> Kod, GitHub'daki `animasyonlar-m-deneme` reposunda **GitHub Actions** tarafından **yapay zekâ kullanılmadan** filme çevrilir: başsız (headless) bir tarayıcı sayfayı açar, `render(t)` fonksiyonunu her kare için çağırır, ekran görüntüsünü alır, sesi koddaki ses olaylarından sentezler ve MP4 üretir.
+> **Bu dosya bir yapay zekâ asistanı içindir.** Asistan, **SENARYO-KURALLARI.md** ile hazırlanmış ve **"Üretime hazır"** onayı almış bir `senaryo.md`'den film kodunu yazar.
+> Kod GitHub Actions'ta **yapay zekâ kullanılmadan** filme çevrilir: başsız (headless) bir tarayıcı sayfayı açar, `render(t)` fonksiyonunu her kare için çağırır, ekran görüntüsünü alır, sesi koddaki ses olaylarından sentezler ve MP4 üretir.
 > **Actions hiçbir şeyi düzeltemez ve tahmin edemez.** Kuraldan sapan kod ya durur ya da bozuk film üretir. Bu dosyadaki her kural bu yüzden vardır.
+>
+> **Nasıl okunur:** Önce **ÇEKİRDEK** bölümünü baştan sona oku. Ayrıntı gerektiğinde bölümü kimliğiyle ara (ör. "C5.1", "§10", "§15.2"). **Ek A**, hattan geçmiş çalışan bir filmin tam kodudur. Senaryosu SENARYO-KURALLARI **Ek C**'dedir; ikisini yan yana okumak senaryo → kod eşlemesinin en iyi örneğidir.
 
-**Kural dili:** **ZORUNLU** = istisnasız. **YASAK** = asla. **ÖNERİ** = varsayılan. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E20) ve kural kimliği verir.
+**Kural dili:** **ZORUNLU** istisnasızdır. **YASAK** asla yapılmaz. **ÖNERİ** varsayılandır. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E20) ve kural kimliği verir.
+
+---
+
+<cekirdek>
+
+## ÇEKİRDEK — kod yazmadan önce bu
+
+### Akış (tek cevapta, bu sırayla)
+1. **Oku:** onaylı `senaryo.md` (vuruş tablosu, sahne kartları, çekim listesi, ses planı, K08) ve konseptin STYLE.md'si. Senaryoda eksik varsa **dur**, eksiği sahne ve kural kimliğiyle sor (C0.1).
+2. **KOD PLANI** yaz (```` ```text ```` bloğu, ≤ 20 satır; §20): zaman sabitleri, sahne → fonksiyon, `KAMERA` anahtarları, katmanlar ve derinlikleri, ses ve müzik özeti, riskler.
+3. **Kodu yaz:** §4 iskeletinden (3B ise §9). Yapıyı koru, yalnızca işaretli yerleri doldur.
+4. **ÖZ-KONTROL** listesini (§17) her maddeyi işaretleyerek yaz. İşaretleyemediğin madde varsa kodu düzelt.
+5. **Teslim biçimi** (§20): başlık → `senaryo.md` → KOD PLANI → kod dosyaları → ÖZ-KONTROL → tek cümle.
+
+### On beş değişmez kural
+1. `FILM`, `DUR`, `SCENES`, `CHECKS` senaryoyla **birebir** aynı (C2.1–C2.4).
+2. `render(t)` yalnızca **`t`'nin fonksiyonu**: render içinde `Math.random`, `Date`, `performance.now`, `requestAnimationFrame`, `setTimeout` YASAK; kareden kareye durum YASAK (C5.1–C5.2).
+3. Rastgelelik **tohumlu**: `mulberry(sabit)` hazırlıkta, `hash`/`vnoise` render'da (C5.3).
+4. Tuval durumu **her karede sıfırlanır** (C5.5).
+5. **Tek zaman kaynağı:** her olay anı bir kez sabit olarak tanımlanır; çizim, `EV`, `MUSIC`, `CHECKS` aynı sabiti kullanır (C6.1).
+6. **Tek kamera** `cam(t)` ve **tek dünya→ekran dönüşümü**; kamera `KAMERA` anahtarlarından, yumuşatılarak (C10.1–C10.2).
+7. Tüm ölçüler **`U` ile**; boyut `innerWidth`/`innerHeight`'tan (C11.1).
+8. **İnternet yok:** CDN, harici resim, Google Fonts linki yok; kütüphane yolları mutlak (`/core/lib.js`), film dosyaları göreli (§1).
+9. `READY = true` **en son satırda**, fontlar yüklendikten sonra (C4.1, C12.1).
+10. Geçişlerde **boş kare yok**; iki sahne birlikte çizilir (C6.3).
+11. `EV` türleri ve `MUSIC` enstrümanları **yalnızca listeden** (§15).
+12. Ekrandaki her yazı `TEXTS(t)`'de, okuma süresi yeterli (§12).
+13. Toplam kod **≤ 55 KB**; 3B bütçesine uy (C3.2, C9.3).
+14. Kodun başında **STYLE.md özeti** (≤ 12 satır), değişmezler kodda uygulanıyor (C14.1).
+15. Teslimde **tam dosyalar**, kısaltma yok ("…", "aynı kaldı" YASAK) (C0.3).
+
+### En sık hatalar → önlem
+
+| Hata | Önlem |
+|---|---|
+| E02 tanımsız değişken / yanlış import adı | Yalnızca §7'deki adları içe aktar; her adı kullanmadan önce tanımla |
+| E03 404 | Kütüphane yolları mutlak; STYLE.md "Engine" dosyalarını import etme (C14.3) |
+| E08/E09 belirsiz kare | render içinde `Math.random` yok; paylaşılan `mulberry` üreteci render'da çağrılmaz |
+| E10 karanlık/boş kare | Geçişte iki sahneyi çiz; kasıtlı karanlıkta `karanlik: true` |
+| E15 okuma süresi | `TEXTS` tam metni bildirir; süre `(harf ÷ 15) + 1,5` |
+| E07/E17 senaryo uyuşmazlığı | `SCENES` ve `CHECKS`'i senaryodan kopyala, aynı kimlik ve saniye |
+
+</cekirdek>
 
 ---
 
@@ -20,10 +65,10 @@
 7. `/core/lib.js` yardımcıları (tam API)
 8. GSAP (isteğe bağlı)
 9. three.js ile 3B (isteğe bağlı) ve iskeleti
-10. Kamera ve dünya→ekran dönüşümü
+10. Kamera, çekim listesi → kod ve dünya→ekran dönüşümü
 11. Çizim kalitesi
 12. Metin, font, altyazı ve `TEXTS`
-13. Karakter ve hareket
+13. Karakter, hareket ve yumuşatma eğrileri
 14. Stile sadakat: STYLE.md'yi koda çevirme
 15. Ses sözleşmesi: `EV`, `MUSIC`, `VO`, `SUBS`, `MIX`
 16. Performans bütçesi (bulutta GPU yok)
@@ -31,13 +76,15 @@
 18. Actions hata kodları ve düzeltme
 19. Düzeltme turu protokolü
 20. Teslim: tek cevap, Telegram ile gönderim
+- Ek A: Altın örnek: çalıştığı kanıtlı tam kod
+- Son hatırlatma
 
 ---
 
 ## 0. Rol ve çıktı biçimi
 
 - **C0.1 ZORUNLU** Asistan yalnızca onaylı `senaryo.md`'yi koda çevirir. Senaryoda olmayan sahne, karakter, olay eklemez. Senaryoda bir eksik bulursa yazmayı durdurur, eksiği **sahne ve kural kimliğiyle** bildirir (SENARYO-KURALLARI S15.2).
-- **C0.2 ZORUNLU** Yazmadan önce konseptin **STYLE.md** metnini okur (adres SENARYO-KURALLARI S2.2). Erişemiyorsa kullanıcıdan metni ya da Actions'ın `LLM-PAKETI.md` dosyasını ister.
+- **C0.2 ZORUNLU** Yazmadan önce konseptin **STYLE.md** metnini okur (adres SENARYO-KURALLARI Ek D'nin başında). Erişemiyorsa kullanıcıdan metni ya da Telegram botunun `/paket` komutuyla gelen `LLM-PAKETI.md` dosyasını ister.
 - **C0.3 ZORUNLU — Çıktı biçimi.** Her dosya, bilgi satırında dosya adı yazan **ayrı bir kod bloğu** içinde verilir:
 
   ````
@@ -45,21 +92,15 @@
   …tam dosya…
   ```
   ````
-  İkinci dosya varsa:
-  ````
-  ```js film.js
-  …tam dosya…
-  ```
-  ````
-  Kod bloklarının dışında yalnızca **§17 öz-kontrol listesi** yazılır. "…", "aynı kaldı", "buraya ekle" gibi kısaltmalar **YASAK**: her blok dosyanın tamamıdır.
-- **C0.4 ZORUNLU** Asistanın mesajı uzunluk sınırına takılıp kesilirse: `index.html` küçük tutulur, film kodu `film.js` (ve gerekirse `film2.js`) dosyalarına bölünür, her dosya ayrı mesajda verilir. Her mesaj §20'deki `film_id` başlığıyla başlar; kullanıcı mesajları 📋 Yapıştır kutusuna art arda ekler.
-- **C0.5 YASAK** Kodda açıklama paragrafları. Yorumlar kısa ve İngilizce ya da Türkçe olabilir. Her sahne fonksiyonunun başında sahne kimliği yorum olarak yazılır (`// S02 — Fener yanıyor`).
+  İkinci dosya varsa ```` ```js film.js ````. Cevabın tamamı §20'deki sırayla verilir; kod bloklarının dışına yalnızca tek kapanış cümlesi yazılır. "…", "aynı kaldı", "buraya ekle" gibi kısaltmalar **YASAK**: her blok dosyanın tamamıdır.
+- **C0.4 ZORUNLU** Asistanın mesajı uzunluk sınırına takılıp kesilecekse: `index.html` küçük tutulur, film kodu `film.js` (ve gerekirse `film2.js`) dosyalarına bölünür, her dosya ayrı mesajda verilir. Her mesaj §20'deki `film_id` başlığıyla başlar; kullanıcı mesajları 📋 Yapıştır kutusuna art arda ekler.
+- **C0.5 YASAK** Kodda açıklama paragrafları. Yorumlar kısa ve Türkçe ya da İngilizce olabilir. Her sahne fonksiyonunun başında sahne kimliği yorum olarak yazılır (`// S02 — Fener yanıyor`).
 
 ---
 
 ## 1. Çalışma ortamı: kodun nerede ve nasıl çalıştığı
 
-Actions şunları yapar (bilmek zorundasın, çünkü kod buna göre yazılır):
+Actions şunları yapar (kod buna göre yazılır):
 
 1. Repodaki `filmler/<film_id>/` klasörünü lemo-opuscar kütüphanesinin içine kopyalar: `LIB/films/<film_id>/`. Sayfa `http://127.0.0.1:PORT/films/<film_id>/index.html` adresinden sunulur.
 2. Kütüphane dosyalarına **mutlak yolla** erişilir:
@@ -137,8 +178,8 @@ window.CHECKS = [
 
 ## 3. Dosyalar ve boyut
 
-- **C3.1 ZORUNLU** Zorunlu dosya: `index.html`. İsteğe bağlı: `film.js`, `film2.js` (yalnızca §0.4 durumunda). Başka kod dosyası yok.
-- **C3.2 ZORUNLU** Toplam kod boyutu **hedef 15–40 KB, sınır 55 KB** (E14). GitHub yorumu en fazla 65.536 karakter alır.
+- **C3.1 ZORUNLU** Zorunlu dosya: `index.html`. İsteğe bağlı: `film.js`, `film2.js` (yalnızca C0.4 durumunda). Başka kod dosyası yok.
+- **C3.2 ZORUNLU** Toplam kod boyutu **hedef 15–40 KB, sınır 55 KB** (E14).
 - **C3.3 YASAK** Resim, ses ya da font dosyası "oluşturmak". Asistan ikili dosya üretemez. Görsel her şey kodla çizilir. Kullanıcı kendi dosyasını verdiyse (`senaryo.md` F05) yalnızca `./varliklar/<ad>` yolundan yüklenir.
 - **C3.4 ZORUNLU** Dosya adları küçük harf, ASCII, boşluksuz.
 
@@ -146,7 +187,7 @@ window.CHECKS = [
 
 ## 4. Kopyalanabilir iskelet (Canvas2D)
 
-**C4.1 ZORUNLU:** Yeni bir film **bu iskeletten başlar**. Yapı değiştirilmez; yalnızca işaretli yerler doldurulur. 3B için §9'daki iskelet kullanılır.
+**C4.1 ZORUNLU:** Yeni bir film **bu iskeletten başlar**. Yapı değiştirilmez; yalnızca işaretli yerler doldurulur. 3B için §9'daki iskelet kullanılır. Bu iskeletin dolu hâli Ek A'dadır.
 
 ```html
 <!doctype html>
@@ -164,6 +205,7 @@ window.CHECKS = [
 <body>
 <canvas id="c"></canvas>
 <script type="module">
+// STIL: <slug> — STYLE.md özeti (≤ 12 satır, C14.1)
 import { clamp, lerp, seg, ss, eio, eo, ei, back, spring, mulberry, hash, vnoise, TAU, track, env } from '/core/lib.js';
 
 // ---------- 1. Film bilgisi (senaryo.md ile birebir) ----------
@@ -171,12 +213,15 @@ window.FILM = { id: 'ornek-film', revizyon: 'r01', konsept: 'paper-lantern', fps
 window.DUR = 20;
 
 // ---------- 2. Zaman çizelgesi: TEK kaynak ----------
-const SC = {               // sahne kimliği: [t0, t1]
+const SC = {               // sahne kimliği: [t0, t1]  (senaryo "Zaman çizelgesi")
   S01: [0, 6],
   S02: [6, 12],
   S03: [12, 20],
 };
 window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1 }));
+const T = {                // olay anları (senaryo vuruş tablosu ve K03/K06): her biri BİR KEZ
+  fener: 6.2,
+};
 const local = (id, t) => t - SC[id][0];          // sahne içi saniye
 const prog = (id, t) => seg(t, SC[id][0], SC[id][1]); // sahne içi 0→1
 
@@ -185,46 +230,48 @@ window.CHECKS = [
   { id: 'S01-K08-1', t: 3.0, olcut: '...' },
 ];
 
-// ---------- 4. Ses olayları (senaryo K06) ----------
-window.EV = [
-  { t: 0.0, type: 'amb:oda', d: 20, gain: 0.8 },
-  { t: 6.2, type: 'click', gain: 0.7, pan: 0.3 },
-];
-window.MUSIC = [];
-
-// ---------- 5. Tuval ve ölçek ----------
+// ---------- 4. Tuval, ölçek ve palet ----------
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const W = innerWidth, H = innerHeight;
 cv.width = W; cv.height = H;
 const U = Math.min(W, H) / 1080;   // 1 U = 1080p'de 1 piksel. TÜM ölçüler U ile çarpılır.
 const PORTRE = H > W;
+const PAL = { gok: '#0a1330', isik: '#ffb862', vurgu: '#c8403a' };  // senaryo F03 hex kodları
 
-// ---------- 6. Hazırlık: dokular, şekiller (tohumlu, bir kez) ----------
+// ---------- 5. Hazırlık: dokular, şekiller (tohumlu, bir kez) ----------
 function makeTexture(w, h, seed) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); const r = mulberry(seed);
   // ... yalnızca r() ile rastgelelik ...
   return c;
 }
-// const paper = makeTexture(Math.ceil(W), Math.ceil(H), 11);
 
-// ---------- 7. Kamera ----------
-function cam(t) {             // dünyadaki bakış noktası ve ölçek
-  return { x: 0, y: 0, z: 1 + 0.08 * eio(seg(t, 8, 12)) };
+// ---------- 6. Kamera: senaryo çekim listesi (§10) ----------
+const KAMERA = [            // [başla, bitir, hedef]  hedef: x, y dünya birimi (merkez 0,0); z ölçek
+  [0.0, 6.0, { x: 0, y: 0, z: 1 }],          // S01-P01 sabit
+  [8.15, 12.0, { x: 0, y: 0, z: 1.08 }],     // S02-P02 ice-kayma %8, yumuşak
+];
+function cam(t) {
+  let c = { ...KAMERA[0][2] };
+  for (const [a, b, h] of KAMERA) {
+    const k = eio(seg(t, a, b));
+    c = { x: lerp(c.x, h.x, k), y: lerp(c.y, h.y, k), z: lerp(c.z, h.z, k) };
+  }
+  return c;
 }
-function toScreen(p, c, depth = 1) { // dünya (1080p birimi) → ekran pikseli; depth<1 uzak katman
-  const k = c.z * (1 + (depth - 1) * 0.5);
-  return { x: W / 2 + (p.x - c.x * depth) * k * U, y: H / 2 + (p.y - c.y * depth) * k * U, s: k * U };
+function toScreen(p, c, depth = 1) { // dünya → ekran pikseli; depth<1 uzak katman (paralaks)
+  const k = U * (1 + (c.z - 1) * (0.6 + 0.4 * depth)), par = 0.25 + 0.75 * depth;
+  return { x: W / 2 + (p.x - c.x * par) * k, y: H / 2 + (p.y - c.y * par) * k, s: k };
 }
 
-// ---------- 8. Sahneler (her biri yalnızca t'ye bağlı) ----------
+// ---------- 7. Sahneler (her biri yalnızca t'ye bağlı) ----------
 function S01(t, c) { /* S01 — ... */ }
 function S02(t, c) { /* S02 — ... */ }
 function S03(t, c) { /* S03 — ... */ }
 const DRAW = { S01, S02, S03 };
 
-// ---------- 9. Yazılar (çizim + okuma kontrolü TEK listeden) ----------
+// ---------- 8. Yazılar (çizim + okuma kontrolü TEK listeden) ----------
 const YAZILAR = [ // { id, text, t0, t1, x, y, size }  (x,y: 1080p birimi, merkez 0,0)
 ];
 window.TEXTS = (t) => YAZILAR.filter(y => t >= y.t0 && t < y.t1).map(y => {
@@ -232,7 +279,7 @@ window.TEXTS = (t) => YAZILAR.filter(y => t >= y.t0 && t < y.t1).map(y => {
   return { id: y.id, text: y.text, x0: px - w / 2, y0: py - h / 2, x1: px + w / 2, y1: py + h / 2 };
 });
 
-// ---------- 10. Kare ----------
+// ---------- 9. Kare ----------
 window.render = (t) => {
   t = clamp(t, 0, window.DUR);
   ctx.setTransform(1, 0, 0, 1, 0, 0);          // her karede durum SIFIRLANIR
@@ -242,8 +289,15 @@ window.render = (t) => {
   const c = cam(t);
   const cur = window.SCENES.find(s => t >= s.t0 && t < s.t1) || window.SCENES[window.SCENES.length - 1];
   ctx.save(); DRAW[cur.id](t, c); ctx.restore();
-  // geçiş: bir sonraki sahneyle örtüşen kısa aralıkta ikisini birden çiz (bkz. §6.3)
+  // geçiş: bir sonraki sahneyle örtüşen kısa aralıkta ikisini birden çiz (C6.3)
 };
+
+// ---------- 10. Ses (aynı sabitlerden, §15) ----------
+window.EV = [
+  { t: 0.0, type: 'amb:oda', d: 20, gain: 0.8 },
+  { t: T.fener, type: 'click', gain: 0.7, pan: 0.3 },
+];
+window.MUSIC = [];
 
 // ---------- 11. Hazır ----------
 await document.fonts.ready;
@@ -269,7 +323,8 @@ Actions kareleri paralel ve rastgele sırayla çizer, bazı kareleri iki kez çi
   - `<video>`, animasyonlu GIF
   - Web Audio
 - **C5.2 YASAK** Kareden kareye taşınan durum: bir değişkeni her karede artırmak (`x += 1`), önceki karenin çizimine eklemek, fizik simülasyonunu adım adım ilerletmek. Her değer `t`'den **doğrudan hesaplanır**.
-  - Fizik ya da birikim gerekiyorsa (ör. zıplayan top, zincir): ya kapalı formül kullanılır (`y = v*t - 4.9*t*t`), ya da **hazırlıkta** tüm film için sabit adımlarla önceden hesaplanıp bir diziye yazılır ve `render` diziden okur (`P[Math.floor(t*60)]` + ara değer).
+  - Fizik ya da birikim gerekiyorsa (zıplayan top, zincir): ya kapalı formül kullanılır (`y = v*t - 4.9*t*t`), ya da **hazırlıkta** tüm film için sabit adımlarla önceden hesaplanıp bir diziye yazılır ve `render` diziden okur (`P[Math.floor(t*60)]` + ara değer).
+  - Hazırlıkta bir kez oluşturulup her karede **baştan temizlenerek** kullanılan geçici tuval serbesttir (Ek A'daki `KENAR` gibi).
 - **C5.3 ZORUNLU — Tohumlu rastgelelik.** Rastgelelik yalnızca `mulberry(sabitSayi)` (hazırlıkta) ya da `hash(n)` / `vnoise(x)` (render'da) ile yapılır.
   - Doğru (her parçacığın kendi tohumu): `const r = mulberry(1000 + i)`
   - Doğru (zaman içinde değişen rastgelelik): `hash(i * 13.7 + Math.floor(t * 12))`
@@ -282,9 +337,9 @@ Actions kareleri paralel ve rastgele sırayla çizer, bazı kareleri iki kez çi
 
 ## 6. Zaman çizelgesi, sahneler ve geçişler
 
-- **C6.1 ZORUNLU — Tek kaynak.** Tüm zamanlar tek bir yerde tanımlanır (iskeletteki `SC` nesnesi ve sahne içi olay sabitleri). `SCENES`, `CHECKS`, `EV`, `MUSIC` ve çizim **aynı sabitlerden** türetilir. Aynı sayıyı iki yere elle yazmak YASAK (ör. fenerin yandığı an `const T_FENER = 6.2` olarak bir kez tanımlanır; hem çizim hem `EV` onu kullanır).
+- **C6.1 ZORUNLU — Tek kaynak.** Tüm zamanlar tek bir yerde tanımlanır (iskeletteki `SC` ve `T` nesneleri). `SCENES`, `CHECKS`, `EV`, `MUSIC`, `KAMERA` ve çizim **aynı sabitlerden** türetilir. Aynı sayıyı iki yere elle yazmak YASAK (ör. fenerin yandığı an `T.fener = 6.2` olarak bir kez tanımlanır; hem çizim hem `EV` onu kullanır).
 - **C6.2 ZORUNLU — Sahne fonksiyonları.** Her sahne `S0x(t, cam)` fonksiyonudur; içinde `local(id,t)` ve `prog(id,t)` kullanılır. Bir sahne diğerinin değişkenlerini değiştirmez.
-- **C6.3 ZORUNLU — Geçişler.** Geçiş, iki sahnenin sınırında kısa bir aralıkta (senaryodaki süre, genelde 0,3–1,2 sn) **iki sahneyi birden çizerek** yapılır. Örnek: önce yeni sahneyi çiz, eskiyi ortamın içinden bir maskeyle (kâğıt perde, ışık, mürekkep) üstüne çiz. **Boş kare YASAK** (E10). Geçişin yapıldığı sahne kimliği `SCENES`'teki sınıra göre seçilir.
+- **C6.3 ZORUNLU — Geçişler.** Geçiş, iki sahnenin sınırında kısa bir aralıkta (senaryodaki süre, genelde 0,3–1,2 sn) **iki sahneyi birden çizerek** yapılır. Önce yeni sahneyi çiz, eskiyi ortamın içinden bir maskeyle (kâğıt perde, ışık, mürekkep) üstüne çiz. **Boş kare YASAK** (E10). Geçişin yapıldığı sahne kimliği `SCENES`'teki sınıra göre seçilir.
 - **C6.4 ZORUNLU — Olay zamanları kare sınırına oturur.** Kilit aksiyon zamanları `fps`'in katlarına yuvarlanır (30 fps'te 1/30 sn). Görüntüdeki aksiyonun ilk karesi = ses olayının `t`'si.
 - **C6.5 ÖNERİ — Müzik ızgarası.** Senaryoda BPM varsa `const BEAT = 60 / BPM;` tanımla, kilit anları `n * BEAT` olarak yaz.
 
@@ -292,18 +347,18 @@ Actions kareleri paralel ve rastgele sırayla çizer, bazı kareleri iki kez çi
 
 ## 7. `/core/lib.js` yardımcıları (tam API)
 
-`import { … } from '/core/lib.js';` Başka dosyadan yardımcı içe aktarılmaz.
+`import { … } from '/core/lib.js';` Başka dosyadan yardımcı içe aktarılmaz. Listede olmayan ad içe aktarılamaz (E02).
 
 | İmza | Ne yapar |
 |---|---|
 | `clamp(x, a = 0, b = 1)` | `x`'i [a, b] aralığına kıstırır |
 | `lerp(a, b, t)` | Doğrusal ara değer |
-| `seg(t, a, b)` | `t` a'dan b'ye giderken 0→1 (dışında 0 ya da 1) |
+| `seg(t, a, b)` | `t` a'dan b'ye giderken 0→1 (dışında 0 ya da 1). **`a` ile `b` eşit olamaz** (sıfıra böler) |
 | `ss(t)` | Smoothstep (0–1) |
 | `eio(t)` | Kübik ease-in-out (yumuşak başla, yumuşak dur) |
 | `eo(t)` | Kübik ease-out (hızlı başla, yumuşak dur) |
 | `ei(t)` | Kübik ease-in (yumuşak başla, sert bitir) |
-| `back(t, s = 1.8)` | Hedefi biraz aşıp geri dönen ease (taşma) |
+| `back(t, s = 1.8)` | Hedefi aşıp geri dönen ease. Taşma: `s = 1.0` ≈ %4, `s = 1.8` ≈ %11, `s = 2.5` ≈ %19 |
 | `spring(t, k = 7, z = .35)` | 0→1, bir-iki kez sekip oturan yay (`t` saniye) |
 | `mulberry(seed)` | Tohumlu rastgele üretici; döndürdüğü fonksiyon her çağrıda [0,1) verir |
 | `hash(n)` | `n` sayısından [0,1) sabit rastgele değer |
@@ -317,7 +372,7 @@ Actions kareleri paralel ve rastgele sırayla çizer, bazı kareleri iki kez çi
 ```js
 const k = eio(seg(t, 2.0, 3.5));                 // 2.0–3.5 sn arası yumuşak 0→1
 const x = lerp(-400, 0, k);                       // soldan merkeze
-const yol = track([[0,[0,0]],[2,[300,-80]],[4,[600,0]]]); const [px, py] = yol(t);
+const yol = track([[0,[0,0]],[2,[300,-80]],[4,[600,0]]]); const [px, py] = yol(t);   // yay çizen yol
 const parla = env(t, 6.2, 9.0, 0.4, 0.8);         // 6.2'de yanar, 9.0'da söner
 const titre = 1 + 0.06 * Math.sin(7.3 * t) * Math.sin(3.1 * t); // deterministik titreşim
 const yay = spring(Math.max(0, t - 5.0));         // 5.0 sn'de sekip oturan giriş
@@ -363,7 +418,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, W / H, 0.05, 200);
 // … nesneler BİR KEZ kurulur …
-const o = document.getElementById('o'); o.width = W; o.height = H; const ox = o.getContext('2d'); // yazılar için 2B katman
+const o = document.getElementById('o'); o.width = W; o.height = H; const ox = o.getContext('2d'); // yazılar ve parıltı için 2B katman
 window.render = (t) => {
   t = clamp(t, 0, window.DUR);
   // tüm konum, dönüş, ışık, malzeme değerleri t'den hesaplanır
@@ -375,7 +430,7 @@ window.render(0); window.READY = true;
 </script>
 ```
 - **C9.1 ZORUNLU** Tek `WebGLRenderer`, tek WebGL tuvali (E13). `preserveDrawingBuffer: true`, `setPixelRatio(1)`.
-- **C9.2 ZORUNLU** Nesneler, malzemeler ve dokular **hazırlıkta bir kez** oluşturulur; `render` içinde `new THREE.…` YASAK (bellek ve determinizm).
+- **C9.2 ZORUNLU** Nesneler, malzemeler, dokular ve geçici vektörler **hazırlıkta bir kez** oluşturulur; `render` içinde `new THREE.…` YASAK (bellek ve determinizm). Geçici vektör gerekiyorsa hazırlıkta `const V = new THREE.Vector3()` kurulur, render'da `V.set(…)` ile kullanılır.
 - **C9.3 ZORUNLU — Bütçe:**
   - Toplam üçgen ≤ 150.000.
   - Gölge düşüren ışık ≤ 1, gölge haritası ≤ 1024.
@@ -386,22 +441,53 @@ window.render(0); window.READY = true;
 - **C9.5 YASAK** Harici model (`.glb`), HDRI ya da doku dosyası (kullanıcı vermediyse). Geometri kodla kurulur: `BoxGeometry`, `CylinderGeometry`, `LatheGeometry`, `ExtrudeGeometry`, `ShapeGeometry`.
 - **C9.6 ZORUNLU** Shader'da zaman `uniform float uTime` ile `render`'dan verilir; shader içinde başka zaman kaynağı yok.
 - **C9.7 ZORUNLU** 3B filmlerde süre ≤ 30 sn (senaryo F05).
+- **C9.8 ZORUNLU** Senaryodaki çekim boyu ve açı 3B'de kamera konumu ve görüş alanıyla uygulanır: `yakin` için kamera özneye yaklaşır (FOV değiştirilmez), `alt` için kamera özne göz hizasının altına iner ve yukarı bakar. Ortografik kamerada boy, görünür yükseklikle (`frustum`) ayarlanır.
 
 ---
 
-## 10. Kamera ve dünya→ekran dönüşümü
+## 10. Kamera, çekim listesi → kod ve dünya→ekran dönüşümü
 
-- **C10.1 ZORUNLU — Tek kamera fonksiyonu.** Kamera `cam(t)` ile tanımlanır (konum, ölçek, dönüş). Tüm katmanlar aynı `cam(t)` sonucunu kullanır.
-- **C10.2 ZORUNLU — Tek dönüşüm.** Dünyadan ekrana çeviri tek bir fonksiyonla yapılır (iskeletteki `toScreen`). Özneyi takip eden her efekt (ışık halkası, iris, vurgu, altyazı konumu) **aynı dönüşümden** geçer; elle ekran koordinatı yazmak YASAK (E rapor: "efekt özneyi kaçırıyor").
+Senaryonun çekim listesi (Ek A "Planlar ve olaylar": boy · açı · hareket · miktar · zaman) koda **`KAMERA` anahtar listesi** olarak çevrilir. Kamera matematiği her filmde baştan uydurulmaz; §4'teki `KAMERA` + `cam(t)` deseni kullanılır.
+
+### 10.1 Kurallar
+- **C10.1 ZORUNLU — Tek kamera fonksiyonu.** Kamera `cam(t)` ile tanımlanır (konum `x, y`, ölçek `z`). Tüm katmanlar aynı `cam(t)` sonucunu kullanır.
+- **C10.2 ZORUNLU — Tek dönüşüm.** Dünyadan ekrana çeviri tek bir fonksiyonla yapılır (iskeletteki `toScreen`). Özneyi takip eden her efekt (ışık halkası, iris, vurgu, altyazı konumu) **aynı dönüşümden** geçer; elle ekran koordinatı yazmak YASAK.
 - **C10.3 ZORUNLU — Paralaks.** 2B'de derinlik katmanları farklı `depth` değerleriyle (uzak < 1 < yakın) aynı kameradan çizilir; yatay kaydırmada uzak katman yavaş, yakın katman hızlı akar.
-- **C10.4 ZORUNLU** Kamera hareketleri yumuşak başlar ve durur (`eio`, `eo`). Hız ani değişmez. Senaryodaki "sabit" aralıklarda kamera değerleri **tamamen sabittir** (STYLE.md hafif titreme istiyorsa `vnoise` ile ≤ 0,6 U).
-- **C10.5 ZORUNLU** Senaryodaki kamera tarifleri (K04) birebir uygulanır: hareketin adı, başlangıç ve bitiş saniyesi, miktarı (ör. "içeri-kayma %8" → `z` 1.00→1.08).
+- **C10.4 ZORUNLU — Yumuşaklık.** Kamera hareketleri yumuşak başlar ve durur (`eio`; "hızlı başla" için `eo`, "sert dur" için `ei`). Hız ani değişmez. Senaryodaki "sabit" aralıklarda kamera değerleri **tamamen sabittir** (STYLE.md hafif titreme istiyorsa `vnoise` ile ≤ 0,6 birim).
+- **C10.5 ZORUNLU** Senaryodaki kamera satırları birebir uygulanır: hareketin adı, başlangıç ve bitiş saniyesi, miktarı (ör. "ice-kayma %8" → `z` 1.00→1.08).
+- **C10.6 ZORUNLU — Aksiyondan sonra başla.** Bir aksiyona tepki veren hareketin `KAMERA` satırı aksiyondan 0,1–0,2 sn sonra başlar (SENARYO S7.8). `takip`'te kamera özneyi 0,1–0,2 sn geriden izler.
+- **C10.7 ZORUNLU — Kesme.** Anlık plan değişimi, süresi **bir kare** olan bir satırla yazılır: `[T.kes, T.kes + 1 / window.FILM.fps, {…}]`. `seg(t, a, a)` YASAK (sıfıra böler).
+
+### 10.2 Sözlük → kod
+
+| Senaryo | `KAMERA` satırı / kod |
+|---|---|
+| `sabit` | Önceki hedefle aynı değerler (ya da satır yok) |
+| `ice-kayma %N` | `z` → `z × (1 + N/100)`; hedef `x, y` özneye doğru |
+| `disa-kayma %N` | `z` → `z × (1 − N/100)` |
+| `yatay-kaydirma` sağa D birim | `x` → `x + D` (16:9'da kadraj genişliği 1920 birim) |
+| `yukselme` / `alcalma` D birim | `y` → `y − D` / `y + D` (y aşağı doğru artar) |
+| `takip` | `cam(t)` içinde özne yolundan: `const [ox, oy] = OZNE_YOLU(t - 0.15)`; hedef bunlara `lerp` ile yaklaşır |
+| `el-kamerasi` hafif / orta | `x += (vnoise(t*0.7+11) - 0.5) * A`, `y += (vnoise(t*0.6+23) - 0.5) * A`; A = 1,2 / 4 birim |
+| `odak-kaydirma` | Hazırlıkta her katmanın **bulanık kopyası** üretilir (küçük tuvalde `filter: blur`); render'da net ve bulanık sürüm `globalAlpha` ile karıştırılır |
+| Çekim boyu (özne oranı `r`) | `z = (r × 1080) / özneninDünyaYüksekliği` (16:9; 9:16'da 1920) |
+| Açı `ust` / `alt` (2B) | Katmanların dikey kaydırması: `ust`'te uzak katmanlar daha yukarıda, zemin daha çok görünür; `alt`'ta ufuk çizgisi kadrajın alt üçte birine iner |
+| `kesme` | C10.7 |
+
+```js
+// Örnek: senaryo S02-P02 "ice-kayma %8, yumuşak, 8.15'te başlar"; S03-P01 "kesme: yakin"
+const KAMERA = [
+  [0.0,  6.0,  { x: 0,   y: 0,  z: 1 }],                     // S01-P01 sabit
+  [8.15, 12.0, { x: 60,  y: 20, z: 1.08 }],                  // S02-P02 ice-kayma %8 (kedinin bakışından 0,15 sn sonra)
+  [T.kes, T.kes + 1 / window.FILM.fps, { x: 300, y: 40, z: 1.9 }],  // S03-P01 kesme → yakin
+];
+```
 
 ---
 
 ## 11. Çizim kalitesi
 
-- **C11.1 ZORUNLU — Çözünürlükten bağımsızlık.** Tüm boyutlar, kalınlıklar, konumlar `U` ile ölçeklenir. Prova yarı boyutta, final tam boyutta aynı görünmelidir. Sabit piksel sayısı yazmak (`lineWidth = 3`) YASAK; `lineWidth = 3 * U` yazılır.
+- **C11.1 ZORUNLU — Çözünürlükten bağımsızlık.** Tüm boyutlar, kalınlıklar, konumlar `U` ile ölçeklenir. Prova yarı boyutta, final tam boyutta aynı görünmelidir. Sabit piksel sayısı yazmak (`lineWidth = 3`) YASAK; `lineWidth = 3 * U` yazılır (E20).
 - **C11.2 ZORUNLU — Katman sırası:** arka plan → uzak katmanlar → orta → özne → ön plan → ışık ve parıltı → yazılar ve altyazı. Her katman bir fonksiyon.
 - **C11.3 ZORUNLU — Doku hazırlıkta.** Kâğıt lifi, gren, fırça izi gibi dokular hazırlıkta offscreen tuvale tohumlu çizilir, `render`'da `drawImage` ve `globalCompositeOperation` ile kullanılır. Render içinde binlerce küçük rastgele çizim YASAK (yavaş ve titrer).
 - **C11.4 YASAK** Film greni (film grain) sayfada. Gren ffmpeg'de eklenir (`FILM.gren`).
@@ -409,6 +495,7 @@ window.render(0); window.READY = true;
   - Özne zeminden değer farkıyla ayrılır.
   - Ortalama parlaklık %4'ün altına inmez (kasıtlı karanlık sahne hariç; o sahnede bile siluet okunur) (E10).
   - Kilit anlarda özne kadraj yüksekliğinin en az 1/3'ü.
+  - Kadrajın en parlak yeri senaryodaki **odak noktasıdır** (SENARYO S11.5); ışık efektleri özneden daha parlak bir alan yaratmaz.
 - **C11.6 ZORUNLU — Güvenli alan.** 16:9'da kenarlardan %5; 9:16'da üstten %12, alttan %18, yanlardan %6. Yazı ve kilit unsurlar bu alanın içinde.
 - **C11.7 ZORUNLU — Kenar keskinliği.** Kesik şekiller için `Path2D` ve tam sayı olmayan koordinatlar serbest. Çok ince çizgiler ≥ 1,2 U.
 - **C11.8 ÖNERİ — Pahalı efektleri ölçülü kullan.**
@@ -416,6 +503,7 @@ window.render(0); window.READY = true;
   - `ctx.filter = 'blur(..)'` yalnızca küçük offscreen tuvallerde, hazırlıkta.
   - Büyük radyal gradyanlar karede ≤ 10.
 - **C11.9 ZORUNLU — Renk.** Palet senaryodaki F03 hex kodlarından gelir; bir `const PAL = { … }` nesnesinde tanımlanır, koddaki her renk oradan okunur.
+- **C11.10 ZORUNLU — Değer planları.** Ön, orta ve arka plan farklı açıklıktadır (çoğu stilde arka açık, ön koyu); renk senaryosundaki sahne tonları `PAL`'dan ve sahne ilerlemesinden (`prog`) hesaplanır.
 
 ---
 
@@ -446,8 +534,20 @@ window.render(0); window.READY = true;
 
 ---
 
-## 13. Karakter ve hareket
+## 13. Karakter, hareket ve yumuşatma eğrileri
 
+### 13.1 Yumuşatma seçimi (senaryo dili → eğri)
+
+| Senaryoda | Eğri | Not |
+|---|---|---|
+| "yumuşak başlar, yumuşak durur" (varsayılan) | `eio` | Kamera, kayma, ışığın yayılması |
+| "hızlı başlar, yumuşak durur" / bir hedefe varış | `eo` | Giriş, fırlatma, ortaya çıkış |
+| "yavaş başlar, sert durur" / düşüş, çarpma | `ei` | Ağır nesne, düşen şey; çarpma karesinde ses |
+| "%N taşar" | `back(t, s)` | Kâğıt %3–5 → s ≈ 1,0; su %5 → s ≈ 1,2; lastik %15–25 → s ≈ 2,2–2,9 |
+| "sekip oturur", sarkan parçalar | `spring(t − t0)` | Devam ve oturma (follow-through) |
+| Doğrusal | `seg` tek başına | Yalnızca mekanik, sabit hızlı şeyler (bant, saat ibresi) |
+
+### 13.2 Kurallar
 - **C13.1 — 2,5B iskelet (rig).** Karakter, eklem noktalarında birbirine bağlı parçalardan kurulur (gövde, baş, kollar, bacaklar). Her parça kendi eklemi etrafında döner. Çizim sırası: arka kol/bacak → gövde → baş → ön kol/bacak. Konseptin hareket kuralına uy (ör. kâğıt figür: yalnızca dönme, bükülme yok).
 - **C13.2 ZORUNLU — Pozlar harmanlanır.**
   ```js
@@ -464,10 +564,11 @@ window.render(0); window.READY = true;
   ```
 - **C13.6 ZORUNLU — Ayak kaymaz.** Yürüme döngüsü kat edilen mesafeye bağlanır: `faz = mesafe / adimBoyu`. Ayak yerdeyken dünya konumu sabit kalır.
 - **C13.7 ZORUNLU — Elde nesne.** Tutulan nesne elin eklem noktasına bağlanır, avuçların arasında durur. Yuvarlanan nesnenin açısı = `mesafe / yarıçap`.
-- **C13.8 ZORUNLU — Ağırlık ve malzeme.** Süre çarpanları ve taşma (SENARYO-KURALLARI S8.4): metal 1,2× taşmasız · kâğıt 1,0× %3–5 · lastik 0,8× %15–25 · cam 0,9× taşmasız · su 1,5× %5 · duman 2,0× taşmasız.
+- **C13.8 ZORUNLU — Ağırlık ve malzeme.** Süre çarpanları ve taşma (SENARYO S8.4): metal 1,2× taşmasız · kâğıt 1,0× %3–5 · lastik 0,8× %15–25 · cam 0,9× taşmasız · su 1,5× %5 · duman 2,0× taşmasız.
 - **C13.9 YASAK — Anlamsız sürekli salınım** ("nefes alan" her şey). Canlılık yalnızca senaryonun ya da STYLE.md'nin istediği yerde.
 - **C13.10 ZORUNLU — Omuz sırası.** Kol kaldırılırken önce yana açılma, sonra öne kaldırma uygulanır (ters sıra kolları X şeklinde çaprazlar). Kol kalkarken omuz hafifçe yükselir. Gövdeyle örtüşen kol kısmına dış çizgi çizilmez.
 - **C13.11 ZORUNLU — Bir tetik, bir başlangıç.** Aynı olaya tepki veren nesneler aynı karede (±1) başlar ve olay noktasından uzağa hareket eder.
+- **C13.12 ZORUNLU — Yaylar.** Canlıların ve atılan nesnelerin yolu `track` ile en az üç anahtardan kurulur ve yay çizer; iki nokta arası düz `lerp` yalnızca mekanik hareket içindir.
 
 ---
 
@@ -482,7 +583,7 @@ window.render(0); window.READY = true;
   // Kamera: kısa hareketler; geçiş: çözülme/iris/ışık söner-yanar; savurma yok
   // Tuzak: ışık yazının üstüne gelmez; ön katman açık renk olmaz
   ```
-- **C14.2 ZORUNLU** STYLE.md'nin değişmezleri kodda gerçekten uygulanır (palet, değer merdiveni, hareket türü, kamera dili, tipografi). Bunlar `PAL`, sahne fonksiyonları ve `cam(t)` içinde görünür olmalı.
+- **C14.2 ZORUNLU** STYLE.md'nin değişmezleri kodda gerçekten uygulanır (palet, değer merdiveni, hareket türü, kamera dili, tipografi). Bunlar `PAL`, sahne fonksiyonları ve `KAMERA` içinde görünür olmalı.
 - **C14.3 ZORUNLU** STYLE.md §10 "Engine" bölümündeki dosya adları (`paper.js`, `stage.js`…) demonun dosyalarıdır, **sende yoktur**. Onları `import` etmek YASAK (E03). O bölüm yalnızca teknik **ipucudur**: aynı etkiyi kendi küçük fonksiyonlarınla kur. STYLE.md 3B anlatıyorsa ama konsept 🟢 ise, aynı görünümü Canvas2D ile taklit et.
 - **C14.4 ZORUNLU** STYLE.md §9 "Pitfalls" maddelerinin her biri için kodda bir önlem bulunur (ör. "ışık yazının üstüne gelmez" → yazı katmanı ışıktan sonra ve ışık noktaları yazı kutusunun dışında).
 - **C14.5 YASAK** Demonun hikâyesini, çekimlerini, nesnelerini yeniden yapmak (SENARYO-KURALLARI S2.5).
@@ -495,8 +596,8 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 
 ### 15.1 Genel
 - **C15.1 ZORUNLU** Olay zamanı = görüntüdeki aksiyonun ilk karesi (aynı sabitten; C6.1).
-- **C15.2 ZORUNLU** Sessizlikler (SENARYO S9.4) gerçekten sessizdir: o aralıkta ambiyans dahil hiçbir olay çalmaz (ya da yalnızca `amb:oda` ≤ 0,3).
-- **C15.3 ZORUNLU** Konum `pan`: -1 sol … 0 orta … +1 sağ (izleyiciye göre). Görüntüdeki konumla uyumlu.
+- **C15.2 ZORUNLU** Sessizlikler (SENARYO S9.4) gerçekten sessizdir: o aralıkta ambiyans dahil hiçbir olay çalmaz (ya da yalnızca `amb:oda` ≤ 0,3). Ambiyans yatağının `d` süresi sessizlik başlamadan biter.
+- **C15.3 ZORUNLU** Konum `pan`: -1 sol … 0 orta … +1 sağ (izleyiciye göre). Görüntüdeki konumla uyumlu; hareket eden kaynakta her olayın `pan`'ı o anki konumdan hesaplanır (`pan: clamp(x / 900, -1, 1)`).
 
 ### 15.2 `EV` — efektler ve ambiyans
 `{ t, type, gain = 1, pan = 0, …parametreler }`. `gain` 0–1,5.
@@ -546,11 +647,11 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 
 ### 15.3 Örnek `EV`
 ```js
-const T_FENER = 6.2;
+const T = { fener: 6.2, sessiz: [11.4, 12.2] };
 window.EV = [
-  { t: 0.0,  type: 'amb:gece', d: 20, fade: 1.5, gain: 0.7 },
-  { t: T_FENER, type: 'click', gain: 0.7, pan: 0.35 },
-  { t: T_FENER + 0.05, type: 'parilti', d: 1.4, gain: 0.45, pan: 0.35 },
+  { t: 0.0,  type: 'amb:gece', d: T.sessiz[0], fade: 1.5, gain: 0.7 },   // sessizlikten önce biter
+  { t: T.fener, type: 'click', gain: 0.7, pan: 0.35 },
+  { t: T.fener + 0.05, type: 'parilti', d: 1.4, gain: 0.45, pan: 0.35 },
   { t: 11.0, type: 'kagit', d: 0.6, gain: 0.5, pan: -0.4 },
 ];
 ```
@@ -622,7 +723,7 @@ window.EV = [
   - 10.000'den fazla `arc`/`lineTo` çağrısı
   - JSON ayrıştırma
   - büyük dizi oluşturmak
-- **C16.3 ÖNERİ** Tekrarlanan şekilleri `Path2D` olarak hazırlıkta oluştur; parçacıkları `fillRect` ile çiz; dokuları `drawImage` ile kullan.
+- **C16.3 ÖNERİ** Tekrarlanan şekilleri `Path2D` olarak hazırlıkta oluştur; parçacıkları `fillRect` ile çiz; dokuları `drawImage` ile kullan. Katmanları hazırlıkta büyük tuvallere bir kez çizip render'da `drawImage` ile kaydırmak en hızlı yoldur (Ek A).
 - **C16.4 ZORUNLU** 60 fps konseptlerde süre ≤ 30 sn (iki kat kare demek).
 
 ---
@@ -641,15 +742,17 @@ Asistan kodu verdikten sonra bu listeyi **her maddeyi işaretleyerek** yazar. İ
 [ ] render içinde Math.random / Date / performance.now / rAF / setTimeout YOK (C5.1)
 [ ] Kareden kareye durum YOK; her değer t'den (C5.2)
 [ ] Tüm rastgelelik tohumlu (C5.3); tuval durumu her karede sıfırlanıyor (C5.5)
-[ ] Zamanlar tek kaynaktan; EV/çizim aynı sabitleri kullanıyor (C6.1)
+[ ] Zamanlar tek kaynaktan (SC, T); EV/çizim/KAMERA aynı sabitleri kullanıyor (C6.1)
 [ ] Geçişlerde boş kare yok (C6.3)
+[ ] Her çekim listesi satırı KAMERA'da; miktar ve saniyeler aynı; yumuşak (C10.4–C10.5)
+[ ] Tepki hareketleri aksiyondan 0,1–0,2 sn sonra; kesmeler bir kare (C10.6–C10.7)
 [ ] Tüm ölçüler U ile; innerWidth/innerHeight kullanılıyor (C11.1)
-[ ] Güvenli alan, okunabilirlik, özne ≥ 1/3 kilit anlarda (C11.5–C11.6)
+[ ] Güvenli alan, okunabilirlik, özne ≥ 1/3 kilit anlarda, odak en parlak yer (C11.5–C11.6)
 [ ] Türkçe karakterleri destekleyen font; IM Fell English yok (C12.1–C12.2)
 [ ] TEXTS tüm yazıları bildiriyor; okuma süreleri yeterli (C12.4–C12.6)
 [ ] EV tipleri yalnızca §15.2 listesinden; yataklarda d var (C15.4)
 [ ] MUSIC enstrümanları izinli listeden, ≤ 2 paket, STYLE.md paletine uygun (C15.7)
-[ ] Senaryodaki her görünür aksiyonun sesi EV'de (SENARYO S9.1)
+[ ] Senaryodaki her görünür aksiyonun sesi EV'de; pan görüntüyle uyumlu (SENARYO S9.1, C15.3)
 [ ] Sessizlikler gerçekten sessiz (C15.2)
 [ ] STYLE.md özeti kodun başında; değişmezler uygulanıyor; demo dosyası import edilmiyor (C14.1–C14.3)
 [ ] (3B ise) tek renderer, render içinde new yok, bütçe içinde (C9.1–C9.3)
@@ -689,19 +792,19 @@ Actions bir sorun bulursa Telegram'a (ve varsa GitHub Issue'ya) **"HATA RAPORU"*
 
 ## 19. Düzeltme turu protokolü
 
-- **C19.1 ZORUNLU** Kullanıcı Actions'ın "LLM'e yapıştır" bloğunu verdiğinde asistan:
+- **C19.1 ZORUNLU** Kullanıcı Actions'ın **HATA RAPORU** metnini verdiğinde asistan:
   1. hatanın kök nedenini tek cümleyle söyler
   2. yalnızca gereken yeri değiştirir
-  3. değişen dosyanın **tamamını** tekrar verir (C0.3)
+  3. §20 biçiminde cevap verir: başlık + **değişen dosyaların tamamı** (senaryo değişmediyse senaryo bloğu gerekmez; KOD PLANI gerekmez)
   4. öz-kontrol listesini yeniden yazar
 - **C19.2 YASAK** Hata düzeltirken senaryoyu, sahne zamanlarını ya da kabul ölçütlerini sessizce değiştirmek. Bunlar değişecekse senaryo revizyonu açılır (SENARYO S1.11–S1.12).
-- **C19.3 ZORUNLU** Prova karelerine bakan kullanıcı bir ölçütün tutmadığını söylerse, asistan ilgili ölçüt kimliğini, sorunun nedenini ve düzeltmeyi yazar; sonra C19.1'i uygular.
+- **C19.3 ZORUNLU** Prova karelerine bakan kullanıcı bir ölçütün tutmadığını ya da bir şeyi beğenmediğini söylerse, asistan ilgili ölçüt ya da plan kimliğini, sorunun nedenini ve düzeltmeyi yazar; sonra C19.1'i uygular.
 
 ---
 
 ## 20. Teslim: tek cevap, Telegram ile gönderim
 
-Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botundaki **📋 Yapıştır** düğmesiyle gönderir (ya da `<film_id>.film.md` dosyasını bota atar). Bot metni repoya `gelen/` altına koyar; Actions dosyaları ayırıp `filmler/<film_id>/`'ye yazar, provayı ya da finali üretir ve sonucu Telegram'a gönderir.
+Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botundaki **📋 Yapıştır** düğmesiyle gönderir (ya da `<film_id>.film.md` dosyasını bota atar). Bot metni repoya koyar; Actions dosyaları ayırıp `filmler/<film_id>/`'ye yazar, provayı ya da finali üretir ve sonucu Telegram'a gönderir.
 
 - **C20.1 ZORUNLU — Biçim.** Teslim cevabı şu sırayla:
   1. Başlık (cevabın ilk satırları):
@@ -713,12 +816,456 @@ Kullanıcı GitHub'a girmez. Asistanın son cevabını kopyalar ve Telegram botu
      ---
      ```
      `islem`: `prova` (varsayılan) ya da `final`. Kullanıcı açıkça "doğrudan final" demedikçe `prova`.
-  2. Senaryo değiştiyse ya da ilk teslimse: tam `senaryo.md`, **dört** ters tırnaklı blokta: ````` ````markdown senaryo.md ````` … ````` ```` `````.
-  3. Kod dosyaları, C0.3'teki gibi dosya adlı bloklarda (`index.html`, gerekirse `film.js`, `film2.js`).
-  4. §17 öz-kontrol listesi (```` ```text ```` bloğu; Actions bunu yok sayar).
+  2. İlk teslimde ya da senaryo değiştiyse: tam `senaryo.md`, **dört** ters tırnaklı blokta: ````` ````markdown senaryo.md ````` … ````` ```` `````.
+  3. **KOD PLANI** (```` ```text ```` bloğu, ≤ 20 satır; Actions bunu yok sayar):
+     ```
+     KOD PLANI — <film_id> <revizyon>
+     Sabitler: SC = {S01:[0,5], …}; T = {kanca: 0.3, imza: 12.2, …}
+     Sahneler: S01 → katmanlar aydınlanır; S02 → kuş yolu (track, 9 anahtar) …
+     Kamera: KAMERA = [0–5 sabit] [5–11 yatay-kaydirma +300] [11–13 ice-kayma %12] …
+     Katmanlar: gök 0 · uzak 0.25 · köy 0.5 · yakın 0.75 · ön 1
+     Ses: EV ~20 olay (amb:gece, kagit ×n, click, parilti, ding); MUSIC 90 BPM synth:bell + synth:pad
+     Yazılar: yok
+     Riskler: karanlık açılış → S01 karanlik: true; büyük katman tuvalleri hazırlıkta
+     ```
+  4. Kod dosyaları, C0.3'teki gibi dosya adlı bloklarda (`index.html`, gerekirse `film.js`, `film2.js`).
+  5. §17 öz-kontrol listesi (```` ```text ```` bloğu).
+  6. Kod bloklarının dışında tek cümle: **"Bu cevabı tamamen kopyala, Telegram'da 📋 Yapıştır ile gönder."**
 - **C20.2 ZORUNLU** Başlıktaki `film_id`, senaryodaki `film_id` ve koddaki `FILM.id` **aynıdır**. Aynı film için her turda aynı kimlik; yeni film yeni kimlik.
 - **C20.3 ZORUNLU** Cevap bölünürse (C0.4) **her parça** aynı başlıkla başlar. Kullanıcı parçaları tek kutuda birleştirip bir kez gönderir.
 - **C20.4 ÖNERİ** Asistan dosya oluşturabiliyorsa aynı içeriği `<film_id>.film.md` dosyası olarak da verir. Oluşturamıyorsa yalnızca metin yeterlidir.
-- **C20.5 ZORUNLU** Teslimden sonra kullanıcıya tek cümle yazılır: **"Bu cevabı tamamen kopyala, Telegram'da 📋 Yapıştır ile gönder."** GitHub, Issue, dosya yolu ya da komut anlatılmaz.
+- **C20.5 YASAK** Kullanıcıya GitHub, Issue, dosya yolu ya da komut anlatmak.
 - **C20.6 YASAK** Kodu düz Telegram mesajı olarak göndermeyi önermek: Telegram ters tırnak, `**` ve `__` işaretlerini biçimlendirmeye çevirip kodu bozar. Yalnızca 📋 Yapıştır sayfası ya da dosya.
-- **C20.7 Telegram'da kullanıcının görecekleri** (asistan bilmeli, kullanıcı sorarsa anlatır): ⏳ başladı mesajı; bitince kontak sayfası, rapor ve video. Provada **🎬 Finali üret** ve **🔁 Tekrar prova** düğmeleri. Hata varsa "HATA RAPORU" metni (sohbete yapıştırılır, C19.1). Komutlar: `/prova <film>`, `/final <film>`, `/paket <film> [konsept]` (STYLE.md'nin tam metni dosya olarak gelir), `/durum`.
+- **C20.7 Telegram'da kullanıcının görecekleri** (asistan bilmeli, kullanıcı sorarsa anlatır): ⏳ başladı mesajı; bitince kontak sayfası, rapor ve video. Provada **🎬 Finali üret** ve **🔁 Tekrar prova** düğmeleri. Hata varsa **HATA RAPORU** metni (sohbete yapıştırılır, C19.1). Komutlar: `/prova <film>`, `/final <film>`, `/paket <film> [konsept]` (STYLE.md'nin tam metni dosya olarak gelir), `/durum`.
+
+---
+
+## Ek A — Altın örnek: çalıştığı kanıtlı tam kod
+
+> Bu kod hattan geçmiş, prova ve finali üretilmiş gerçek bir filmdir (`ilk-deneme`, 20 sn, `paper-lantern`, Canvas2D). Senaryosu **SENARYO-KURALLARI Ek C**'dedir. **Yapıyı, tek zaman kaynağını (`SC`, `T`), hazırlıkta çizilen katmanları, tek dönüşümü (`donusum`/`ekran`), aynı sabitlerden üretilen `EV`/`MUSIC`'i örnek al; hikâyesini, şekillerini ve sayılarını kopyalama.**
+>
+> Not: Bu film §10'daki `KAMERA` deseninden önce yazıldı; `cam(t)` aynı mantığı (sıralı `lerp` + `eio`) elle uygular. Yeni filmlerde §4/§10'daki `KAMERA` desenini kullan.
+
+<!-- ORNEK-KOD:BASLA -->
+````html index.html
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Son Pencere</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<link rel="stylesheet" href="./_fontlar/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: paper-lantern
+// Malzeme: 5 düz kâğıt katmanı; lif dokusu, üst kenarda sıcak ışık çizgisi, alt kenarda koyu bant, katmanlar arası yumuşak gölge
+// Renk: gök #0a1330 → uzak #6a86c2 → köy #3f5a92 → yakın #1c2a55 → ön #0e1532; ışık #ffb862; tek vurgu #c8403a (kuşun göğsü)
+// Hareket: kâğıt sopada kayar/döner, bükülmez; kuş eklemli siluet (yalnızca dönme); katmanlar 0.4 sn arayla aydınlanır
+// Kamera: kısa hareketler: sabit → yatay kaydırma → içeri kayma → kutudan dışarı; savurma ve dijital zoom yok
+// Tuzak: ön katman açık renk olmaz; kutu çerçevesi ya tam dışarıda ya tam içeride; durum her karede sıfırlanır
+import { clamp, lerp, seg, ss, eio, eo, mulberry, hash, vnoise, TAU, track, env } from '/core/lib.js';
+
+// ---------- 1. Film bilgisi (senaryo.md ile birebir) ----------
+window.FILM = { id: 'ilk-deneme', revizyon: 'r01', konsept: 'paper-lantern', fps: 30, w: 1920, h: 1080, dil: 'tr', gren: 1 };
+window.DUR = 20;
+
+// ---------- 2. Zaman çizelgesi: TEK kaynak ----------
+const SC = { S01: [0, 5], S02: [5, 11], S03: [11, 16], S04: [16, 20] };
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1, karanlik: id === 'S01' }));
+const T = {
+  delik: 0.3, ay: 3.0,
+  katman: [1.2, 1.6, 2.0, 2.4, 2.8],            // gök, uzak, köy, yakın, ön: 0.4 sn arayla aydınlanır
+  kusGir: 5.0, sessiz1: [11.4, 12.2], kivilcim: 12.2, kon: 14.0, don: 15.0,
+  cekil: [16.0, 19.2], sessiz2: [18.6, 19.2], son: 19.2,
+};
+const KANAT_P = 0.5;
+const KANATLAR = [];                               // her çırpışın başlangıcı (iniş vuruşu)
+for (let s = 5.5; s <= 11.0 + 1e-9; s += KANAT_P) KANATLAR.push(+s.toFixed(3));
+KANATLAR.push(12.4, 12.9, 13.4);
+
+// ---------- 3. Kabul ölçütleri (senaryo K08) ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 3.00, olcut: 'Ay dolunay, sol üstte; uzak tepeler açık mavi, ön katman en koyu (değer merdiveni)' },
+  { id: 'S02-K08-1', t: 8.00, olcut: 'Kuş silueti kanatları açık, ay ile sağdaki karanlık pencere arasında; gagasında amber kıvılcım' },
+  { id: 'S03-K08-1', t: 13.00, olcut: 'Son pencere amber yanıyor; sıcak ışık çevre katmanlara yayılmış; kuş pencerenin üstünde' },
+  { id: 'S04-K08-1', t: 19.80, olcut: 'Kutunun ahşap çerçevesi kadrajın dört kenarında; içeride tüm pencereler yanık, kuş çatıda' },
+];
+
+// ---------- 4. Dünya (1080p birimi; merkez 0,0; y aşağı) ----------
+const PAL = { gok: '#0a1330', gok2: '#16234f', uzak: '#6a86c2', koy: '#3f5a92', yakin: '#1c2a55', on: '#0e1532',
+  isik: '#ffb862', vurgu: '#c8403a', kus: '#0b1026', ahsap: '#3a2414', oda: '#070504' };
+const AY = { x: -560, y: -300, r: 95 };
+const HEDEF = { x: 440, y: 262, w: 54, h: 64 };     // son pencere (yakın katman)
+const CATI = { x: 440, y: 84 };                      // kuşun konacağı yer
+const LW = 2500, LH = 1450;                           // katman tuvali (dünya birimi)
+const DER = { gok: 0, uzak: 0.25, koy: 0.5, yakin: 0.75, on: 1 };
+
+// ---------- 5. Tuval ve ölçek ----------
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+// ---------- 6. Hazırlık: kâğıt katmanları (tohumlu, bir kez) ----------
+const yeniTuval = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+const lif = (() => {                                 // kâğıt lifi dokusu
+  const c = yeniTuval(256, 256), g = c.getContext('2d'), r = mulberry(7);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    const v = Math.floor(90 + r() * 80);
+    g.strokeStyle = `rgba(${v},${v},${v},${0.25 + r() * 0.35})`;
+    g.lineWidth = 0.5 + r() * 1.2;
+    const x = r() * 256, y = r() * 256, a = r() * TAU, l = 3 + r() * 14;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  return c;
+})();
+
+// katman biçimleri: Path2D (dünya biriminde, katman tuvalinin merkezine göre)
+function tepeler() {
+  const p = new Path2D(); p.moveTo(-LW / 2, LH / 2);
+  for (let x = -LW / 2; x <= LW / 2; x += 40) p.lineTo(x, -40 + 110 * vnoise(x * 0.0024 + 3) + 50 * vnoise(x * 0.009 + 7));   // köy çatılarının üstünde görünür
+  p.lineTo(LW / 2, LH / 2); p.closePath(); return p;
+}
+const KOY_EVLER = (() => {                           // köy (orta katman) evleri, tohumlu
+  const r = mulberry(31), ev = []; let x = -LW / 2 + 40;
+  while (x < LW / 2 - 60) {
+    const w = 90 + r() * 70, h = 80 + r() * 90, cat = 35 + r() * 45, kule = r() < 0.12;
+    ev.push({ x, w, h: kule ? h + 90 : h, cat: kule ? 90 : cat, kule });
+    x += w + 8 + r() * 30;
+  }
+  return ev;
+})();
+function koy() {
+  const p = new Path2D(), zemin = 270; p.moveTo(-LW / 2, LH / 2); p.lineTo(-LW / 2, zemin);
+  for (const e of KOY_EVLER) {
+    const ust = zemin - e.h;
+    p.lineTo(e.x, zemin); p.lineTo(e.x, ust); p.lineTo(e.x + e.w / 2, ust - e.cat); p.lineTo(e.x + e.w, ust); p.lineTo(e.x + e.w, zemin);
+  }
+  p.lineTo(LW / 2, zemin); p.lineTo(LW / 2, LH / 2); p.closePath(); return p;
+}
+const YAKIN_EVLER = [
+  { x0: -880, x1: -620, ust: 230, tepe: 150 },
+  { x0: -380, x1: -200, ust: 262, tepe: 205 },
+  { x0: 330, x1: 550, ust: 190, tepe: 110 },        // hedef ev
+  { x0: 760, x1: 990, ust: 240, tepe: 168 },
+];
+function yakin() {
+  const p = new Path2D(), zemin = 420; p.moveTo(-LW / 2, LH / 2); p.lineTo(-LW / 2, zemin);
+  for (const e of YAKIN_EVLER) {
+    p.lineTo(e.x0, zemin); p.lineTo(e.x0, e.ust); p.lineTo((e.x0 + e.x1) / 2, e.tepe); p.lineTo(e.x1, e.ust); p.lineTo(e.x1, zemin);
+  }
+  p.lineTo(LW / 2, zemin); p.lineTo(LW / 2, LH / 2); p.closePath();
+  for (const [cx, cy, rr] of [[-1080, 210, 150], [-980, 120, 120], [-1150, 90, 100], [1150, 250, 120], [1060, 190, 90]]) {
+    p.moveTo(cx + rr, cy); p.arc(cx, cy, rr, 0, TAU);
+  }
+  p.rect(-1095, 210, 30, 230); p.rect(1140, 250, 24, 190);
+  return p;
+}
+function on() {
+  const p = new Path2D(), r = mulberry(53); p.moveTo(-LW / 2, LH / 2);
+  for (let x = -LW / 2; x <= LW / 2; x += 26) {
+    const y = 470 + 22 * vnoise(x * 0.01 + 2);
+    p.lineTo(x, y); if (r() < 0.45) { p.lineTo(x + 6, y - 26 - r() * 30); p.lineTo(x + 12, y); }
+  }
+  p.lineTo(LW / 2, LH / 2); p.closePath();
+  // sol üstten sarkan dal
+  p.moveTo(-LW / 2, -560); p.quadraticCurveTo(-900, -520, -700, -430); p.lineTo(-690, -415); p.quadraticCurveTo(-900, -470, -LW / 2, -500); p.closePath();
+  for (let i = 0; i < 14; i++) { const t = i / 13, x = lerp(-1150, -720, t), y = lerp(-540, -440, t) + 18; p.moveTo(x + 22, y + 18); p.ellipse(x, y + 18, 22, 11, 0.9 + (i % 3) * 0.4, 0, TAU); }
+  return p;
+}
+
+let KENAR = null;                                    // üst kenar ışığı için ortak geçici tuval
+function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez, ayGuc) {
+  const c = yeniTuval(LW * U, LH * U), g = c.getContext('2d');
+  g.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
+  g.fillStyle = renk; g.fill(sekil);
+  g.globalCompositeOperation = 'source-atop';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 0.10; g.fillStyle = g.createPattern(lif, 'repeat'); g.fillRect(0, 0, c.width, c.height);
+  g.globalAlpha = 1;
+  if (aydinlik < 1) { g.fillStyle = `rgba(2,3,10,${1 - aydinlik})`; g.fillRect(0, 0, c.width, c.height); }
+  // üst kenarda sıcak ışık çizgisi = biçim eksi 4 birim aşağı kaydırılmış biçim (iç çizgi kalmaz)
+  if (!KENAR) KENAR = yeniTuval(c.width, c.height);
+  const kg = KENAR.getContext('2d');
+  kg.setTransform(1, 0, 0, 1, 0, 0); kg.globalCompositeOperation = 'source-over'; kg.clearRect(0, 0, KENAR.width, KENAR.height);
+  kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
+  kg.fillStyle = `rgba(255,214,160,${0.18 + 0.4 * aydinlik})`; kg.fill(sekil);
+  kg.globalCompositeOperation = 'destination-out'; kg.fillStyle = '#000';   // opak: kaydırılmış biçimin altını tamamen siler
+  kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2 + 4) * U); kg.fill(sekil);
+  g.drawImage(KENAR, 0, 0);
+  // alt kenarda koyu bant
+  const gr = g.createLinearGradient(0, c.height * 0.55, 0, c.height);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  if (isikMerkez && aydinlik >= 1 && ayGuc > 0) {    // ay tarafında arkadan ışık (soğuk); öne geldikçe azalır
+    const mx = (isikMerkez.x + LW / 2) * U, my = (isikMerkez.y + LH / 2) * U;
+    const rg = g.createRadialGradient(mx, my, 0, mx, my, 1100 * U);
+    rg.addColorStop(0, `rgba(220,230,255,${ayGuc})`); rg.addColorStop(1, 'rgba(220,230,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, c.width, c.height);
+  }
+  return c;
+}
+function golgeCiz(kaynak) {                         // yumuşak gölge (yarım çözünürlük)
+  const c = yeniTuval(kaynak.width / 2, kaynak.height / 2), g = c.getContext('2d');
+  g.filter = `blur(${Math.max(2, 9 * U)}px)`; g.drawImage(kaynak, 0, 0, c.width, c.height); g.filter = 'none';
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+const KATMAN = [];
+const AY_GUC = { uzak: 0.22, koy: 0.14, yakin: 0.06, on: 0 };   // değer merdiveni: ön katman en koyu kalır
+for (const [ad, sekil, renk, tohum] of [['uzak', tepeler(), PAL.uzak, 1], ['koy', koy(), PAL.koy, 2], ['yakin', yakin(), PAL.yakin, 3], ['on', on(), PAL.on, 4]]) {
+  const isikli = katmanCiz(sekil, renk, 1, tohum, AY, AY_GUC[ad]), karanlik = katmanCiz(sekil, renk, 0.32, tohum, null, 0);
+  KATMAN.push({ ad, d: DER[ad], isikli, karanlik, golge: ad === 'uzak' ? null : golgeCiz(isikli), sira: KATMAN.length + 1 });
+}
+const YILDIZ = (() => { const r = mulberry(91), a = []; for (let i = 0; i < 150; i++) a.push({ x: (r() - 0.5) * LW, y: -LH / 2 + r() * 620, s: 0.8 + r() * 1.8, k: r() * 100 }); return a; })();
+const PENCERE = (() => {                             // diğer pencereler: köy + yakın
+  const a = [], sec = KOY_EVLER.filter((e, i) => i % 3 === 1 && !e.kule).slice(0, 7);
+  sec.forEach((e, i) => a.push({ d: DER.koy, x: e.x + e.w / 2, y: 270 - e.h * 0.45, w: 16, h: 20, t: 3.2 + (i % 6) * 0.3 }));
+  a.push({ d: DER.yakin, x: -750, y: 300, w: 40, h: 50, t: 3.5 }, { d: DER.yakin, x: -290, y: 320, w: 34, h: 40, t: 4.1 }, { d: DER.yakin, x: 875, y: 300, w: 40, h: 48, t: 4.7 });
+  return a;
+})();
+
+// ---------- 7. Kamera ve dünya→ekran ----------
+function cam(t) {
+  let x = lerp(-60, 240, eio(seg(t, 5.0, 11.0)));                    // S02 yatay kaydırma
+  const b = eio(seg(t, 11.0, 13.0));                                 // S03 içeri kayma
+  x = lerp(x, 330, b); let y = lerp(0, 90, b), z = lerp(1, 1.12, b);
+  const c = eio(seg(t, T.cekil[0], T.cekil[1]));                     // S04 kutudan dışarı
+  x = lerp(x, 0, c); y = lerp(y, 0, c); z = lerp(z, 0.8, c);
+  x += (vnoise(t * 0.7 + 11) - 0.5) * 1.2; y += (vnoise(t * 0.6 + 23) - 0.5) * 1.2;   // ~0.6 birim el titremesi
+  return { x, y, z };
+}
+function donusum(d, c) {                                             // katman derinliği d için ölçek ve kaydırma
+  const k = U * (1 + (c.z - 1) * (0.6 + 0.4 * d)), par = 0.25 + 0.75 * d;
+  return { k, ox: W / 2 - c.x * par * k, oy: H / 2 - c.y * par * k };
+}
+const ekran = (p, d, c) => { const m = donusum(d, c); return { x: m.ox + p.x * m.k, y: m.oy + p.y * m.k, k: m.k }; };
+
+// ---------- 8. Kuş: eklemli kâğıt siluet ----------
+const KUS_YOL = track([[5.0, [-600, -300]], [7.0, [-260, -205]], [9.0, [110, -215]], [11.0, [320, 120]], [12.0, [362, 236]], [12.2, [362, 236]],
+  [13.0, [395, 160]], [14.0, [CATI.x, CATI.y]], [20, [CATI.x, CATI.y]]]);
+function kanatAci(t) {                             // omuz eklemi açısı (radyan): -0.3 yukarı … 2.3 aşağı
+  if (t >= 13.6) return lerp(1.0, 2.75, eo(seg(t, 13.6, 14.2))) + 0.08 * Math.sin(Math.max(0, t - 14.2) * 9) * Math.exp(-Math.max(0, t - 14.2) * 6);
+  let s = -1; for (const k of KANATLAR) if (k <= t && t < k + KANAT_P) s = k;
+  if (s < 0) return 0.95;                          // süzülme: kanatlar açık
+  const u = (t - s) / KANAT_P;
+  return lerp(-0.3, 2.3, (1 - Math.cos(TAU * u)) / 2);
+}
+function kusDurum(t) {
+  const [x, y] = KUS_YOL(t);
+  let s = -1; for (const k of KANATLAR) if (k <= t && t < k + KANAT_P) s = k;
+  const zip = s >= 0 ? -6 * Math.sin(TAU * (t - s) / KANAT_P) : 2 * Math.sin(t * 2.1);
+  const yon = t < T.don ? 1 : Math.cos(Math.PI * eio(seg(t, T.don, T.don + 0.3)));   // dikey eksende dönüş
+  const egim = t < 13.8 ? -0.12 : lerp(-0.12, 0.05, eo(seg(t, 13.8, 14.4)));
+  return { x, y: y + (t < T.kon ? zip : 0), yon, egim, kanat: kanatAci(t), var: t >= T.kusGir };
+}
+function kanatYolu(g) {
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(-12, -50); g.lineTo(-40, -72); g.lineTo(-56, -44); g.lineTo(-30, -6); g.closePath();
+}
+function kusCiz(t, c, isik) {
+  const k = kusDurum(t); if (!k.var) return null;
+  const e = ekran(k, DER.yakin, c), s = e.k * 1.05;
+  ctx.save();
+  ctx.setTransform(s * k.yon, 0, 0, s, e.x, e.y); ctx.rotate(k.egim);
+  ctx.fillStyle = '#05081a';                                         // arka kanat
+  ctx.save(); ctx.translate(-2, -10); ctx.rotate(k.kanat + 0.18); kanatYolu(ctx); ctx.fill(); ctx.restore();
+  ctx.fillStyle = PAL.kus;
+  ctx.beginPath(); ctx.moveTo(-34, -4); ctx.lineTo(-72, -18); ctx.lineTo(-66, 7); ctx.lineTo(-34, 6); ctx.closePath(); ctx.fill();   // kuyruk
+  ctx.beginPath(); ctx.ellipse(0, 0, 38, 20, -0.08, 0, TAU); ctx.fill();                                                                    // gövde
+  ctx.beginPath(); ctx.arc(34, -13, 15, 0, TAU); ctx.fill();                                                                               // baş
+  ctx.beginPath(); ctx.moveTo(46, -16); ctx.lineTo(63, -11); ctx.lineTo(46, -7); ctx.closePath(); ctx.fill();                             // gaga
+  ctx.fillStyle = PAL.vurgu; ctx.globalAlpha = 0.92; ctx.beginPath(); ctx.ellipse(20, 6, 12, 8, 0.2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;   // göğüs
+  ctx.fillStyle = PAL.isik; ctx.beginPath(); ctx.arc(38, -16, 2.4, 0, TAU); ctx.fill();                                                   // göz deliği
+  if (t >= 13.6) { ctx.strokeStyle = PAL.kus; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(4, 18); ctx.lineTo(4, 30); ctx.moveTo(14, 18); ctx.lineTo(16, 30); ctx.stroke(); }
+  ctx.fillStyle = PAL.kus;                                           // ön kanat
+  ctx.save(); ctx.translate(0, -10); ctx.rotate(k.kanat); kanatYolu(ctx); ctx.fill();
+  if (isik > 0) { ctx.strokeStyle = `rgba(255,190,110,${0.55 * isik})`; ctx.lineWidth = 3; ctx.stroke(); }
+  ctx.restore();
+  if (isik > 0) {                                                    // gövdenin üst kenarında sıcak ışık
+    ctx.strokeStyle = `rgba(255,190,110,${0.6 * isik})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 38, 20, -0.08, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  }
+  ctx.restore();
+  return { gaga: ekran({ x: k.x + 62 * 1.05 * k.yon, y: k.y - 11 }, DER.yakin, c), k: e.k };
+}
+
+// ---------- 9. Işık öğeleri ----------
+const titresim = t => 1 + 0.06 * Math.sin(7.3 * t) * Math.sin(3.1 * t);
+function pencereCiz(p, acik, t, c) {
+  const e = ekran(p, p.d, c), w = p.w * e.k, h = p.h * e.k;
+  ctx.fillStyle = '#060918'; ctx.fillRect(e.x - w / 2, e.y - h / 2, w, h);
+  if (acik <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = clamp(acik * titresim(t + p.x * 0.01), 0, 1);
+  ctx.shadowColor = PAL.isik; ctx.shadowBlur = 26 * e.k;
+  ctx.fillStyle = PAL.isik; ctx.fillRect(e.x - w / 2, e.y - h / 2, w, h);
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(80,40,10,0.55)';
+  ctx.fillRect(e.x - 1.5 * e.k, e.y - h / 2, 3 * e.k, h); ctx.fillRect(e.x - w / 2, e.y - 1.5 * e.k, w, 3 * e.k);   // pencere kayıtları
+  ctx.restore();
+}
+function kivilcimCiz(p, r, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
+  g.addColorStop(0, `rgba(255,230,170,${0.95 * a})`); g.addColorStop(0.25, `rgba(255,170,80,${0.5 * a})`); g.addColorStop(1, 'rgba(255,150,60,0)');
+  ctx.fillStyle = g; ctx.fillRect(p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+  ctx.restore();
+}
+function cerceveCiz(c) {                                             // S04: ışık kutusunun ahşap çerçevesi ve oda
+  const s = c.z / 0.92; if (s >= 1.02) return;
+  const ow = W * s * 0.985, oh = H * s * 0.985, ox = (W - ow) / 2, oy = (H - oh) / 2, fw = 42 * U * s;
+  const oda = new Path2D(); oda.rect(0, 0, W, H); oda.rect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw);
+  ctx.fillStyle = PAL.oda; ctx.fill(oda, 'evenodd');
+  const sizinti = ctx.createRadialGradient(W / 2, oy + oh + fw, 0, W / 2, oy + oh + fw, W * 0.45);
+  sizinti.addColorStop(0, 'rgba(255,170,90,0.20)'); sizinti.addColorStop(1, 'rgba(255,170,90,0)');
+  ctx.save(); ctx.clip(oda, 'evenodd'); ctx.fillStyle = sizinti; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const cer = new Path2D(); cer.rect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw); cer.rect(ox, oy, ow, oh);
+  ctx.fillStyle = PAL.ahsap; ctx.fill(cer, 'evenodd');
+  ctx.save(); ctx.clip(cer, 'evenodd'); ctx.globalAlpha = 0.18; ctx.fillStyle = ctx.createPattern(lif, 'repeat'); ctx.fillRect(0, 0, W, H); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,200,140,0.25)'; ctx.lineWidth = 2 * U; ctx.strokeRect(ox - fw, oy - fw, ow + 2 * fw, oh + 2 * fw);
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 7 * U * s; ctx.strokeRect(ox + 3 * U * s, oy + 3 * U * s, ow - 6 * U * s, oh - 6 * U * s);   // siyah astar
+}
+
+// ---------- 10. Kare ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const c = cam(t);
+  const var0 = ss(seg(t, 0.4, 1.6));                                 // kâğıtlar karanlıktan belirir
+  const sicak = ss(seg(t, T.kivilcim, T.kivilcim + 1.6));             // imza an: sıcak ışık yayılır
+
+  // gök
+  const mg = donusum(0, c);
+  ctx.globalAlpha = var0 * (0.35 + 0.65 * ss(seg(t, T.katman[0], T.katman[0] + 0.6)));
+  const gg = ctx.createLinearGradient(0, mg.oy - (LH / 2) * mg.k, 0, mg.oy + 300 * mg.k);
+  gg.addColorStop(0, PAL.gok); gg.addColorStop(1, PAL.gok2);
+  ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  const yildizA = ss(seg(t, T.katman[0], T.katman[0] + 0.8));
+  if (yildizA > 0) {
+    ctx.fillStyle = '#dfe6ff';
+    for (const y of YILDIZ) {
+      const p = ekran(y, 0, c), parla = 0.4 + 0.6 * hash(y.k + Math.floor(t * 2));
+      ctx.globalAlpha = yildizA * parla * 0.8; ctx.fillRect(p.x, p.y, y.s * p.k, y.s * p.k);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // ay: önce iğne deliği, sonra dolunay
+  const ar = lerp(2, AY.r, eio(seg(t, T.delik, T.ay)));
+  if (t >= T.delik) {
+    const a = ekran(AY, 0, c), r = ar * a.k;
+    kivilcimCiz(a, r * 0.9, 0.55 * ss(seg(t, T.delik, T.delik + 0.4)));
+    ctx.fillStyle = '#fff1d8'; ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, TAU); ctx.fill();
+  }
+  // kâğıt katmanları: önce gölge (arkadakine düşer), sonra karanlık ve ışıklı sürüm
+  for (const L of KATMAN) {
+    const m = donusum(L.d, c), x0 = m.ox - (LW / 2) * m.k, y0 = m.oy - (LH / 2) * m.k, w = LW * m.k, h = LH * m.k;
+    const isik = ss(seg(t, T.katman[L.sira], T.katman[L.sira] + 0.6));
+    if (L.golge) { ctx.globalAlpha = var0 * (0.4 + 0.6 * isik); ctx.drawImage(L.golge, x0 + 12 * m.k, y0 + 16 * m.k, w, h); }
+    ctx.globalAlpha = var0; ctx.drawImage(L.karanlik, x0, y0, w, h);
+    if (isik > 0) { ctx.globalAlpha = var0 * isik; ctx.drawImage(L.isikli, x0, y0, w, h); }
+    ctx.globalAlpha = 1;
+    if (L.ad === 'koy' || L.ad === 'yakin') {
+      for (const p of PENCERE) if (p.d === L.d) pencereCiz(p, ss(seg(t, p.t, p.t + 0.25)), t, c);
+      if (L.ad === 'yakin') pencereCiz({ ...HEDEF, d: DER.yakin }, eo(seg(t, T.kivilcim, T.kivilcim + 0.15)), t, c);
+    }
+    if (L.ad === 'yakin') {                                          // kuş yakın katmanın önünde, ön katmanın arkasında
+      const kus = kusCiz(t, c, sicak * (1 - 0.6 * seg(t, 13.5, 16)));
+      // kıvılcım: gagada → pencereye; ardında iz
+      const tasima = seg(t, T.kivilcim, T.kivilcim + 0.3);
+      if (kus && t < T.kivilcim + 0.3) {
+        const hedef = ekran(HEDEF, DER.yakin, c);
+        const p = { x: lerp(kus.gaga.x, hedef.x, eio(tasima)), y: lerp(kus.gaga.y, hedef.y, eio(tasima)) };
+        for (let i = 6; i >= 1; i--) {
+          const tt = t - i * 0.05; if (tt < T.kusGir) continue;
+          const kk = kusDurum(tt), q = ekran({ x: kk.x + 62 * 1.05 * kk.yon, y: kk.y - 11 }, DER.yakin, c);
+          kivilcimCiz(q, 2.2 * kus.k, 0.12 * (1 - i / 7) * (1 - tasima));
+        }
+        kivilcimCiz(p, (5 + 1.5 * Math.sin(t * 13)) * kus.k, 1);
+      }
+    }
+  }
+  // imza an: sıcak ışık pencereden dalga gibi katmanlara yayılır
+  if (sicak > 0) {
+    const p = ekran(HEDEF, DER.yakin, c), r = (150 + 1100 * eo(seg(t, T.kivilcim, T.kivilcim + 1.6))) * p.k;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(255,184,98,${0.42 * sicak * titresim(t)})`); g.addColorStop(0.45, `rgba(255,150,70,${0.16 * sicak})`); g.addColorStop(1, 'rgba(255,140,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  // vinyet (lens)
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  cerceveCiz(c);
+};
+
+// ---------- 11. Ses olayları (aynı sabitlerden) ----------
+const panX = x => clamp(x / 900, -1, 1);
+const EV = [
+  { t: 0, type: 'amb:oda', d: 20, gain: 0.25 },
+  { t: T.delik, type: 'parilti', d: 2.6, gain: 0.32, pan: -0.45 },
+  { t: 0.6, type: 'amb:gece', d: T.sessiz1[0] - 0.6, fade: 1.5, gain: 0.55 },
+  { t: 9.0, type: 'whoosh', d: 0.9, gain: 0.25, pan: 0.1 },
+  { t: T.kivilcim, type: 'click', gain: 0.6, pan: 0.45 },
+  { t: T.kivilcim + 0.04, type: 'parilti', d: 1.8, gain: 0.38, pan: 0.45 },
+  { t: 12.5, type: 'amb:gece', d: T.sessiz2[0] - 12.5, fade: 1.6, gain: 0.45 },
+  { t: T.kon, type: 'thump', f: 120, gain: 0.22, pan: 0.45 },
+  { t: T.kon + 0.03, type: 'kagit', d: 0.3, gain: 0.18, pan: 0.45 },
+  { t: T.cekil[0], type: 'whoosh', d: 1.6, gain: 0.2 },
+  { t: T.son, type: 'ding', gain: 0.28, pan: -0.3 },
+];
+for (const p of PENCERE) EV.push({ t: p.t, type: 'click', pitch: 1.5, gain: 0.14, pan: panX(p.x) });
+for (const s of KANATLAR) if (!(s > T.sessiz1[0] && s < T.sessiz1[1])) EV.push({ t: s, type: 'kagit', d: 0.22, gain: 0.2, pan: panX(KUS_YOL(s)[0]) });
+[12.6, 13.0, 13.4].forEach((t, i) => EV.push({ t, type: 'cam', pitch: 1 + 0.2 * i, gain: 0.14, pan: 0.3 - 0.3 * i }));
+window.EV = EV;
+
+// ---------- 12. Müzik (hesaplanarak) ----------
+const BPM = 90, B = 60 / BPM, MUSIC = [];
+['E5', 'G5', 'B5', 'A5', 'G5', 'E5', 'D5'].forEach((p, i) =>
+  MUSIC.push({ t: +(T.kivilcim + 0.3 + i * B).toFixed(3), inst: 'synth:bell', pitch: p, dur: B * 1.5, vel: i % 4 === 0 ? 0.6 : 0.5, pan: 0.2 }));
+for (const p of ['E3', 'B3', 'G4']) MUSIC.push({ t: 12.4, inst: 'synth:pad', pitch: p, dur: 5.6, vel: 0.35 });
+MUSIC.push({ t: T.son, inst: 'synth:bell', pitch: 'E5', dur: 1.2, vel: 0.55, pan: -0.2 });
+for (const p of ['E3', 'B3', 'E4']) MUSIC.push({ t: T.son, inst: 'synth:pad', pitch: p, dur: 0.7, vel: 0.35 });
+window.MUSIC = MUSIC;
+window.MIX = { muzik: 1, efekt: 1, ambiyans: 1, oda: 0.35 };
+
+// ---------- 13. Hazır ----------
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
+````
+<!-- ORNEK-KOD:BITIS -->
+
+---
+
+<son-hatirlatma>
+
+## Son hatırlatma (teslimden önce kontrol et)
+
+1. Cevap sırası: başlık → `senaryo.md` (ilk teslimde) → KOD PLANI → kod dosyaları → ÖZ-KONTROL → tek cümle (§20).
+2. `FILM`, `DUR`, `SCENES`, `CHECKS` senaryoyla birebir aynı mı?
+3. `render` içinde `Math.random`, `Date`, `performance.now`, zamanlayıcı ya da kareden kareye durum yok mu?
+4. Tüm zamanlar `SC` ve `T`'den mi geliyor; `EV`, `MUSIC`, `KAMERA` aynı sabitleri mi kullanıyor?
+5. Çekim listesinin her satırı `KAMERA`'da mı; hareketler yumuşak mı, tepki hareketleri aksiyondan sonra mı başlıyor?
+6. Tüm ölçüler `U` ile mi; kütüphane yolları mutlak, internet çağrısı yok mu?
+7. `EV` türleri ve enstrümanlar yalnızca §15 listesinden mi; sessizlikler gerçekten sessiz mi?
+8. Geçişlerde boş kare yok, kasıtlı karanlık sahneler `karanlik: true` mu?
+9. `READY = true` en son satırda mı?
+10. Dosyalar tam mı, hiçbir yerde "…" ya da "aynı kaldı" yok mu?
+
+</son-hatirlatma>

@@ -105,7 +105,8 @@ Kurgu kuralları:
 
 | Faz | İş | Neden | Efor |
 |---|---|---|---|
-| **0** ✅ | ChatGPT Free + Telegram köprüsü (`BASLA.md`, KOD §20, `kopru/`, `telegram.py`) | Kullanıcı GitHub'a girmeden film üretir, video Telegram'a gelir | Yapıldı (bot kurulumu kullanıcıda) |
+| **0** ✅ | ChatGPT Free + Telegram köprüsü (`PROJE-TALIMATI.md`, KOD §20, `kopru/`, `telegram.py`) | Kullanıcı GitHub'a girmeden film üretir, video Telegram'a gelir | Yapıldı |
+| **0** ✅ | Kural dosyaları sürüm 2: ÇEKİRDEK + son hatırlatma, yedi aşama, vuruş tablosu, sabit sözlüklü çekim listesi (boy/açı/hareket/miktar), kompozisyon ve kurgu kuralları, `KAMERA` deseni, altın örnek çifti (§3'ün ilk uygulaması) | Free planda dosyalar aranarak okunuyor; çok kural aynı anda uygulanınca uyum düşüyor, sona eklenen hatırlatma bunu kısmen telafi ediyor | Yapıldı |
 | 2 | Hazır sahne şablonları + `.film.json` (her filmde baştan kod yazdırmamak) | GPT'nin önerisi; `ortak/` modülleriyle aynı yön | Büyük |
 | **1** | T7 LLM uyum deneyi (senin bir senaryonla, 2–3 ücretsiz LLM) | Kuralların gerçekte işe yarayıp yaramadığını yalnızca bu söyler | Sen: 1–2 saat · Ben: sonuçları kurallara işlemek |
 | 1 | Final yorumuna puan kartı (T6) | Kaliteyi ölçmeden geliştiremeyiz | Küçük |

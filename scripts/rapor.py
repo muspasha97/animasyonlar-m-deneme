@@ -93,8 +93,8 @@ if hatalar:
         blok.append(f'{h["kod"]} [{h.get("kural", "—")}] {h["mesaj"]}')
     if uyarilar:
         blok.append('Uyarılar: ' + ' | '.join(f'{u["kod"]} {u["mesaj"]}' for u in uyarilar[:6]))
-    blok.append('KOD-KURALLARI §18 ve §19\'a göre kök nedeni düzelt, değişen dosyaların TAMAMINI dosya adlı kod blokları içinde ver, '
-                'öz-kontrol listesini (§17) yeniden yaz. Senaryoyu değiştirme.')
+    blok.append('KOD-KURALLARI §18 ve §19\'a göre kök nedeni düzelt. §20 biçiminde cevap ver: film_id başlığı + değişen dosyaların '
+                'TAMAMI dosya adlı kod bloklarında + öz-kontrol listesi (§17). Senaryoyu değiştirme.')
     s.append('<details open><summary>📋 <b>LLM\'e yapıştır</b> (sohbete aynen ver)</summary>\n')
     s.append('```text\n' + '\n'.join(blok) + '\n```\n</details>\n')
 

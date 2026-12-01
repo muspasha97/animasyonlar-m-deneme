@@ -24,7 +24,7 @@ jobs:
         run: |
           git config user.name "film-bot"
           git config user.email "film-bot@users.noreply.github.com"
-          git add -A konseptler README.md .github
+          git add -A konseptler README.md .github KURALLAR
           git diff --cached --quiet && { echo "değişiklik yok"; exit 0; }
           git commit -q -m "katalog yenilendi [bot] [skip ci]"
           git push -q origin HEAD:main

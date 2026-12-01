@@ -3,7 +3,7 @@
 Filmi ücretsiz bir yapay zekâ sohbetinde (ChatGPT Free, Gemini, Claude…) kural dosyalarıyla konuş, kodunu yazdır, cevabı **Telegram botuna** yapıştır. **GitHub Actions filmi kendisi üretir, video Telegram'a gelir.** Bulutta hiçbir yapay zekâ kullanılmaz, hiçbir ücret ödenmez, bilgisayarın çalışmaz. Günlük kullanımda GitHub sayfasına girmen gerekmez.
 
 ```
- Fikir ──► [ChatGPT + BASLA.md + kurallar] ──► senaryo (onaylı) ──► kod (tek cevap)
+ Fikir ──► [ChatGPT projesi + 2 kural dosyası] ──► senaryo (onaylı) ──► kod (tek cevap)
                                                                        │ kopyala
    Telegram › 📋 Yapıştır ──► köprü (Cloudflare, ücretsiz) ──► repo gelen/ ──► Actions (LLM yok)
                                                                        │
@@ -22,7 +22,11 @@ Filmi ücretsiz bir yapay zekâ sohbetinde (ChatGPT Free, Gemini, Claude…) kur
 <a id="telegram"></a>
 ## 📱 Telefondan film: ChatGPT + Telegram
 
-1. **ChatGPT'de bir proje aç** (Free planda da var) ve şu dört dosyayı ekle: [`KURALLAR/BASLA.md`](KURALLAR/BASLA.md), [`SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md), [`KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md), [`KONSEPTLER.md`](KURALLAR/KONSEPTLER.md). Her film için bu projede yeni bir sohbet aç ve fikrini anlat: *"BASLA.md'ye göre bir film yapalım: …"*.
+1. **ChatGPT'de bir proje aç** (Free planda da var). Projeyi bir kez şöyle kur:
+   - Projeye iki dosya ekle: [`SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md) ve [`KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md). Free planda projeye en fazla 5 dosya, günde 3 dosya yüklenebiliyor; bu kurulum için 2 dosya yeter.
+   - Proje ayarlarındaki **Talimatlar (Instructions)** kutusuna [`PROJE-TALIMATI.md`](KURALLAR/PROJE-TALIMATI.md) içindeki metni yapıştır.
+
+   Sonra her film için bu projede yeni bir sohbet aç ve fikrini anlat: *"Bir film yapalım: …"*.
 2. **GPT'nin sorularını cevapla.** Film kimliği, konsept, süre, sahneler, kamera ve ses gibi bilgileri GPT sana kendisi sorar. Senaryoyu onaylayınca kodu yazar ve **tek bir cevap** verir.
 3. **Cevabı kopyala → Telegram'da bota → 📋 Yapıştır → GitHub'a gönder.** GPT bir `.film.md` dosyası verdiyse dosyayı doğrudan bota da atabilirsin.
 4. **Bekle.** Önce ⏳ "başladı" mesajı gelir, birkaç dakika sonra kontak sayfası, rapor ve prova videosu.
@@ -72,8 +76,9 @@ Köprü Cloudflare Workers'ın ücretsiz katmanında çalışır ve hiçbir yapa
 |---|---|---|
 | [`KURALLAR/SENARYO-KURALLARI.md`](KURALLAR/SENARYO-KURALLARI.md) | Sohbetteki yapay zekâya | Görüşme protokolü, konsept seçimi, hikâye, kamera, ritim, ses, kabul ölçütleri, F01–F07 / K01–K08 kararları, `senaryo.md` şablonu |
 | [`KURALLAR/KOD-KURALLARI.md`](KURALLAR/KOD-KURALLARI.md) | Sohbetteki yapay zekâya | Sayfa sözleşmesi, kopyalanabilir iskelet, determinizm, API'ler, ses sözlüğü, performans bütçesi, öz-kontrol listesi, hata kodları (E01–E20), teslim biçimi (§20) |
-| [`KURALLAR/BASLA.md`](KURALLAR/BASLA.md) | Sohbetteki yapay zekâya (ilk) | Sıra, GPT'nin soracakları, tek cevaplık teslim biçimi, düzeltme turları |
-| [`KURALLAR/KONSEPTLER.md`](KURALLAR/KONSEPTLER.md) | Sohbetteki yapay zekâya | 99 konseptin kısa listesi (`katalog.py` üretir) |
+| [`KURALLAR/PROJE-TALIMATI.md`](KURALLAR/PROJE-TALIMATI.md) | ChatGPT proje talimatı kutusuna | Akış, ilk sorular, teslim biçimi: her mesajda uygulanan kısa metin |
+
+İki kural dosyası da en başta bir **ÇEKİRDEK** bölümüyle açılır, en sonda bir **son hatırlatma** ile biter. ChatGPT proje dosyalarını her mesajda bütünüyle okumaz, içlerinde arama yapar; asıl kurallar bu yüzden başta toplanıyor. Ayrıntılar kimlikle aranabilen bölümlerde. Senaryo dosyasının Ek C'si ve kod dosyasının Ek A'sı, çalıştığı kanıtlı aynı filmin (`ilk-deneme`) senaryosu ve kodudur. Senaryo dosyasının Ek D'si konsept kataloğudur. Üretilen bölümler `scripts/kurallar.py` ile güncellenir.
 
 <a id="actions-islemleri"></a>
 ## ⚙️ Actions işlemleri (yapay zekâsız)

@@ -28,7 +28,19 @@ onay: "r01 — kullanıcı onayı: «hattı denemek için kısa bir film, sen ka
 - Aday yapılar: (1) Tek yolculuk: ışığın aydan pencereye taşınması. (2) Önce/sonra: karanlık köy / aydınlık köy. (3) Geri sayım: pencereler tek tek söner. → Seçilen: 1, çünkü tek özne (kuş), tek hedef (son pencere) ve tek dönümü (ışığın teslimi) 20 saniyeye sığdırıyor.
 - Kıyas eseri: Lotte Reiniger siluet filmleri — Öğrenilecek: eklemli siluetin yalnızca dönmeyle oynaması, net profil. / Alınmayacak: karakterler, hikâyeler, kompozisyonlar.
 - İmza an: 12.2 sn — kıvılcım pencereye girer, ışık pencereden çevre katmanlara dalga gibi yayılır ("lamba yanıyor" hamlesinin tek pencereden yapılan hâli).
+- İmza çekim: S04-P01 — kutudan dışarı kayma; köyün bir ışık kutusunun içi olduğu ortaya çıkar (ölçek açılımı).
 - Demo farkı: 6/6 (yapı, açılış, imza çekim, kamera yolu, müzik, son farklı; tren, istasyon, viyadük yok).
+
+## Vuruş tablosu
+
+| Vuruş | Zaman (sn) | Görülen | Duygu | Ses |
+| --- | --- | --- | --- | --- |
+| Kanca | 0.0–1.2 | Tam karanlıkta sol üstte bir iğne deliği belirir | merak | oda tonu, parıltı |
+| Kurulum | 1.2–5.0 | Katmanlar arkadan öne aydınlanır, pencereler yanar; biri karanlık kalır | sükûnet, eksiklik | gece ambiyansı, pencere tıkları |
+| Tırmanış | 5.0–11.4 | Kâğıt kuş aydan çıkar, kıvılcımı taşıyarak köyün üstünden uçar | umut, yolculuk | kanat hışırtıları, whoosh |
+| Durgunluk | 11.4–12.2 | Kuş pencerenin önünde süzülür, her şey susar | bekleyiş | sessizlik |
+| Doruk / imza an | 12.2–16.0 | Kıvılcım pencereye girer, ışık katmanlara yayılır; kuş çatıya konar | sevinç | tık + parıltı, müzik başlar |
+| Çözülme ve yankı | 16.0–20.0 | Kamera geri çekilir: köy bir ışık kutusunun içi | sıcaklık, tamamlanma | whoosh, sessizlik, tek ding |
 
 ## Film genelindeki kararlar
 
@@ -36,7 +48,7 @@ onay: "r01 — kullanıcı onayı: «hattı denemek için kısa bir film, sen ka
 | --- | --- | --- | --- | --- |
 | F01 | Hikâye, amaç, izleyici ve son an | Umut ve paylaşılan ışık; genel izleyici, telefon ekranı. Son kare: kutunun ahşap çerçevesi içinde tüm pencereleri yanık köy, kuş çatıda başı aya dönük, ay sol üstte. | ✓ Devredildi | «sen karar ver» |
 | F02 | Toplam süre, kadraj, dil ve teslim biçimi | 20 sn · 16:9 (1920×1080) · 30 fps · dil tr · altyazı yok · teslim MP4 (Releases) | ✓ Devredildi | «sen karar ver» |
-| F03 | Görsel stil, referanslar ve kaçınılacak görüntüler | paper-lantern: düz kâğıt katmanlar, arkadan ışık, katmanlar arası yumuşak gölge, üst kenarda sıcak ışık çizgisi. Palet: gök #0a1330, uzak tepe #6a86c2, köy #3f5a92, yakın evler #1c2a55, ön #0e1532, ışık #ffb862, vurgu kırmızı #c8403a (yalnızca kuşun göğsü). Kaçınılacak: ön katmanı açık renk yapmak, bükülen kâğıt, savurma, dijital zoom. | ✓ Devredildi | STYLE.md §1–§3 |
+| F03 | Görsel stil, referanslar ve kaçınılacak görüntüler | paper-lantern: düz kâğıt katmanlar, arkadan ışık, katmanlar arası yumuşak gölge, üst kenarda sıcak ışık çizgisi. Palet: gök #0a1330, uzak tepe #6a86c2, köy #3f5a92, yakın evler #1c2a55, ön #0e1532, ışık #ffb862, vurgu kırmızı #c8403a (yalnızca kuşun göğsü). Kaçınılacak: ön katmanı açık renk yapmak, bükülen kâğıt, savurma, dijital zoom. Renk senaryosu: S01–S02 soğuk lacivert (bekleyiş) → S03 amber pencereden yayılır (umut) → S04 sıcak kutu, karanlık oda (tamamlanma). | ✓ Devredildi | STYLE.md §1–§3 |
 | F04 | Karakter, mekân ve nesne sürekliliği | A01 kuş (eklemli siluet, sağa bakar, kırmızı göğüs); A02 hedef ev (yakın katman, x≈440); A03 ay (gök, sol üst). Işık: gece; ay hep sol üstte. | ✓ Devredildi | |
 | F05 | Varlıklar, üretim yöntemi ve render motoru | Her şey kodla çizilir (Canvas2D). 🟢. Font yok (ekranda yazı yok). | ✓ Devredildi | |
 | F06 | Diyalog, ses, müzik ve altyazı | Diyalog yok. Ambiyans: oda tonu + gece (cırcır). Foley: kâğıt kanat hışırtısı, düğme tıkı, parıltı, cam. Müzik: synth:bell motifi + synth:pad, 90 BPM, 12.5 sn'de dönümle başlar. Sessizlikler: 11.4–12.2 ve 18.6–19.2. | ✓ Devredildi | STYLE.md §7 |
@@ -90,11 +102,11 @@ Tam karanlık. 0.3 sn'de sol üstte bir iğne deliği belirir, 3.0 sn'de dolunay
 
 ### Planlar ve olaylar
 
-| Plan veya olay | Süre veya an (sn) | Kamera ve hareket | Ses (tür, konum, şiddet) | Bağlayıcı ayrıntı |
-| --- | --- | --- | --- | --- |
-| S01-P01 | 0.0–5.0 | sabit | oda tonu, gece | — |
-| S01-E01 | 0.30 | — | parıltı, sol, alçak | delik açılır |
-| S01-E02 | 3.20–4.70 | — | tık ×6, alçak | pencereler yanar |
+| Plan veya olay | Zaman (sn) | Boy · açı | Kamera (hareket, miktar, yumuşatma) | Özne ve kadraj konumu | Ses (tür, konum, şiddet) | Neden / bağlayıcı ayrıntı |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01-P01 | 0.0–5.0 | cok-genis · goz-hizasi | sabit (≤ 0,6 birim el titremesi) | ay x %21 y %22; hedef ev sağ alt üçte bir | oda tonu, gece | bekleyiş; dünya kurulur |
+| S01-E01 | 0.30 | — | — | delik sol üstte | parıltı, sol, alçak | kanca |
+| S01-E02 | 3.20–4.70 | — | — | pencereler köy boyunca | tık ×6, konuma göre pan, alçak | pencereler yanar |
 
 ### Prova ve kabul
 
@@ -120,10 +132,10 @@ Tam karanlık. 0.3 sn'de sol üstte bir iğne deliği belirir, 3.0 sn'de dolunay
 
 ### Planlar ve olaylar
 
-| Plan veya olay | Süre veya an (sn) | Kamera ve hareket | Ses (tür, konum, şiddet) | Bağlayıcı ayrıntı |
-| --- | --- | --- | --- | --- |
-| S02-P01 | 5.0–11.0 | yatay-kaydırma sağa | kanat hışırtıları | kuş soldan sağa |
-| S02-E01 | 9.00 | — | whoosh, orta, alçak | kuş köyün üstünden geçer |
+| Plan veya olay | Zaman (sn) | Boy · açı | Kamera (hareket, miktar, yumuşatma) | Özne ve kadraj konumu | Ses (tür, konum, şiddet) | Neden / bağlayıcı ayrıntı |
+| --- | --- | --- | --- | --- | --- | --- |
+| S02-P01 | 5.0–11.0 | genis · goz-hizasi | yatay-kaydirma sağa, 300 birim (kadrajın ~%16'sı), yumuşak; paralaks | kuş soldan sağa, boy kadraj yüksekliğinin %12'si; önünde boşluk | kanat hışırtıları, konuma göre pan | yolculuk; eksen: kuş hep soldan sağa |
+| S02-E01 | 9.00 | — | — | kuş köyün üstünde | whoosh, orta, alçak | kuş köyün üstünden geçer |
 
 ### Prova ve kabul
 
@@ -149,11 +161,11 @@ Tam karanlık. 0.3 sn'de sol üstte bir iğne deliği belirir, 3.0 sn'de dolunay
 
 ### Planlar ve olaylar
 
-| Plan veya olay | Süre veya an (sn) | Kamera ve hareket | Ses (tür, konum, şiddet) | Bağlayıcı ayrıntı |
-| --- | --- | --- | --- | --- |
-| S03-P01 | 11.0–13.0 | içeri-kayma %12 | sessizlik 11.4–12.2 | — |
-| S03-E01 | 12.20 | — | tık + parıltı, sağ, orta | pencere yanar |
-| S03-P02 | 13.0–16.0 | sabit | müzik, gece | kuş çatıda |
+| Plan veya olay | Zaman (sn) | Boy · açı | Kamera (hareket, miktar, yumuşatma) | Özne ve kadraj konumu | Ses (tür, konum, şiddet) | Neden / bağlayıcı ayrıntı |
+| --- | --- | --- | --- | --- | --- | --- |
+| S03-P01 | 11.0–13.0 | genis → boy · goz-hizasi | ice-kayma %12, yumuşak | pencere ve kuş sağ yarıda; kuş ≥ %15 | sessizlik 11.4–12.2 | yakınlık; dönüme yaklaşma |
+| S03-E01 | 12.20 | — | — | pencere sağ üçte bir | tık + parıltı, sağ, orta | imza an: pencere yanar, en parlak nokta |
+| S03-P02 | 13.0–16.0 | boy · goz-hizasi | sabit | kuş çatıda, başı sola (aya) dönük | müzik, gece | sonucu görme zamanı |
 
 ### Prova ve kabul
 
@@ -179,10 +191,10 @@ Kamera geri çekilir; sahnenin bir kâğıt ışık kutusunun içi olduğu gör�
 
 ### Planlar ve olaylar
 
-| Plan veya olay | Süre veya an (sn) | Kamera ve hareket | Ses (tür, konum, şiddet) | Bağlayıcı ayrıntı |
-| --- | --- | --- | --- | --- |
-| S04-P01 | 16.0–19.2 | dışarı-kayma | whoosh 16.0 | çerçeve görünür |
-| S04-E01 | 19.20 | sabit | ding + akor | son |
+| Plan veya olay | Zaman (sn) | Boy · açı | Kamera (hareket, miktar, yumuşatma) | Özne ve kadraj konumu | Ses (tür, konum, şiddet) | Neden / bağlayıcı ayrıntı |
+| --- | --- | --- | --- | --- | --- | --- |
+| S04-P01 | 16.0–19.2 | boy → cok-genis · goz-hizasi | disa-kayma %29 (ölçek 1.12 → 0.8), yumuşak | kutu çerçevesi 17.6'dan itibaren dört kenarda | whoosh 16.0 | imza çekim: ölçek açılımı, köy bir lambanın içi |
+| S04-E01 | 19.20 | — | sabit | kutu merkezde | ding + akor | son kare; açılıştaki ay ile yankı |
 
 ### Prova ve kabul
 

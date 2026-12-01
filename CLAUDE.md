@@ -18,14 +18,16 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 | `scripts/dogrula.py` | Senaryo ↔ kod uyumu, EV/MUSIC, parlaklık, süre tahmini; hata kodları E01–E20 |
 | `scripts/ses.py` | EV (lemo sfx + ek efektler + ambiyans), MUSIC (synth:* + lemo sampler), VO (edge-tts) |
 | `scripts/yayinla.sh`, `scripts/rapor.py` | Video → Release, kareler → `ciktilar` dalı, Issue yorumu |
-| `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri, `KURALLAR/KONSEPTLER.md`) |
+| `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri); sonunda `kurallar.py`'yi çağırır |
+| `scripts/kurallar.py` | Kural dosyalarının üretilen bölümleri: SENARYO Ek C (örnek senaryo) ve Ek D (katalog), KOD Ek A (örnek kod), kaynak `filmler/ilk-deneme/` |
 | `scripts/telegram.py` | Actions → Telegram: başladı, rapor + kontak + video + düğmeler, istek hatası, paket dosyası. Sır yoksa sessizce atlar |
 | `kopru/worker.js` | Telegram ↔ GitHub köprüsü (Cloudflare Worker, LLM yok): 📋 Yapıştır Mini App'i, belge alma → `gelen/` commit, düğmeler/komutlar → workflow_dispatch. Kurulum `kopru.yml` + `kopru/kur.py` |
 
 ## Ana giriş yolu: ChatGPT Free + Telegram
-- Kullanıcı ChatGPT projesine `KURALLAR/BASLA.md`, iki kural dosyası ve `KONSEPTLER.md`'yi ekler. GPT tek cevap verir (KOD-KURALLARI §20 biçimi), kullanıcı bunu Telegram'da 📋 Yapıştır ile gönderir.
+- Kullanıcı ChatGPT projesine iki kural dosyasını ekler, `KURALLAR/PROJE-TALIMATI.md` metnini proje talimatına yapıştırır. Bunun nedeni, Free planda projeye en fazla 5 dosya ve günde 3 yükleme hakkı olması. ChatGPT proje dosyalarında arama yapar, her mesajda bütünüyle okumaz; bu yüzden kurallar başta ÇEKİRDEK, sonda son hatırlatma biçiminde. GPT tek cevap verir (KOD-KURALLARI §20 biçimi), kullanıcı bunu Telegram'da 📋 Yapıştır ile gönderir.
+- Kural dosyalarındaki kural kimlikleri (S…, C…, §numaraları) hatta ve raporlarda geçer: yeniden numaralandırma, yeni kural sona eklenir. Senaryodaki front matter, "Zaman çizelgesi" ve "Prova ve kabul" satır biçimleri `dogrula.py` tarafından okunur.
 - Köprü `gelen/<zaman>-<film>.film.md` commit'ler (kullanıcının PAT'ı, bu yüzden push film.yml'yi tetikler). `issue_al.py` dosyayı `filmler/<id>/`'ye dağıtır, `gelen/` dosyası bot commit'inde silinir.
-- Teslim biçimi değişirse üç yeri birlikte güncelle: KOD-KURALLARI §20 + BASLA.md, `issue_al.py` (`teslim_oku`, `kod_bloklari`), `kopru/worker.js` (`incele`).
+- Teslim biçimi değişirse üç yeri birlikte güncelle: KOD-KURALLARI §20 + PROJE-TALIMATI.md, `issue_al.py` (`teslim_oku`, `kod_bloklari`), `kopru/worker.js` (`incele`).
 - Sırlar: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `KOPRU_GH_TOKEN` (fine-grained: contents + actions write), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Token'lar asla sohbete, loga ya da dosyaya yazılmaz.
 - ChatGPT Free GitHub'a yazamaz (Codex Cloud ücretli); bu yüzden köprü var.
 
