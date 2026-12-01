@@ -82,7 +82,7 @@ def telegram():
         print('::error::Telegram webhook kurulamadı (TELEGRAM_TOKEN doğru mu?).')
         sys.exit(1)
     tg('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': '📋 Yapıştır',
-                                             'web_app': {'url': f'{url}/yapistir'}}})
+                                             'web_app': {'url': f'{url}/yapistir?v={ORT.get("GITHUB_SHA", "0")[:7]}'}}})
     tg('setMyCommands', {'commands': [
         {'command': 'yardim', 'description': 'Nasıl kullanılır'},
         {'command': 'prova', 'description': 'Prova üret: /prova film-kimligi'},

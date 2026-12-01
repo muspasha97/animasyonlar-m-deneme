@@ -20,7 +20,7 @@ export default {
     try {
       if (req.method === 'POST' && url.pathname === '/telegram') return await webhook(req, env);
       if (req.method === 'GET' && url.pathname === '/yapistir')
-        return new Response(SAYFA, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+        return new Response(SAYFA, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, max-age=0' } });
       if (req.method === 'POST' && url.pathname === '/yukle') return await yukle(req, env);
       if (url.pathname === '/') return new Response('film köprüsü çalışıyor');
       return new Response('yok', { status: 404 });
@@ -57,7 +57,7 @@ function esc(s) {
 
 function yapistirDugmesi(req) {
   const u = new URL(req.url);
-  return { inline_keyboard: [[{ text: '📋 Yapıştır ve gönder', web_app: { url: `${u.origin}/yapistir` } }]] };
+  return { inline_keyboard: [[{ text: '📋 Yapıştır ve gönder', web_app: { url: `${u.origin}/yapistir?v=${Date.now().toString(36)}` } }]] };
 }
 
 const YARDIM = `<b>Film botu</b> — GPT'nin verdiği film dosyasını GitHub'a taşır, videoyu buraya getirir.
@@ -327,14 +327,21 @@ const incele = ${incele.toString()};
 const tw = window.Telegram && Telegram.WebApp;
 const m = document.getElementById('m'), b = document.getElementById('b'), g = document.getElementById('g');
 if (tw) { tw.ready(); tw.expand(); tw.MainButton.setText('GitHub\\'a gönder'); tw.MainButton.onClick(gonder); }
+function neden(v, x) {
+  const cit = (v.match(/^\`{3,}/gm) || []).length;
+  if (!cit) return "Metinde \`\`\` işareti yok: kod blokları kopyalanırken düşmüş. ChatGPT'de cevabın EN ALTINDAKİ Kopyala düğmesini kullan (fareyle seçip kopyalama).";
+  if (!x.dosyalar.length) return cit + " adet \`\`\` işareti var ama index.html / senaryo.md bloğu bulunamadı. Cevabı baştan sona eksiksiz kopyala.";
+  return "Film kimliği (film_id) bulunamadı: cevabın başındaki --- film_id: ... --- satırları kopyalanmamış.";
+}
 function goster(ek) {
-  const x = incele(m.value);
+  const v = m.value, x = incele(v);
   const tamam = !!(x.dosyalar.length && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x.film));
-  b.innerHTML = (!m.value.trim() ? '' : tamam
+  b.innerHTML = (!v.trim() ? '' : tamam
     ? '<span class="ok">✓ ' + x.film + ' · ' + x.islem + ' · ' + x.dosyalar.join(', ') + ' — Gönder\\'e bas.</span>'
-    : '<span class="kotu">' + (x.dosyalar.length ? 'Film kimliği (film_id) bulunamadı.' : 'Kod bloğu bulunamadı: GPT cevabını tamamen kopyala.') + '</span>')
+    : '<span class="kotu">✗ ' + neden(v, x) + '</span>')
+    + (v.trim() ? '<br><small>' + v.length + ' karakter</small>' : '')
     + (ek ? '<br>' + ek : '');
-  g.disabled = !tamam;
+  g.disabled = !v.trim();
   if (tw) tamam ? tw.MainButton.show() : tw.MainButton.hide();
   return tamam;
 }
@@ -344,7 +351,8 @@ async function pano() {
 }
 let gidiyor = false;
 async function gonder() {
-  if (gidiyor || !goster()) return;
+  if (gidiyor) return;
+  if (!goster()) { tw && tw.HapticFeedback && tw.HapticFeedback.notificationOccurred('error'); b.scrollIntoView(); return; }
   gidiyor = true; g.disabled = true; g.textContent = 'Gönderiliyor…';
   tw && tw.MainButton.showProgress();
   try {
