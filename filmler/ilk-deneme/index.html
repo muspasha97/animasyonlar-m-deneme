@@ -81,7 +81,7 @@ const lif = (() => {                                 // kâğıt lifi dokusu
 // katman biçimleri: Path2D (dünya biriminde, katman tuvalinin merkezine göre)
 function tepeler() {
   const p = new Path2D(); p.moveTo(-LW / 2, LH / 2);
-  for (let x = -LW / 2; x <= LW / 2; x += 40) p.lineTo(x, 70 + 120 * vnoise(x * 0.0024 + 3) + 45 * vnoise(x * 0.009 + 7));
+  for (let x = -LW / 2; x <= LW / 2; x += 40) p.lineTo(x, -40 + 110 * vnoise(x * 0.0024 + 3) + 50 * vnoise(x * 0.009 + 7));   // köy çatılarının üstünde görünür
   p.lineTo(LW / 2, LH / 2); p.closePath(); return p;
 }
 const KOY_EVLER = (() => {                           // köy (orta katman) evleri, tohumlu
@@ -132,7 +132,8 @@ function on() {
   return p;
 }
 
-function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez) {
+let KENAR = null;                                    // üst kenar ışığı için ortak geçici tuval
+function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez, ayGuc) {
   const c = yeniTuval(LW * U, LH * U), g = c.getContext('2d');
   g.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
   g.fillStyle = renk; g.fill(sekil);
@@ -141,17 +142,23 @@ function katmanCiz(sekil, renk, aydinlik, tohum, isikMerkez) {
   g.globalAlpha = 0.10; g.fillStyle = g.createPattern(lif, 'repeat'); g.fillRect(0, 0, c.width, c.height);
   g.globalAlpha = 1;
   if (aydinlik < 1) { g.fillStyle = `rgba(2,3,10,${1 - aydinlik})`; g.fillRect(0, 0, c.width, c.height); }
-  // üst kenarda sıcak ışık çizgisi, alt kenarda koyu bant
-  g.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2 + 2.5) * U);
-  g.strokeStyle = `rgba(255,214,160,${0.18 + 0.4 * aydinlik})`; g.lineWidth = 5; g.stroke(sekil);
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  // üst kenarda sıcak ışık çizgisi = biçim eksi 4 birim aşağı kaydırılmış biçim (iç çizgi kalmaz)
+  if (!KENAR) KENAR = yeniTuval(c.width, c.height);
+  const kg = KENAR.getContext('2d');
+  kg.setTransform(1, 0, 0, 1, 0, 0); kg.globalCompositeOperation = 'source-over'; kg.clearRect(0, 0, KENAR.width, KENAR.height);
+  kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2) * U);
+  kg.fillStyle = `rgba(255,214,160,${0.18 + 0.4 * aydinlik})`; kg.fill(sekil);
+  kg.globalCompositeOperation = 'destination-out';
+  kg.setTransform(U, 0, 0, U, (LW / 2) * U, (LH / 2 + 4) * U); kg.fill(sekil);
+  g.drawImage(KENAR, 0, 0);
+  // alt kenarda koyu bant
   const gr = g.createLinearGradient(0, c.height * 0.55, 0, c.height);
   gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)');
   g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
-  if (isikMerkez && aydinlik >= 1) {                 // ay tarafında arkadan ışık (soğuk)
+  if (isikMerkez && aydinlik >= 1 && ayGuc > 0) {    // ay tarafında arkadan ışık (soğuk); öne geldikçe azalır
     const mx = (isikMerkez.x + LW / 2) * U, my = (isikMerkez.y + LH / 2) * U;
     const rg = g.createRadialGradient(mx, my, 0, mx, my, 1100 * U);
-    rg.addColorStop(0, 'rgba(220,230,255,0.22)'); rg.addColorStop(1, 'rgba(220,230,255,0)');
+    rg.addColorStop(0, `rgba(220,230,255,${ayGuc})`); rg.addColorStop(1, 'rgba(220,230,255,0)');
     g.fillStyle = rg; g.fillRect(0, 0, c.width, c.height);
   }
   return c;
@@ -163,8 +170,9 @@ function golgeCiz(kaynak) {                         // yumuşak gölge (yarım �
   return c;
 }
 const KATMAN = [];
+const AY_GUC = { uzak: 0.22, koy: 0.14, yakin: 0.06, on: 0 };   // değer merdiveni: ön katman en koyu kalır
 for (const [ad, sekil, renk, tohum] of [['uzak', tepeler(), PAL.uzak, 1], ['koy', koy(), PAL.koy, 2], ['yakin', yakin(), PAL.yakin, 3], ['on', on(), PAL.on, 4]]) {
-  const isikli = katmanCiz(sekil, renk, 1, tohum, AY), karanlik = katmanCiz(sekil, renk, 0.32, tohum, null);
+  const isikli = katmanCiz(sekil, renk, 1, tohum, AY, AY_GUC[ad]), karanlik = katmanCiz(sekil, renk, 0.32, tohum, null, 0);
   KATMAN.push({ ad, d: DER[ad], isikli, karanlik, golge: ad === 'uzak' ? null : golgeCiz(isikli), sira: KATMAN.length + 1 });
 }
 const YILDIZ = (() => { const r = mulberry(91), a = []; for (let i = 0; i < 150; i++) a.push({ x: (r() - 0.5) * LW, y: -LH / 2 + r() * 620, s: 0.8 + r() * 1.8, k: r() * 100 }); return a; })();
