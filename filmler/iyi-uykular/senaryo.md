@@ -1,7 +1,7 @@
 ---
 film_id: iyi-uykular
 baslik: "İyi Uykular"
-revizyon: r02
+revizyon: r03
 durum: Üretime hazır
 istek: prova
 konsept: crayon-book
@@ -13,23 +13,23 @@ anlatici: yok
 altyazi: yok
 muzik: yok
 ses_stili: dogal
-onay: "r02 kullanıcı düzeltmesi: ayrıntılı yatak ve kız, doğru yorgan çekişi, hafif şömine, düzensiz açılan kırışık kâğıt, odasız lacivert fon ve dağılan beyazlık."
+onay: "r03 kullanıcı düzeltmesi: yalnız arka plan değişecek. Arka plan lacivert tonlarında tatlı bir çocuk odası olacak."
 ---
 
 # İyi Uykular
 
-- Film kimliği iyi-uykular · Revizyon r02 · 9 Aralık 2026.
-- Üretime hazır ilk r02 işlevsel prova. 10–15 saniye aralığından 13,5 sn seçildi; yazı tam açıkken 4,75 sn kalır.
+- Film kimliği iyi-uykular · Revizyon r03 · 9 Aralık 2026.
+- Üretime hazır r03 işlevsel prova. 10–15 saniye aralığından 13,5 sn seçildi; yazı tam açıkken 4,75 sn kalır.
 - S02-P02 / FZ-01. Önceki kol çizimi tek hacimli bir kol gibi görünüyordu. Üst kol, dirsek, ön kol, bilek ve parmak ayrı biçimlendirildi; tutuş boyunca parmak kumaşa bağlıdır.
 
 ## Logline ve yapı
 
-Küçük kız gözünü kapatıp yorganı parmaklarıyla kavrayarak omzuna çeker. Lacivert boşluktaki kırışık kâğıt düzensizce açılır. Ardındaki beyazlık kayıp sönünce «İyi uykular» yazısı kâğıtta kalır.
+Küçük kız gözünü kapatıp yorganı parmaklarıyla kavrayarak omzuna çeker. Lacivert çocuk odasındaki kırışık kâğıt düzensizce açılır. Ardındaki beyazlık kayıp sönünce «İyi uykular» yazısı kâğıtta kalır.
 
 - Üç yapı. (1) Yatak ve not aynı sayfada paralel. (2) Yakın yüz ve sonra genişleme. (3) Önce not, sonra yatak. Birinci yapı eşzamanlı çekişi ve açılışı tek bakışta okutur.
 - Kıyas eseri The Snowman (1982). Dokulu renk, sakin tempo ve söze dayanmayan oyunculuk yaklaşımı. Kız, yatak ve yazı özgün.
 - İmza anı 4,55–8,75. Bir parça kırışık kâğıt dört farklı yönde, düzensiz hareketlerle açılır. Çatlak çizgiler ve basılı harfler yüzle beraber hareket eder. Kamera S02-P02 boyunca sabit.
-- Demo farkı 6/6. Dolu gece sayfasıyla açılış, kendi yorganını çeken kız, çok katlı not, düşük kamera hareketi, yalnız şömine, aynı düzeni koruyan bitiş. Crayon Picture Book kataloğu 439b98af.
+- Demo farkı 6/6. Gece odasıyla açılış, kendi yorganını çeken kız, çok katlı not, düşük kamera hareketi, yalnız şömine, aynı düzeni koruyan bitiş. Crayon Picture Book kataloğu 439b98af.
 
 ## Vuruş tablosu
 
@@ -48,7 +48,7 @@ Küçük kız gözünü kapatıp yorganı parmaklarıyla kavrayarak omzuna çeke
 | --- | --- | --- | --- | --- |
 | F01 | Hikâye ve son an | Göz kapatma, yorganı omza çekme, kırışık kâğıtta «İyi uykular». | ✓ | Kullanıcı r02 |
 | F02 | Süre ve kadraj | 13,5 sn, 16:9, 1920×1080 24 fps, Türkçe. | ✓ | 10–15 sn ve yatay talebi |
-| F03 | Görsel dünya | Pastel masal kitabı. Lacivert #111e39 ve #182849, turkuaz ve adaçayı, kahve ahşap/kestane saç, kırışık krem kâğıt. Tek beyazlık hareketi. Oda geometrisi kullanılmaz. | ✓ | Kullanıcı r02 |
+| F03 | Görsel dünya | Pastel masal kitabı. Lacivert #111e39 ve #182849, turkuaz ve adaçayı, kahve ahşap/kestane saç, kırışık krem kâğıt. Tek beyazlık hareketi. Lacivert duvar, kemerli pencere, perde, çerçeveler, küçük oyuncak rafı ve mavi dokuma. | ✓ | Kullanıcı r03 |
 | F04 | Süreklilik | Aynı kız, aynı yüksek yatak, aynı şekli açılan tek not. | ✓ | Kullanıcı referansları |
 | F05 | Varlıklar | Canvas2D özgün pastel çizimler. Ahşap damarları, başlık ve dikiş, yastık, saç tutamları, kumaş ve bağlı kâğıt ağı. | ✓ | Uygulama |
 | F06 | Ses | Kadraj dışı çok hafif şömine. Kâğıt, kumaş, anlatıcı, müzik ve altyazı kapalı. | ✓ | Kullanıcı r02 |
@@ -61,7 +61,7 @@ Küçük kız gözünü kapatıp yorganı parmaklarıyla kavrayarak omzuna çeke
 | A01 | Kız, yüz, saç ve kol | Kod | Hazır | R02’deki rahat yan yatış ve dalgalı saç |
 | A02 | Başlık, yatak, yastık, yorgan | Kod | Hazır | R01’deki yüksek başlık ve perspektif |
 | A03 | Dört kırışık kat ve el yazısı | Kod | Hazır | Tek bağlı kâğıt, iç yüz baskısı |
-| A04 | Lacivert ve dağılan beyazlık | Kod | Hazır | Oda nesnesi yok |
+| A04 | Lacivert çocuk odası ve dağılan beyazlık | Kod | Hazır | Düşük kontrastlı, sabit arka plan |
 | R01 | Yatak referansı | İlk ek | Okundu | Özgün tasarımda geometri rehberi |
 | R02 | Kız referansı | İkinci ek | Okundu | Özgün tasarımda poz ve ayrıntı rehberi |
 
@@ -84,13 +84,13 @@ Kadraj dışı şömine · kuru odun ve köz · yavaş yanma · küçük ateş �
 
 | Sıra | Sahne kimliği | Sahne adı | Zaman aralığı (sn) | Sonraki sahneye geçiş | Hazırlık durumu |
 | --- | --- | --- | --- | --- | --- |
-| 1 | S01 | Uykuya hazırlanış | 0.0–3.7 | 3,25–3,7 lacivert dokuda ton geçişi. | Üretime hazır |
+| 1 | S01 | Uykuya hazırlanış | 0.0–3.7 | 3,25–3,7 lacivert oda dokusunda ton geçişi. | Üretime hazır |
 | 2 | S02 | Çekiş ve açılış | 3.7–8.75 | 8,30–8,75 gece tonu yerleşir. | Üretime hazır |
 | 3 | S03 | Dingin gece | 8.75–13.5 | Sabit bitiş. | Üretime hazır |
 
 ## Sahne kartı · S01 · Uykuya hazırlanış
 
-Yüksek başlıklı yatak solda, küçük katlı kâğıt ortanın yakınında. Kız gözlerini kapatır.
+Lacivert odada yüksek başlıklı yatak solda, küçük katlı kâğıt ortanın yakınında. Kız gözlerini kapatır.
 
 | Kural | Sahne kararı | Değer | Durum | Karar kaynağı |
 | --- | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ Yüksek başlıklı yatak solda, küçük katlı kâğıt ortanın yakınında. 
 | K02 | Mekân, kadraj, yönler ve konumlar | Solda yatak, orta bölgede katlı kâğıt. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K03 | Hareket, bakış, ifade ve temas | 0,65–1,48 göz kapama; 2,26–3,68 uzanma. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K04 | Kamera hareketi, sabit an ve geçiş | 0–0,45 sabit, 0,45–2,85 içe %3,2 ve 3,7’ye dek sabit. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
-| K05 | Işık, renk ve efekt | Kasıtlı lacivert, sıcak yüz ve ahşap. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
+| K05 | Işık, renk ve efekt | Kasıtlı lacivert oda, sıcak yüz ve ahşap. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K06 | Ses, diyalog, müzik ve sessizlik | 0,38 başlangıçlı uzaktan şömine. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K07 | Referans kimliği ve süreklilik | A01–A04 ve iki ek. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K08 | Kabul ölçütleri | S01-K08-1. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
@@ -115,7 +115,7 @@ Yüksek başlıklı yatak solda, küçük katlı kâğıt ortanın yakınında. 
 
 | Ölçüt kimliği | Kontrol anı (sn) | Koşul | İstenmeyen sonuç | Gözlenen sonuç | Durum |
 | --- | --- | --- | --- | --- | --- |
-| S01-K08-1 | 1.75 | Kızın gözleri kapalı, yatak ve saç ayrıntıları okunuyor, lacivert fonda kâğıt küçük ve katlı. | Oda belirir veya yazı açılır. | Yerel kontrol karesi. | Prova bekliyor |
+| S01-K08-1 | 1.75 | Kızın gözleri kapalı, yatak ve saç ayrıntıları okunuyor, lacivert çocuk odasında kâğıt küçük ve katlı. | Oda detayları öne geçer veya yazı açılır. | Yerel kontrol karesi. | Prova bekliyor |
 
 ## Sahne kartı · S02 · Çekiş ve açılış
 
@@ -127,7 +127,7 @@ El yorganı taşır. Kâğıt dört düzensiz katla açılırken arkadaki soluk 
 | K02 | Mekân, kadraj, yönler ve konumlar | Yatak sol, not orta bölgede. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K03 | Hareket, bakış, ifade ve temas | 3,68–6,55 çekiş, 6,75’te gevşeme; dört kat sırasıyla açılır. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K04 | Kamera hareketi, sabit an ve geçiş | 3,7–5,0 sağı 13 birim ve 1,04 ölçeğe, 5,0–8,75 sabit. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
-| K05 | Işık, renk ve efekt | Lacivert fon, %14 merkez beyazlık. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
+| K05 | Işık, renk ve efekt | Lacivert oda, %14 merkez beyazlık. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K06 | Ses, diyalog, müzik ve sessizlik | 3,96–4,57 kısa sessizlik, sonra uzak şömine. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K07 | Referans kimliği ve süreklilik | A01–A04. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K08 | Kabul ölçütleri | S02-K08-1 ve S02-K08-2. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
@@ -156,7 +156,7 @@ El omuzdaki yorganın üstünde dinlenir. Başlık açık kalır ve beyazlık da
 | K02 | Mekân, kadraj, yönler ve konumlar | İki özne ayrık; kâğıt orta bölgede. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K03 | Hareket, bakış, ifade ve temas | Yorgan omuzda, gözler kapalı, 10,85’te beyazlık biter. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K04 | Kamera hareketi, sabit an ve geçiş | 8,75–9,65 dışa 1,04→1,00, sonra sabit. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
-| K05 | Işık, renk ve efekt | Mat kâğıt ve tekrar lacivert fon. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
+| K05 | Işık, renk ve efekt | Mat kâğıt ve tekrar lacivert odanın doğal koyu tonları. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K06 | Ses, diyalog, müzik ve sessizlik | Şömine sesi 13,5’e kadar söner. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K07 | Referans kimliği ve süreklilik | A01–A04. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
 | K08 | Kabul ölçütleri | S03-K08-1 ve S03-K08-2. | ✓ | r02 kullanıcı düzeltmesi ve uygulama |
@@ -173,7 +173,7 @@ El omuzdaki yorganın üstünde dinlenir. Başlık açık kalır ve beyazlık da
 | Ölçüt kimliği | Kontrol anı (sn) | Koşul | İstenmeyen sonuç | Gözlenen sonuç | Durum |
 | --- | --- | --- | --- | --- | --- |
 | S03-K08-1 | 9.25 | Yorgan omuz hizasında, yüz açık ve gözler kapalı. Düzensiz çizgili kâğıtta İyi uykular bütünüyle okunuyor. | Örtü çekilmez veya yazı eksik kalır. | Yerel kontrol karesi. | Prova bekliyor |
-| S03-K08-2 | 11.5 | Kâğıt açık ve yazı okunur; fon tekrar lacivert ve beyazlık sönmüş. | Beyazlık kalıcı görünür. | Yerel kontrol karesi. | Prova bekliyor |
+| S03-K08-2 | 11.5 | Kâğıt açık ve yazı okunur; lacivert oda tekrar koyu tonlarında ve beyazlık sönmüş. | Beyazlık kalıcı görünür. | Yerel kontrol karesi. | Prova bekliyor |
 
 ## Açık kararlar
 
@@ -186,7 +186,7 @@ El omuzdaki yorganın üstünde dinlenir. Başlık açık kalır ve beyazlık da
 - [x] Altı vuruş, üç sahne, yedi plan ve beş kabul karesi.
 - [x] İki örneğin yatak geometrisi ve yan yatış pozu işlendi.
 - [x] Kol ve yorgan bağlantısı, kâğıt katları ve ışık zinciri denetlendi.
-- [x] Kullanıcı düzeltmesi r02’ye işlendi. 13,5 sn ilk r02 prova; final sesli prova değerlendirmesinden sonra.
+- [x] Arka plan düzeltmesi r03’e işlendi. 13,5 sn r03 prova; final sesli prova değerlendirmesinden sonra.
 
 ## Revizyon geçmişi
 
@@ -194,3 +194,4 @@ El omuzdaki yorganın üstünde dinlenir. Başlık açık kalır ve beyazlık da
 | --- | --- | --- | --- |
 | r01 | Odalı sayfa, üç parçalı not ve hafif hışırtı. | S01–S03 | İlk brif |
 | r02 | Odasız lacivert, ayrıntılı yatak ve kız, tam tutuşlu kol, dört kırışık kat, dağılan beyazlık, şömine. | S01–S03, A01–A04, FZ-01–06 | Kullanıcı düzeltmesi |
+| r03 | Lacivert çocuk odası arka planı. | A04, F03, K05 ve arka plan kabul ifadeleri | Kullanıcı düzeltmesi |

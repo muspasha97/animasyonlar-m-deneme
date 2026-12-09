@@ -16,11 +16,11 @@
 // Kırık, kahve pastel çizgiler; birkaç piksellik taşma ve çapraz el taraması.
 // Tek serin gece yıkaması duvarda; yüz, yastık ve yorgan çizimleri onun üstünde.
 // Yuvarlak çocuk oranı, kısa yüz çizgileri, 12 fps oyunculuk ve kâğıt hissi.
-// Lacivert boşlukta tek sayfa; el yazısı birbirine bağlı dört kırışık katla açılır.
+// Lacivert çocuk odasında tek sayfa; el yazısı birbirine bağlı dört kırışık katla açılır.
 import { clamp, lerp, seg, ss, eio, mulberry, hash } from '/core/lib.js';
 
 // 1. Film bilgisi
-window.FILM = { id: 'iyi-uykular', revizyon: 'r02', konsept: 'crayon-book', fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
+window.FILM = { id: 'iyi-uykular', revizyon: 'r03', konsept: 'crayon-book', fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
 window.DUR = 13.5;
 
 // 2. Zaman çizelgesi
@@ -34,11 +34,11 @@ window.SCENES = Object.entries(SC).map(([id,[t0,t1]]) => ({ id,t0,t1,ad:AD[id],k
 
 // 3. Kabul ölçütleri
 window.CHECKS = [
-  { id: 'S01-K08-1', t: 1.75, olcut: 'Kızın gözleri kapalı, yatak ve saç ayrıntıları okunuyor, lacivert fonda kâğıt küçük ve katlı.' },
+  { id: 'S01-K08-1', t: 1.75, olcut: 'Kızın gözleri kapalı, yatak ve saç ayrıntıları okunuyor, lacivert çocuk odasında kâğıt küçük ve katlı.' },
   { id: 'S02-K08-1', t: 5.5, olcut: 'Parmaklar yorgan kenarında, dirsek ve bilek kesintisiz. Yorgan omza doğru çekilmiş, yüz açık.' },
   { id: 'S02-K08-2', t: 6.5, olcut: 'Farklı yönlerdeki kâğıt katları aynı anda farklı açılarda, arkada hafif hareketli beyazlık var.' },
   { id: 'S03-K08-1', t: 9.25, olcut: 'Yorgan omuz hizasında, yüz açık ve gözler kapalı. Düzensiz çizgili kâğıtta İyi uykular bütünüyle okunuyor.' },
-  { id: 'S03-K08-2', t: 11.5, olcut: 'Kâğıt açık ve yazı okunur; fon tekrar lacivert ve beyazlık sönmüş.' }
+  { id: 'S03-K08-2', t: 11.5, olcut: 'Kâğıt açık ve yazı okunur; lacivert oda tekrar koyu tonlarında ve beyazlık sönmüş.' }
 ];
 
 // 4. Tuval ve palet
@@ -196,16 +196,101 @@ function yildiz(x, y, r) {
   return line(`M${x} ${y-r} Q${x+r*.18} ${y-r*.21} ${x+r*.66} ${y} Q${x+r*.18} ${y+r*.22} ${x} ${y+r}
     Q${x-r*.18} ${y+r*.22} ${x-r*.66} ${y} Q${x-r*.18} ${y-r*.21} ${x} ${y-r} Z`);
 }
-const GECE = (() => {
+const ODA = (() => {
   const {c,g}=camCanvas(DW,DH,.80);
-  const blue=g.createLinearGradient(0,20,DW,DH);
-  blue.addColorStop(0,'#182849');
-  blue.addColorStop(.50,'#111e39');
-  blue.addColorStop(1,'#0c1730');
-  g.fillStyle=blue;
+  const wall=g.createLinearGradient(62,80,1610,752);
+  wall.addColorStop(0,'#2b3c62');
+  wall.addColorStop(.57,'#1c2a4b');
+  wall.addColorStop(1,'#16233f');
+  g.fillStyle=wall;
   g.fillRect(0,0,DW,DH);
-  grad(g,485,428,640,'#20385c','35');
-  grad(g,1250,735,660,'#283b58','2d');
+
+  // Sağ köşe ve mavi ahşap süpürgelik.
+  fill(g,line('M1681 0 H1920 V666 L1681 713Z'),'#1a2845');
+  ink(g,line('M1681 0 Q1672 409 1681 716'),'#3b4b6d',3,.44);
+  const zemin=line('M0 717 Q827 702 1681 712 L1920 665 V1080 H0Z');
+  const board=g.createLinearGradient(0,688,0,1080);
+  board.addColorStop(0,'#283650');
+  board.addColorStop(1,'#17223c');
+  g.fillStyle=board;
+  g.fill(zemin);
+  g.save();g.clip(zemin);
+  for(const [x,y] of [[-308,1090],[41,1090],[314,1090],[598,1090],[891,1090],[1182,1090],[1487,1090],[1829,1090],[2178,1090]]){
+    const a=lerp(x,1020,.65),b=lerp(x,1020,.38);
+    ink(g,line(['M',a,692,'Q',b,876,x,y].join(' ')),'#607091',2.3,.25);
+  }
+  for(const d of ['M0 772 Q687 763 1267 767 Q1702 759 1920 720','M0 851 Q698 838 1288 845 Q1711 834 1920 781',
+    'M0 943 Q711 928 1317 931 Q1748 930 1920 868','M0 1043 Q708 1019 1364 1028 Q1771 1008 1920 947']){
+    ink(g,line(d),'#536583',2.7,.27);
+  }
+  g.restore();
+  fill(g,line('M0 694 Q817 684 1681 700 L1920 652 V671 L1681 720 Q829 703 0 717Z'),'#33425f');
+  ink(g,line('M0 699 Q833 692 1681 704 L1920 655'),'#627395',2.4,.35);
+
+  // Yatağın altındaki mavi dokuma.
+  const hali=diske(406,779,404,105,-.018);
+  tints(g,hali,'#435575',.77);
+  tints(g,diske(410,781,375,89,-.018),'#3e5070',.78);
+  hatch(g,hali,-15,667,853,231,'#8190ac',182,.13);
+  ink(g,diske(410,779,373,87,-.018),'#647799',2.9,.42);
+  ink(g,diske(410,779,353,77,-.018),'#586b90',1.8,.40);
+
+  // Ay ışığı alan küçük, kemerli pencere.
+  const nis=line('M1422 535 L1422 306 Q1422 178 1539 169 Q1662 177 1662 307 L1662 537Z');
+  fill(g,nis,'#101c35');
+  const cerceve=line('M1433 524 V306 Q1433 191 1539 182 Q1649 190 1650 307 V526Z');
+  wax(g,cerceve,'#516587',0,.88);
+  const cam=line('M1451 509 V311 Q1454 214 1539 204 Q1628 212 1632 311 V511Z');
+  fill(g,cam,'#142443');
+  g.save();g.clip(cam);
+  grad(g,1557,300,178,'#627a9f','3d');
+  tints(g,line('M1451 450 Q1489 416 1536 448 Q1571 421 1634 433 V512 H1450Z'),'#3f5478',.54);
+  const ay=line('M1569 249 Q1541 258 1544 281 Q1546 303 1569 311 Q1543 322 1526 301 Q1511 283 1527 262 Q1541 244 1569 249Z');
+  tints(g,ay,'#a8b7d0',.85);
+  for(const [x,y,r] of [[1487,279,6],[1602,305,7],[1502,349,4],[1586,358,6],[1610,256,3],[1479,389,3]]){
+    tints(g,yildiz(x,y,r),'#a4b7d6',.67);
+  }
+  g.restore();
+  ink(g,line('M1540 206 Q1540 356 1541 515 M1451 386 Q1540 381 1634 387'),'#56698b',5.1,.94);
+  const sol=line('M1415 215 Q1450 189 1491 187 Q1467 259 1468 319 Q1460 384 1432 427 Q1427 459 1439 515 L1402 514 Q1388 470 1402 419 Q1418 327 1415 215Z');
+  const sag=line('M1588 191 Q1627 194 1666 216 Q1661 322 1674 403 Q1687 455 1677 515 L1635 517 Q1649 472 1639 435 Q1616 380 1617 319 Q1611 254 1588 191Z');
+  wax(g,sol,'#34466c',0,.80);
+  wax(g,sag,'#354972',0,.80);
+  for(const d of ['M1470 204 Q1448 281 1447 348 Q1439 385 1427 409','M1443 210 Q1437 323 1420 395 Q1408 445 1418 509',
+    'M1609 206 Q1631 279 1630 335 Q1631 384 1651 434','M1642 210 Q1640 332 1660 408 Q1674 469 1662 508']){
+    ink(g,line(d),'#7687aa',3.8,.40);
+  }
+  ink(g,line('M1400 418 Q1417 421 1434 415 M1641 426 Q1656 430 1676 422'),'#8293ae',4.3,.56);
+  wax(g,line('M1410 514 Q1534 518 1672 512 L1665 536 Q1544 540 1414 535Z'),'#506385',0,.83);
+
+  // Solda iki küçük ay ve yıldız resmi.
+  for(const [x,y,w,h] of [[205,101,106,129],[358,142,83,98]]){
+    at(g,x,y,1,()=>{
+      const form=line(['M0 0 H',w,'V',h,'H0Z'].join(' '));
+      wax(g,form,'#405171',0,.80);
+      fill(g,line(['M7 8 H',w-7,'V',h-7,'H7Z'].join(' ')),'#253658');
+      ink(g,line(['M3',h-3,'V3 H',w-3].join(' ')),'#7a8cac',2.6,.55);
+      tints(g,yildiz(w*.50,h*.42,w*.18),'#a3b1cb',.63);
+      tints(g,yildiz(w*.73,h*.68,w*.073),'#8297b9',.70);
+      tints(g,yildiz(w*.30,h*.68,w*.061),'#728bb5',.68);
+    });
+  }
+  // Pencere altındaki sessiz raf, laciverdin farklı tonlarıyla.
+  const shelf=line('M1591 604 Q1692 602 1788 598 L1800 616 L1786 632 H1590 Q1579 624 1591 604Z');
+  for(const [x,y,w,h] of [[1605,551,26,53],[1635,561,27,43],[1667,545,20,59],[1692,559,29,45]]){
+    const book=line(['M',x,y,'h',w,'v',h,'h',-w,'Z'].join(' '));
+    wax(g,book,x%3?'#415479':'#53658a',0,.87);
+    ink(g,line(['M',x+5,y+7,'v',h-13].join(' ')),'#91a3c1',2.4,.40);
+  }
+  tints(g,diske(1750,577,24,27,.04),'#657899',.72);
+  tints(g,diske(1735,554,9,11,-.55),'#657899',.69);
+  tints(g,diske(1766,554,9,11,.55),'#657899',.69);
+  tints(g,diske(1750,596,25,11,.01),'#4d6389',.90);
+  tints(g,diske(1741,577,2.1,2.8),'#253858',.82);
+  tints(g,diske(1758,577,2.1,2.8),'#253858',.82);
+  tints(g,diske(1750,584,3.1,2.1),'#314565',.82);
+  wax(g,shelf,'#394d71',0,.83);
+  ink(g,line('M1594 609 Q1692 607 1789 604'),'#7185a5',3.1,.45);
   fitDoku(g,line('M0 0 H1920 V1080 H0Z'),'dis',.66);
   return c;
 })();
@@ -799,7 +884,7 @@ window.render = (t) => {
   ctx.save();
   ctx.translate(p.x,p.y);
   ctx.scale(p.s,p.s);
-  ctx.drawImage(GECE,0,0,DW,DH);
+  ctx.drawImage(ODA,0,0,DW,DH);
   sahneYikama(t);
   beyazlik(t);
   at(ctx,BED.x,BED.y,BED.s,()=>{
