@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>İyi Uykular</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #244b50; overflow: hidden; }
+  html, body { margin: 0; padding: 0; background: #111e39; overflow: hidden; }
   canvas { display: block; }
 </style>
 </head>
@@ -16,27 +16,29 @@
 // Kırık, kahve pastel çizgiler; birkaç piksellik taşma ve çapraz el taraması.
 // Tek serin gece yıkaması duvarda; yüz, yastık ve yorgan çizimleri onun üstünde.
 // Yuvarlak çocuk oranı, kısa yüz çizgileri, 12 fps oyunculuk ve kâğıt hissi.
-// Masal tek sayfada. Başlık özgün el çizimi; iki gerçek kâğıt katına bağlanır.
+// Lacivert boşlukta tek sayfa; el yazısı birbirine bağlı dört kırışık katla açılır.
 import { clamp, lerp, seg, ss, eio, mulberry, hash } from '/core/lib.js';
 
 // 1. Film bilgisi
-window.FILM = { id: 'iyi-uykular', revizyon: 'r01', konsept: 'crayon-book', fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
-window.DUR = 12;
+window.FILM = { id: 'iyi-uykular', revizyon: 'r02', konsept: 'crayon-book', fps: 24, w: 1920, h: 1080, dil: 'tr', gren: 0 };
+window.DUR = 13.5;
 
 // 2. Zaman çizelgesi
-const SC = { S01: [0, 3.8], S02: [3.8, 7.4], S03: [7.4, window.DUR] };
-const AD = { S01: 'Gözler kapanırken', S02: 'Yorgan ve katlar', S03: 'İyi uykular' };
-const T = { gozBas: 0.75, gozSon: 1.5, gozKontrol: 1.75, yaklas: [0.5, 2.8], el: 32/12,
-  tut: 3.55, kumasBit: 4.45, sag: 5.25, sol: 140/24, elKontrol: 5.5, katKontrol: 6,
-  birak: 6.65, otur: 7.18, yazi: SC.S03[0], geri: 8.4, sonKontrol: 10.5 };
-window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1, ad: AD[id], karanlik: false }));
+const SC = { S01: [0, 3.7], S02: [3.7, 8.75], S03: [8.75, window.DUR] };
+const AD = { S01: 'Uykuya hazırlanış', S02: 'Çekiş ve açılış', S03: 'Dingin gece' };
+const T = { gozBas: .65, gozSon: 1.48, yaklas: [.45, 2.85], el: 2.26, tut: 3.68,
+  cekBir: 4.47, cekIki: 6.55, birak: 6.75, dinlen: 7.33,
+  yaprak: [4.55,5.32,6.11,6.82], ates1: [.38,3.96], ates2: [4.57,window.DUR],
+  yanas: 5, yazi: SC.S03[0], geri: 9.65, isikSon: 10.85 };
+window.SCENES = Object.entries(SC).map(([id,[t0,t1]]) => ({ id,t0,t1,ad:AD[id],karanlik:true }));
 
 // 3. Kabul ölçütleri
 window.CHECKS = [
-  { id: 'S01-K08-1', t: T.gozKontrol, olcut: 'Gözler kapalı, kız ve yatak solda, sağdaki not katlı ve yazı gizli.' },
-  { id: 'S02-K08-1', t: T.elKontrol, olcut: 'El yorgan kenarını tutuyor, yorgan yükselmiş ve yüz açık.' },
-  { id: 'S02-K08-2', t: T.katKontrol, olcut: 'Sağ kâğıt kanadı sola göre daha açık, ortada kat gölgesi görünür.' },
-  { id: 'S03-K08-1', t: T.sonKontrol, olcut: 'Yorgan omuzda, gözler kapalı. Sağda açık kâğıtta İyi uykular yazısı ve iki kat izi net.' }
+  { id: 'S01-K08-1', t: 1.75, olcut: 'Kızın gözleri kapalı, yatak ve saç ayrıntıları okunuyor, lacivert fonda kâğıt küçük ve katlı.' },
+  { id: 'S02-K08-1', t: 5.5, olcut: 'Parmaklar yorgan kenarında, dirsek ve bilek kesintisiz. Yorgan omza doğru çekilmiş, yüz açık.' },
+  { id: 'S02-K08-2', t: 6.5, olcut: 'Farklı yönlerdeki kâğıt katları aynı anda farklı açılarda, arkada hafif hareketli beyazlık var.' },
+  { id: 'S03-K08-1', t: 9.25, olcut: 'Yorgan omuz hizasında, yüz açık ve gözler kapalı. Düzensiz çizgili kâğıtta İyi uykular bütünüyle okunuyor.' },
+  { id: 'S03-K08-2', t: 11.5, olcut: 'Kâğıt açık ve yazı okunur; fon tekrar lacivert ve beyazlık sönmüş.' }
 ];
 
 // 4. Tuval ve palet
@@ -50,7 +52,7 @@ const U = Math.min(W, H) / 1080;
 const DW = window.FILM.w;
 const DH = window.FILM.h;
 const PAL = {
-  gece: '#244b50', duvar: '#678f86', su: '#5c9894', suIsik: '#a2b6a1',
+  gece: '#111e39', duvar: '#678f86', su: '#5c9894', suIsik: '#a2b6a1',
   kagit: '#f4ead5', selulose: '#ead9b8', kagitKoyu: '#d2bb96', kenar: '#ffeecd',
   ada: '#82a485', adaAcik: '#c1c89a', adaKoyu: '#55786a', kumas: '#719b8a',
   yatak: '#ab7453', ahsapIsik: '#d4a477', ahsapGolge: '#785240',
@@ -58,11 +60,12 @@ const PAL = {
   sacIsik: '#ac6d4d', pijama: '#b67b70', pijamaIsik: '#e8b3a0', sicak: '#e8c181'
 };
 const ISIK = { x: 260, y: 95, renk: PAL.kenar };
-const NOTE = { x: 1400, y: 555, mid: 107, wing: 222, h: 482 };
-const TUT = { omuz: { x: 506, y: 532 }, ilk: { x: 475, y: 514 },
-  ilkKose: { x: 617, y: 575 }, sonKose: { x: 540, y: 524 }, uyku: { x: 471, y: 521 } };
+const NOTE = { x: 1162, y: 540, w: 750, h: 525, xc: [246, 505], yc: [184, 345] };
+const BED = { x: -76, y: 66, s: .88 };
+const TUT = { omuz: { x: 490, y: 523 }, ilk: { x: 523, y: 553 },
+  ilkKose: { x: 595, y: 586 }, sonKose: { x: 520, y: 510 }, uyku: { x: 528, y: 520 },
+  ust: 61, alt: 58 };
 const DT = 1 / 240;
-const page = new Path2D('M106 119 Q118 96 144 105 Q548 99 963 103 Q1409 91 1791 108 Q1822 110 1823 137 L1814 941 Q1814 968 1789 970 Q1356 979 963 974 Q552 981 134 969 Q107 968 101 943 L95 150 Q94 131 106 119 Z');
 const line = (d) => new Path2D(d);
 function diske(x, y, rx, ry, a = 0) {
   const p = new Path2D();
@@ -193,85 +196,67 @@ function yildiz(x, y, r) {
   return line(`M${x} ${y-r} Q${x+r*.18} ${y-r*.21} ${x+r*.66} ${y} Q${x+r*.18} ${y+r*.22} ${x} ${y+r}
     Q${x-r*.18} ${y+r*.22} ${x-r*.66} ${y} Q${x-r*.18} ${y-r*.21} ${x} ${y-r} Z`);
 }
-const ODA = (() => {
-  const { c, g } = camCanvas(DW, DH, 0.85);
-  g.fillStyle = PAL.gece;
-  g.fillRect(0, 0, DW, DH);
-  fitDoku(g, line('M0 0H1920V1080H0Z'), 'dis', 1);
-  g.save();
-  const ofs = golgeVektor(961, 513, 19);
-  g.translate(ofs.x, ofs.y);
-  tints(g, page, '#193136', 0.64);
-  g.restore();
-  wax(g, page, PAL.kagit, 2, 0.38);
-  g.save();
-  g.clip(page);
-  const wall = line('M89 123 Q408 97 746 119 Q1272 87 1827 119 L1820 792 Q1464 810 1091 766 Q685 715 90 797 Z');
-  wax(g, wall, '#bad0b6', 0, 0.42);
-  const skyWash = line('M94 130 Q442 67 808 169 Q1044 209 1184 152 Q1470 95 1831 121 L1826 559 Q1560 633 1310 621 Q1023 531 791 574 Q432 676 80 610Z');
-  tints(g, skyWash, PAL.duvar, 0.44);
-  grad(g, ISIK.x, ISIK.y, 800, ISIK.renk, 'a0');
-  const woodFloor = line('M90 754 Q473 716 807 752 Q1320 797 1845 748 V999 H85Z');
-  wax(g, woodFloor, '#d6bb95', 0, 0.55);
-  ink(g, line('M98 757 Q436 725 851 755 Q1360 802 1820 764'), PAL.ahsapGolge, 4, 0.20);
-  const r = mulberry(857);
-  for (let i = 0; i < 23; i++) {
-    const x = 123 + i * 79 + 26 * r();
-    const y = lerp(821, 961, r());
-    ink(g, line(`M${x} ${y} q${30+r()*55} -5 ${90+r()*100} 4`), i % 3 ? PAL.ahsapGolge : PAL.kagit,
-      2 + 3 * r(), 0.20);
-  }
-  const alcove = line('M137 742 L135 367 Q137 204 278 191 Q420 177 483 324 L506 498 L469 725Z');
-  tints(g, alcove, '#7f9d8a', 0.24);
-  ink(g, line('M148 726 L148 374 Q153 224 271 207 Q401 183 462 326'), '#6b887d', 4, 0.29);
-  const window = line('M176 450 L176 326 Q182 236 277 224 Q357 225 379 304 L381 448Z');
-  wax(g, window, '#5d8580', 5, 0.69);
-  const glass = line('M189 431 L189 328 Q191 251 274 241 Q340 241 364 310 L367 431Z');
-  wax(g, glass, '#4c7978', 0, 0.60);
-  tints(g, line('M197 427 Q272 385 359 411 L361 432 H194Z'), '#76a095', 0.53);
-  ink(g, line('M273 243 L275 432 M187 348 Q267 345 367 347'), PAL.kagit, 7, 0.74);
-  fill(g, line('M296 273 Q274 299 304 318 Q283 326 271 307 Q259 282 285 272Z'), PAL.sicak);
-  for (const [x, y, size] of [[220,290,7],[328,335,9],[242,377,5],[345,279,5]]) wax(g, yildiz(x, y, size), PAL.kagit);
-  wax(g, line('M168 435 Q270 433 390 430 L384 452 L170 455Z'), PAL.ahsapIsik, 3.3, 0.71);
-  const curtain = line('M156 232 Q186 221 214 219 Q192 271 196 320 Q174 341 168 376 Q156 409 179 433 L144 447 Q119 411 126 370 Q141 297 156 232Z');
-  wax(g, curtain, '#77a59b', 3.4, 0.74);
-  hatch(g, curtain, 120, 232, 110, 222, PAL.kagit, 27, 0.30);
-  ink(g, line('M177 229 Q147 320 151 375 M163 341 Q168 365 177 430'), '#557e77', 3.6, 0.66);
-  const paletteMarks = [[489,220,11],[536,246,7],[747,252,8],[914,215,13],[1043,286,8],
-    [1245,202,10],[1509,218,11],[1695,218,7],[1724,833,10],[1130,838,9]];
-  for (const [x,y,r] of paletteMarks) {
-    tints(g, yildiz(x,y,r), x % 2 ? PAL.kagit : '#ad916e', x > 1060 ? 0.60 : 0.66);
-  }
-  ink(g, line('M117 142 Q164 122 226 125 M1650 132 Q1720 125 1796 140 M126 930 Q172 947 212 943 M1714 947 Q1756 948 1792 932'),
-    '#8a8167', 2.8, 0.43);
-  g.restore();
+const GECE = (() => {
+  const {c,g}=camCanvas(DW,DH,.80);
+  const blue=g.createLinearGradient(0,20,DW,DH);
+  blue.addColorStop(0,'#182849');
+  blue.addColorStop(.50,'#111e39');
+  blue.addColorStop(1,'#0c1730');
+  g.fillStyle=blue;
+  g.fillRect(0,0,DW,DH);
+  grad(g,485,428,640,'#20385c','35');
+  grad(g,1250,735,660,'#283b58','2d');
+  fitDoku(g,line('M0 0 H1920 V1080 H0Z'),'dis',.66);
   return c;
 })();
-
+function ctxWood(g,p,x,y,w,h,seed){
+  const r=mulberry(seed);
+  g.save();
+  g.clip(p);
+  for(let i=0;i<48;i++){
+    const iy=y+r()*h;
+    const ix=x-8+r()*w*.58;
+    const len=lerp(32,w*.82,r());
+    const d=lerp(-14,13,r());
+    ink(g,line(['M',ix,iy,'q',len*.45,d,len,lerp(-4,4,r())].join(' ')),
+      i%3 ? '#815138' : '#f2bf8f',lerp(.9,2.8,r()),lerp(.13,.37,r()));
+  }
+  g.restore();
+}
 function yatakBoyasi(g) {
   const c = golgeVektor(563, 745, 26);
   g.save();
   g.translate(c.x, c.y);
-  tints(g, diske(590, 729, 411, 54, 0.04), '#886653', 0.21);
-  tints(g, diske(590, 736, 370, 38, 0.04), '#745a4a', 0.28);
+  g.translate(590,751);
+  g.scale(1,.13);
+  grad(g,0,0,422,'#050f20','94');
   g.restore();
-  const halı = line('M309 735 Q462 719 604 746 L897 790 Q936 801 929 819 L913 841 Q785 851 650 820 L306 783 Q269 776 280 751Z');
-  wax(g, halı, '#b89473', 4, 0.56);
-  hatch(g, halı, 268, 725, 665, 128, PAL.kagit, 154, 0.40);
-  ink(g, line('M298 765 Q358 773 563 793 Q764 822 899 823'), '#e1c99e', 5, 0.60);
-  for (let i = 0; i < 19; i++) {
-    const x = 309 + 30 * i;
-    const y = 784 + (i > 9 ? 37 : i * 3.8);
-    ink(g, line(`M${x} ${y} q-2 7 -5 12`), PAL.ahsapIsik, 3.2, 0.7);
-  }
   wax(g, line('M224 554 L269 571 L264 683 Q245 692 229 676Z'), PAL.ahsapGolge, 6);
   wax(g, line('M835 679 L884 673 L878 759 Q862 772 844 764Z'), PAL.ahsapGolge, 6);
   wax(g, line('M713 710 L763 737 L758 815 Q737 824 721 814Z'), PAL.yatak, 6);
   const headboard = line('M231 557 Q222 490 223 406 L218 339 Q217 302 255 291 Q354 264 449 292 Q474 296 476 330 L490 496 L277 569Z');
   wax(g, headboard, PAL.yatak, 7);
   const inset = line('M246 526 L246 345 Q247 323 270 322 Q351 298 429 318 Q443 323 446 342 L456 491 L278 538Z');
-  wax(g, inset, PAL.ahsapIsik, 5.3, 0.70);
-  hatch(g, inset, 239, 314, 222, 225, PAL.ahsapGolge, 24, 0.19);
+  wax(g, inset, PAL.ahsapIsik, 5.3, .70);
+  const panel=line('M260 516 L258 354 Q259 336 282 330 Q360 313 426 332 Q434 337 435 352 L443 483 L278 528Z');
+  wax(g,panel,'#bc875c',3.8,.79);
+  tints(g,line('M269 343 Q321 318 392 328 Q322 341 277 372 L279 518 L265 523Z'),'#ecc195',.55);
+  tints(g,line('M427 333 Q435 340 436 351 L444 485 L279 529 L277 507 L422 474Z'),'#855538',.43);
+  ctxWood(g,panel,260,332,186,184,417);
+  for(const [x,y] of [[268,367],[426,357],[278,499],[427,472]]){
+    wax(g,diske(x,y,4.2,4.2),'#875d43');
+    tints(g,diske(x-1.1,y-1.2,1.4,1.4),PAL.kenar,.80);
+  }
+  hatch(g, inset, 239, 314, 222, 225, PAL.ahsapGolge, 24, .13);
+  const trim=line('M270 399 V351 Q323 324 417 342 L426 378 M278 392 L278 360 Q341 337 408 349');
+  ink(g,trim,'#f1c99c',3.9,.79);
+  const carving=line('M325 354 q13-1 22-10 q10 9 22 11 q-13 2-20 12 q-8-10-24-13Z');
+  tints(g,carving,'#704934',.58);
+  ink(g,line('M331 355 q11-2 16-7 q8 7 15 8 q-8 1-13 6 q-8-7-18-7'),'#e4b487',2.4,.80);
+  for(const x of [300,313,382,395]){
+    wax(g,diske(x,353,3.3,3.3),'#85583a');
+    tints(g,diske(x-.7,352.3,1.4,1.2),'#ecc698',.86);
+  }
   ink(g, line('M251 359 Q289 336 415 330 M242 331 Q282 303 437 301'), PAL.kagit, 4.1, 0.56);
   for (const [x,y] of [[223,302],[464,306]]) {
     wax(g, line(`M${x-11} ${y} q1-15 11-20 q10 6 15 18 l7 13 q-17 14-37 3Z`), PAL.ahsapIsik, 5.5, 0.75);
@@ -284,11 +269,29 @@ function yatakBoyasi(g) {
   wax(g, mat, '#f1ddba', 6);
   wax(g, line('M231 569 Q239 584 261 589 L738 721 Q760 727 780 719 L959 637 L954 656 Q948 669 930 678 L774 749 Q749 760 728 751 L255 619 Q233 611 230 589Z'), '#cdb495', 2.4);
   ink(g, line('M247 593 Q291 607 359 626 L714 726 M778 734 L943 655'), PAL.kagit, 4, 0.77);
+  const yastikArka=line('M342 451 Q352 427 385 416 Q447 402 487 425 Q513 439 521 463 L552 492 Q576 513 560 530 Q529 557 481 554 Q446 550 421 538 Q371 519 337 493Z');
+  wax(g,yastikArka,'#82a49f',4.4,.64);
+  tints(g,line('M351 482 Q411 487 473 468 Q503 456 514 449 L552 498 Q575 519 549 535 Q503 561 458 551 Q383 527 351 505Z'),'#527972',.50);
+  ink(g,line('M365 443 Q416 416 470 430 Q490 438 507 452 M507 534 Q537 525 550 515'),'#cfdfc8',4.1,.62);
   const pillow = line('M272 475 Q273 454 296 443 Q323 422 373 417 Q406 407 462 423 Q484 434 503 462 L548 516 Q559 541 533 553 Q480 587 414 588 Q357 588 317 566 Q279 550 270 527 Q259 507 272 475Z');
   wax(g, pillow, PAL.kagit, 5.1, 0.52);
   hatch(g, pillow, 266, 425, 253, 168, '#866c58', 54, 0.11);
   tints(g, line('M278 526 Q322 552 377 554 Q464 562 544 516 Q560 538 534 553 Q481 585 416 586 Q353 587 313 565Z'), '#c6b29a', 0.67);
-  ink(g, line('M278 493 Q291 457 338 446 M295 541 Q320 554 369 563 M485 474 Q509 485 521 503'), '#ae927d', 3.1, 0.65);
+  ink(g, line('M278 493 Q291 457 338 446 M295 541 Q320 554 369 563 M485 474 Q509 485 521 503'), '#ae927d', 3.1, .65);
+  g.save();g.setLineDash([3,7]);
+  ink(g,line('M280 489 Q296 458 338 450 Q378 435 420 444 M288 537 Q318 562 359 571 Q446 586 502 559'), '#877868',2,.51);
+  ink(g,line('M255 603 L727 736 Q752 746 777 734 L937 662'),'#8b735e',2.8,.73);
+  g.restore();
+  for(let i=0;i<13;i++){
+    const x=290+i*34;
+    const y=636+i*9.72;
+    const d=6+5*hash(723+i);
+    ink(g,line(['M',x,y,'q',14,-3,31,d].join(' ')),i%3?'#d79f73':'#623c32',2.1,.48);
+  }
+  for(const [x,y] of [[263,650],[743,786],[909,725],[242,322],[450,320]]){
+    wax(g,diske(x,y,4.7,4.0,-.17),'#624238');
+    tints(g,diske(x-1,y-1,1.4,1.4),'#edc493',.80);
+  }
 }
 const YATAK = (() => {
   const { c, g } = camCanvas(DW, DH, 0.8);
@@ -309,46 +312,85 @@ function benzet(adim, ilk) {
   };
 }
 const rad = (value) => value * Math.PI / 180;
-const LEFT = -1;
-const RIGHT = 1;
-const folds = [
-  { dir: LEFT, start: T.sol, stiffness: 43, damping: 13.2 },
-  { dir: RIGHT, start: T.sag, stiffness: 37, damping: 12.6 }
-].map((f) => ({ ...f, motion: benzet((s, t) => {
-  if (t < f.start) return s;
-  const v = s.v + (-f.stiffness * s.x - f.damping * s.v) * DT;
-  const x = Math.max(0, s.x + v * DT);
-  return { x, v: x === 0 ? 0 : v };
-}, { x: rad(177), v: 0 }) }));
-
 function cekis(t) {
-  return 0.26 * ss(seg(t, T.tut, T.kumasBit))
-    + 0.74 * ss(seg(t, T.sag, T.birak - 0.3));
+  return .31*ss(seg(t,T.tut,T.cekBir))+.69*ss(seg(t,T.cekBir+.24,T.cekIki-.39));
 }
-const YORGAN_HAREKET = benzet((s, t) => {
-  const v = s.v + (63 * (cekis(t) - s.x) - 16 * s.v) * DT;
-  return { x: s.x + v * DT, v };
-}, { x: 0, v: 0 });
-function kose(t) {
-  const k = YORGAN_HAREKET(t).x;
-  return { x: lerp(TUT.ilkKose.x, TUT.sonKose.x, k), y: lerp(TUT.ilkKose.y, TUT.sonKose.y, k) };
+const YORGAN_HAREKET=benzet((s,t)=>{
+  const v=s.v+(91*(cekis(t)-s.x)-18.5*s.v)*DT;
+  return {x:s.x+v*DT,v};
+},{x:0,v:0});
+function iplik(t){
+  const a=YORGAN_HAREKET(t).x;
+  return {x:lerp(TUT.ilkKose.x,TUT.sonKose.x,a),y:lerp(TUT.ilkKose.y,TUT.sonKose.y,a)};
 }
-function elPoz(t) {
-  const k = kose(t);
-  if (t < T.tut) {
-    const p = ss(seg(t, T.el, T.tut));
-    return { x: lerp(TUT.ilk.x, k.x, p), y: lerp(TUT.ilk.y, k.y, p) - 22 * Math.sin(Math.PI*p) };
+function kose(t){return iplik(t);}
+function elPoz(t){
+  const q=kose(t);
+  if(t<T.tut){
+    const f=ss(seg(t,T.el,T.tut));
+    return {x:lerp(TUT.ilk.x,q.x,f),y:lerp(TUT.ilk.y,q.y,f)+5*Math.sin(Math.PI*f)};
   }
-  const b = ss(seg(t, T.birak, T.yazi - 0.05));
-  return { x: lerp(k.x, TUT.uyku.x, b), y: lerp(k.y, TUT.uyku.y, b) - 13 * Math.sin(Math.PI*b) };
+  const r=ss(seg(t,T.birak,T.dinlen));
+  return {x:lerp(q.x,TUT.uyku.x,r),y:lerp(q.y,TUT.uyku.y,r)};
 }
-function dirsek(a, b, upper, lower) {
-  const dx = b.x-a.x;
-  const dy = b.y-a.y;
-  const d = clamp(Math.hypot(dx,dy), 12, upper+lower-0.1);
-  const n = (d*d + upper*upper-lower*lower)/(2*d);
-  const h = Math.sqrt(Math.max(0,upper*upper-n*n));
-  return { x: a.x+(n*dx-h*dy)/d, y: a.y+(n*dy+h*dx)/d };
+function nokta(a,b,k){return {x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k)};}
+function yon(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);
+  return {x:dx/l,y:dy/l};
+}
+function yan(a,d,r){return [a.x-d.y*r,a.y+d.x*r].join(' ');}
+function xy(a){return a.x+' '+a.y;}
+function kemikler(t){
+  const hand=elPoz(t);
+  const kavra=ss(seg(t,T.tut-.23,T.tut))*(1-ss(seg(t,T.birak,T.dinlen)));
+  const angle=lerp(-.13,-.38,kavra);
+  const wrist={x:hand.x-13*Math.cos(angle),y:hand.y-13*Math.sin(angle)};
+  const a=TUT.omuz, u=yon(a,wrist);
+  const d=Math.hypot(wrist.x-a.x,wrist.y-a.y);
+  const c=(d*d+TUT.ust*TUT.ust-TUT.alt*TUT.alt)/(2*d);
+  const h=Math.sqrt(Math.max(0,TUT.ust*TUT.ust-c*c));
+  const elbow={x:a.x+c*u.x-h*u.y,y:a.y+c*u.y+h*u.x};
+  return {hand,kavra,angle,wrist,elbow,shoulder:a};
+}
+function kolSekli(a,b,c){
+  const u=yon(a,b),v=yon(b,c);
+  const k=yon({x:0,y:0},{x:u.x+v.x,y:u.y+v.y});
+  const q=nokta(a,b,.73),r=nokta(b,c,.24);
+  return line(['M',yan(a,u,18),'Q',yan(q,u,17),yan(b,k,14),'Q',yan(r,v,13),yan(c,v,10),
+    'L',yan(c,v,-10),'Q',yan(r,v,-13),yan(b,k,-14),'Q',yan(q,u,-18),yan(a,u,-18),'Q',
+    a.x-19,a.y-10,yan(a,u,18),'Z'].join(' '));
+}
+function kolCiz(t,parca){
+  const {hand,wrist,shoulder,elbow,angle,kavra}=kemikler(t);
+  if(parca==='kol'){
+    const sleeveEnd=nokta(elbow,wrist,.53);
+    const v=yon(elbow,wrist);
+    const sleeve=kolSekli(shoulder,elbow,sleeveEnd);
+    wax(ctx,sleeve,'#c49382',3.8,.78);
+    tints(ctx,line(['M',yan(shoulder,yon(shoulder,elbow),11),'Q',yan(elbow,v,20),yan(sleeveEnd,v,9),
+      'L',yan(sleeveEnd,v,2),'Q',xy(elbow),shoulder.x+7,shoulder.y+2,'Z'].join(' ')), '#9a6266',.58);
+    hatch(ctx,sleeve,450,490,163,150,'#efd1ae',329,.37);
+    const fore=line(['M',yan(sleeveEnd,v,9),'Q',yan(nokta(sleeveEnd,wrist,.53),v,10),yan(wrist,v,8),
+      'L',yan(wrist,v,-8),'Q',yan(nokta(sleeveEnd,wrist,.53),v,-10),yan(sleeveEnd,v,-9),'Z'].join(' '));
+    wax(ctx,fore,PAL.deri,3.4);
+    ink(ctx,line(['M',yan(sleeveEnd,v,-8),'L',yan(sleeveEnd,v,8)].join(' ')), '#f0c6aa',5.3,.92);
+    const cuff=nokta(elbow,sleeveEnd,.76);
+    ink(ctx,line(['M',yan(cuff,v,-9),'L',yan(cuff,v,9)].join(' ')), '#945f62',2.1,.67);
+    return;
+  }
+  ctx.save();
+  ctx.translate(hand.x,hand.y);
+  ctx.rotate(angle);
+  const palm=line('M-15-7 Q-10-13-2-12 Q3-17 10-13 Q16-11 14-7 Q19-7 17-3 Q19 1 15 3 Q16 8 11 8 Q10 13 4 12 L-8 10 Q-16 8-16 1Z');
+  wax(ctx,palm,PAL.deri,3.3,.82);
+  tints(ctx,line('M-14 4 Q-4 7 4 7 Q9 6 14 3 Q15 9 7 12 L-6 10Z'),'#c58173',.54);
+  ink(ctx,line('M2-8 q6-2 11 1 M5-3 q6-2 11 0 M4 3 q6-1 10-1 M-6 2 q4 0 7 3'),'#a46858',1.8,.77);
+  if(kavra>.01){
+    wax(ctx,line('M-2 5 Q4 6 9 2 L14 7 Q9 15-3 13Z'),PAL.adaAcik,1.8,.78);
+    wax(ctx,line('M-1-3 Q7-4 10 0 Q11 3 7 6 Q3 8-2 5 Q-6 2-1-3Z'),PAL.deri,1.9,.85);
+    ink(ctx,line('M5-1 q3 1 2 4'),'#b57368',1.5,.76);
+  }
+  ctx.restore();
 }
 
 const KIZ = (() => {
@@ -372,42 +414,42 @@ const KIZ = (() => {
   hatch(g, sacArka, -112, -95, 243, 170, PAL.ahsapIsik, 647, 0.12);
   ink(g, line('M-92-35 Q-53-69-9-75 M7-77 Q49-78 77-54 M-96-26 Q-86-44-74-49 M71 30 Q89 47 110 55 M83 54 Q100 68 118 66 M-86 62 Q-77 73-58 76 M90 22 Q103 33 118 38'),
     PAL.sacIsik, 3.4, 0.71);
-  ink(g, line('M61 9 Q70 1 75 7 Q78 13 69 18'), '#9d6658', 3, 0.78);
+  const locks=[
+    'M-98-18 Q-72-59-30-67 Q9-75 31-63',
+    'M-100-10 Q-76-49-46-55 Q-9-72 18-64',
+    'M-83-8 Q-68-32-44-44 Q-24-54 2-56',
+    'M-41-11 Q-21-29-11-51 M-14-13 Q7-30 12-51',
+    'M20-61 Q67-58 88-12 M29-70 Q70-68 94-29',
+    'M52-26 Q65-19 67 4 M64-38 Q80-21 82-7',
+    'M63 23 Q82 25 99 47 Q111 57 124 56',
+    'M67 38 Q85 39 99 62 Q112 69 127 63',
+    'M51 57 Q70 68 84 72 Q97 77 105 68',
+    'M-98 53 Q-83 66-69 70 Q-53 75-40 72',
+    'M-105 57 Q-92 80-69 82 Q-49 87-33 82'
+  ];
+  for(const [i,d] of locks.entries()) ink(g,line(d),i%3===0?'#d39269':'#523632',i%4===0?3.1:2.1,i%3===0?.55:.54);
+  tints(g,line('M-68 4 Q-61-18-49-25 Q-33-36-20-36 Q-39-23-44-5 Q-51 7-68 4Z'),'#f4cdad',.46);
+  tints(g,diske(-48,36,16,8,-.05),'#e2a18c',.48);
+  for(const [x,y,r] of [[-59,35,1.5],[-53,37,1.3],[-48,34,1.1],[30,31,1.2],[36,32,1.5],[43,30,1.0]])
+    tints(g,diske(x,y,r,r),'#9f6a5b',.52);
+  ink(g,line('M61 9 Q70 1 75 7 Q78 13 69 18'), '#9d6658', 3, 0.78);
   ink(g, line('M-40 28 q-3 8 0 10 q4 4 9 2 M-34 52 q10 7 19 0'), '#a76559', 3.4, 0.80);
   return c;
 })();
-
-function bolunmusKol(t) {
-  const hand = elPoz(t);
-  const shoulder = TUT.omuz;
-  const elbow = dirsek(shoulder, hand, 73, 64);
-  const {x, y} = hand;
-  const qx = elbow.x;
-  const qy = elbow.y;
-  const upper = line(`M${shoulder.x-14} ${shoulder.y-22} Q${shoulder.x+20} ${shoulder.y-31}
-    ${qx+18} ${qy-18} Q${qx+28} ${qy-9} ${qx+20} ${qy+17}
-    Q${qx-3} ${qy+28} ${qx-18} ${qy+13} Q${shoulder.x-22} ${shoulder.y+36} ${shoulder.x-21} ${shoulder.y}Z`);
-  wax(ctx, upper, PAL.pijama, 4.1);
-  hatch(ctx, upper, Math.min(shoulder.x,qx)-35, Math.min(shoulder.y,qy)-30, 172, 148, PAL.kagit, 110, 0.39);
-  const palm = line(`M${x-19} ${y+9} Q${x-22} ${y-7} ${x-6} ${y-13} Q${x+7} ${y-18} ${x+14} ${y-10}
-    Q${x+20} ${y-5} ${x+16} ${y+1} Q${x+16} ${y+8} ${x+8} ${y+8}
-    Q${x+4} ${y+16} ${x-8} ${y+15}Z`);
-  const lower = line(`M${qx-15} ${qy-13} Q${lerp(qx,x,.6)} ${lerp(qy,y,.6)-21} ${x-10} ${y-12}
-    L${x+5} ${y+8} Q${qx+20} ${qy+21} ${qx+5} ${qy+21} Q${qx-12} ${qy+23} ${qx-18} ${qy+8}Z`);
-  return { upper, lower, palm, elbow, hand };
-}
 
 function bas(t, time12) {
   const kapan = ss(seg(time12, T.gozBas, T.gozSon));
   const yer = 3.9 * kapan + 0.42 * Math.sin(2.1 * t) * kapan;
   const jitter = (hash(Math.floor(time12 * 12 + 0.1) + 68) - .5) * lerp(1.4, .55, kapan);
   ctx.save();
-  ctx.translate(406 + jitter, 449 + yer);
+  ctx.translate(403 + jitter, 449 + yer);
+  ctx.scale(1.075,1.075);
   ctx.drawImage(KIZ, -155, -128, 310, 258);
   ctx.rotate(-0.19);
   for (const [x,y,f] of [[-58,11,0.82],[-7,9,1]]) {
     if (kapan > 0.85) {
-      ink(ctx, line(`M${x-13*f} ${y} q${14*f} ${13*f} ${27*f} 0`), PAL.cizgi, 4.4, 0.95);
+      ink(ctx, line(`M${x-13*f} ${y} q${14*f} ${13*f} ${27*f} 0`), PAL.cizgi, 4.4, .95);
+      ink(ctx,line(['M',x+8*f,y+4,'q',4,-1,6,-4].join(' ')),PAL.cizgi,1.8,.78);
       ink(ctx, line(`M${x+12*f} ${y+1} l${5*f} ${-4*f}`), PAL.cizgi, 2.4, 0.75);
     } else {
       const h = lerp(7, 1.8, kapan) * f;
@@ -421,7 +463,8 @@ function bas(t, time12) {
 
 function yorganYolu(p, yas) {
   const {x,y} = p;
-  const k = Math.sin(5 * yas) * 5 * Math.abs(YORGAN_HAREKET(yas).v);
+  const v = YORGAN_HAREKET(yas).v;
+  const k = Math.min(7,Math.abs(v)*6) * Math.sin(5 * yas);
   return line(`M${x-106} ${y+37} Q${x-48} ${y+24} ${x} ${y} Q${x+44} ${y-8+k}
     ${x+75} ${y+20} Q${x+110} ${y+32+k} 819 563 Q875 578 942 605 Q963 614 970 636
     L960 682 Q958 696 939 708 Q899 735 872 738 Q833 755 805 758 L764 785 Q742 804 717 787
@@ -459,6 +502,12 @@ function quilt(t) {
   ctx.setLineDash([6, 12]);
   ink(ctx, line('M404 645 Q496 650 603 705 Q668 741 729 755 Q831 751 942 688'), PAL.kagit, 3.6, 0.72);
   ctx.setLineDash([]);
+  for(const [x,y,a] of [[505,629,.25],[589,590,.53],[709,606,.42],[678,671,.56],[839,654,.41],[800,702,.48]]){
+    ctx.save();ctx.translate(x-32*k,y-11*k);ctx.rotate(a);
+    ink(ctx,line('M-20 8 Q-6-4 17-11 M-12 2 Q-13-9-23-9 M-6-1 Q-3 8 6 8 M5-7 Q6-17 15-19'),
+      '#d1d4af',2.1,.62);
+    ctx.restore();
+  }
   const top = line(`M${p.x-108} ${p.y+37} Q${p.x-40} ${p.y+22} ${p.x} ${p.y}
     Q${p.x+39} ${p.y-14} ${p.x+75} ${p.y+19} Q${p.x+118} ${p.y+36} 820 564`);
   ink(ctx, top, PAL.adaKoyu, 22, 0.72);
@@ -470,27 +519,26 @@ function quilt(t) {
   ink(ctx, shape, '#3f6057', 5.8, 0.8);
 }
 
-function cocuk(t) {
-  const time12 = Math.floor(t * 12 + 0.0001) / 12;
-  const arm = bolunmusKol(t);
-  const body = line('M471 531 Q487 492 528 492 Q570 497 622 546 Q647 572 642 615 Q625 648 595 654 L475 590 Q452 569 471 531Z');
-  wax(ctx, body, PAL.pijama, 5.1);
-  hatch(ctx, body, 446, 488, 226, 168, PAL.pijamaIsik, 117, 0.49);
-  ink(ctx, line('M481 518 Q502 513 518 521 Q531 528 533 541'), PAL.pijamaIsik, 6, 0.68);
-  if (t < T.tut && t >= T.el) {
-    wax(ctx, arm.upper, PAL.pijama, 4.1);
-    hatch(ctx, arm.upper, 475, 500, 168, 162, PAL.kagit, 110, 0.33);
+function cocuk(t){
+  const time12=Math.floor(t*12+.0001)/12;
+  const body=line('M455 520 Q479 490 514 500 Q555 504 588 544 Q615 575 625 618 Q602 648 563 650 Q515 630 462 588 Q440 559 455 520Z');
+  wax(ctx,body,'#bc8177',5.1,.82);
+  tints(ctx,line('M467 555 Q511 577 551 568 Q600 571 611 604 L623 623 Q605 650 566 650 L466 590Z'),'#93595d',.57);
+  hatch(ctx,body,450,493,182,170,'#f1ceaa',817,.39);
+  ctx.save();ctx.clip(body);
+  for(let i=0;i<11;i++){
+    ink(ctx,line(['M',421+i*20,498,'q',28,68,110,151].join(' ')),'#e6b8a2',4,.38);
   }
-  bas(t, time12);
+  ctx.restore();
+  ink(ctx,line('M471 518 Q497 497 528 510 Q547 517 553 537'),'#f1d3af',5.2,.77);
+  for(const [x,y] of [[546,543],[559,555],[572,568]]){
+    wax(ctx,diske(x,y,4.5,4.5),'#e2ba95',1.7,.79);
+    ink(ctx,line(['M',x-1,y,'l',2,.6].join(' ')),'#865c56',1.4,.8);
+  }
+  bas(t,time12);
+  kolCiz(t,'kol');
   quilt(t);
-  if (t >= T.tut || t < T.el) wax(ctx, arm.upper, PAL.pijama, 4.1);
-  wax(ctx, arm.lower, PAL.pijamaIsik, 3.9, 0.69);
-  hatch(ctx, arm.lower, 426, 484, 238, 193, PAL.pijama, 195, 0.46);
-  const p = arm.hand;
-  ink(ctx, line(`M${p.x-13} ${p.y-11} l14 22`), PAL.pijama, 5, .68);
-  wax(ctx, arm.palm, PAL.deri, 3.2, .76);
-  ink(ctx, line(`M${p.x+1} ${p.y-7} q7-2 12 2 M${p.x+1} ${p.y-1} q8-1 11 4`),
-    '#a76e57', 1.8, .80);
+  kolCiz(t,'el');
 }
 
 const YAZI = { text: 'İyi uykular', x0: -259, y0: -110, x1: 259, y1: 136 };
@@ -522,113 +570,170 @@ function handYazi(g, text, y, scale, id) {
   }
   g.restore();
 }
-const HP = NOTE.h / 2;
-const LW = NOTE.mid + NOTE.wing;
-const IC = [
-  { dir: LEFT, x: -NOTE.mid, u0: -NOTE.wing, u1: 0,
-    p: line(`M-${NOTE.wing-15} -${HP} Q-${NOTE.wing} -${HP} -${NOTE.wing} -${HP-15} L-${NOTE.wing} ${HP-18}
-    Q-${NOTE.wing-2} ${HP} -${NOTE.wing-17} ${HP} H0 V-${HP}Z`) },
-  { dir: 0, x: 0, u0: -NOTE.mid, u1: NOTE.mid,
-    p: line(`M-${NOTE.mid} -${HP} H${NOTE.mid} V${HP} H-${NOTE.mid}Z`) },
-  { dir: RIGHT, x: NOTE.mid, u0: 0, u1: NOTE.wing,
-    p: line(`M0 -${HP} H${NOTE.wing-16} Q${NOTE.wing} -${HP-1} ${NOTE.wing} -${HP-17}
-    V${HP-17} Q${NOTE.wing} ${HP-1} ${NOTE.wing-17} ${HP} H0Z`) }
-];
-const ICI = (() => {
-  const { c, g } = camCanvas(LW * 2, NOTE.h, 1.4);
-  g.translate(LW, HP);
-  const paper = line(`M-${LW} -${HP} H${LW} V${HP} H-${LW}Z`);
-  wax(g, paper, PAL.kagit, 0, 0.45);
-  grad(g, -260, -225, 540, '#fff0cc', 'a0');
-  grad(g, 344, 227, 460, PAL.kagitKoyu, '6a');
-  hatch(g, paper, -LW, -HP, LW * 2, NOTE.h, '#ac876a', 197, 0.13);
-  ink(g, line('M-283-176 Q-133-183 0-179 Q155-180 280-173 M-283 176 Q-151 185 12 183 Q161 182 281 177'),
-    '#b8966d', 3.7, 0.70);
-  ink(g, line('M-286-168 q-17 35-11 72 M287-168 q18 42 11 69 M-289 111 q-8 28 6 56 M287 112 q9 25-6 56'),
-    '#b8966d', 3.4, 0.64);
-  for (const [x,y,r,col] of [[-190,-115,13,'#ac8568'],[192,-110,10,'#ac8568'],[-252,101,9,'#7c9f84'],
-    [252,103,10,'#7c9f84'],[-27,149,7,'#b69868'],[27,150,7,'#b69868']]) {
-    wax(g, yildiz(x,y,r), col, 0, 0.68);
+const FOLDS = [
+  {axis:'top',start:T.yaprak[0],closed:168,k:34,d:10.4,over:4},
+  {axis:'right',start:T.yaprak[1],closed:173,k:39,d:11.8,over:4},
+  {axis:'bottom',start:T.yaprak[2],closed:163,k:29,d:9.4,over:7},
+  {axis:'left',start:T.yaprak[3],closed:176,k:48,d:12.1,over:4}
+].map((f)=>{
+  const angle=f.closed*Math.PI/180;
+  const rest=-f.over*Math.PI/180;
+  return {...f,motion:benzet((s,t)=>{
+    if(t<f.start) return s;
+    const target=lerp(rest,0,ss(seg(t,f.start+.64,f.start+1.22)));
+    const v=s.v+(f.k*(target-s.x)-f.d*s.v)*DT;
+    return {x:s.x+v*DT,v};
+  },{x:angle,v:0})};
+});
+function acilar(t){return Object.fromEntries(FOLDS.map(f=>[f.axis,f.motion(t).x]));}
+function sheetFace(front){
+  const w=NOTE.w,h=NOTE.h;
+  const {c,g}=camCanvas(w,h);
+  const bound=line(['M0 0 H',w,'V',h,'H0Z'].join(' '));
+  wax(g,bound,front?'#f2e5cc':'#cdb694',0,.47);
+  grad(g,96,30,540,front?'#fff0d8':'#f0d7a9','ab');
+  grad(g,704,520,407,'#a78159',front?'43':'6b');
+  const rnd=mulberry(front?991:993);
+  for(let i=0;i<60;i++){
+    const x=rnd()*w,y=rnd()*h;
+    const dx=lerp(16,111,rnd()),dy=lerp(-38,57,rnd());
+    const pts=['M',x,y,'l',dx*.84,dy,'l',dx*.34,-dy*.78,'Z'].join(' ');
+    tints(g,line(pts),i%3===0?'#fff6dc':'#b09072',lerp(.026,.11,rnd()));
+    if(i%4===0)ink(g,line(['M',x,y,'q',dx*.5,dy*.2,dx,dy].join(' ')),
+      i%8===0?'#fff0cf':'#a89073',lerp(1.1,2.8,rnd()),.25);
   }
-  ink(g, line('M-158 102 Q-181 136-224 142 M151 108 Q180 141 228 143 M-202 131 q-10-22-28-16 M196 135 q10-21 28-17'),
-    '#7b9a79', 3.0, .63);
-  handYazi(g, 'İyi', -105, 1.10, 86);
-  handYazi(g, 'uykular', 33, 1.14, 132);
+  hatch(g,bound,0,0,w,h,'#ac8769',911,front?.06:.12);
+  for(const [i,x] of NOTE.xc.entries()){
+    ink(g,line(['M',x-2,0,'Q',x-13,130,x+3,200,'T',x-4,359,'Q',x+9,462,x-5,525].join(' ')),
+      '#9d7e61',5.2,i===0?.36:.45);
+    ink(g,line(['M',x+3,0,'Q',x-3,133,x+7,195,'T',x+4,355,'Q',x+17,459,x+3,525].join(' ')),'#fff4da',3.7,.82);
+  }
+  for(const [i,y] of NOTE.yc.entries()){
+    ink(g,line(['M0',y,'Q',131,y-17,250,y+1,'T',505,y-4,'Q',646,y+12,750,y+2].join(' ')),
+      '#9f8063',4.5,i===0?.45:.36);
+    ink(g,line(['M0',y+4,'Q',134,y-12,250,y+5,'T',505,y+2,'Q',638,y+16,750,y+7].join(' ')),'#fff3d7',3,.82);
+  }
+  for(const [x,y,dx,dy] of [[45,52,115,66],[685,108,-94,47],[90,429,144,-65],[605,378,86,103],[328,61,90,40]]){
+    ink(g,line(['M',x,y,'l',dx*.35,dy*.59,'l',dx*.3,dy*.20,'l',dx*.35,dy*.21].join(' ')),'#9a7d66',2.3,.49);
+    ink(g,line(['M',x+4,y-3,'q',dx*.34,dy*.66,dx,dy].join(' ')),'#fff1d8',1.9,.81);
+  }
+  if(front){
+    const edge=line('M43 127 Q36 67 81 50 Q253 36 355 51 Q554 43 671 64 Q700 82 705 131 M44 370 Q48 446 81 466 Q260 482 384 469 Q548 480 674 463 Q695 449 705 399');
+    ink(g,edge,'#b28d6e',3.3,.62);
+    for(const [x,y,r] of [[111,259,10],[638,264,12],[137,125,7],[596,125,9],[374,431,6]]){
+      wax(g,yildiz(x,y,r),'#b49971',0,.77);
+    }
+    ink(g,line('M87 384 Q110 422 164 437 M104 411 q-12-7-13-25 M154 433 q-20-18-14-32 M665 384 Q647 425 591 440 M640 421 q8-22 22-28 M609 436 q13-23 9-30'),
+      '#7d967b',3,.7);
+    g.translate(w/2,h/2);
+    handYazi(g,'İyi',-113,1.26,86);
+    handYazi(g,'uykular',30,1.24,132);
+  }
   return c;
-})();
-
-function katCiz(panel, a) {
-  const { dir, x, p } = panel;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
+}
+const IC_ON=sheetFace(true), IC_ARKA=sheetFace(false);
+function splitAxis(max,cuts){
+  const edges=[0,...cuts,max];
+  return edges.flatMap((e,i)=>i===edges.length-1?[e]:[e,(e+edges[i+1])*.5]);
+}
+const IX=splitAxis(NOTE.w,NOTE.xc), IY=splitAxis(NOTE.h,NOTE.yc);
+const KARELER=[];
+for(let row=0;row<IY.length-1;row++)for(let col=0;col<IX.length-1;col++){
+  const a={u:IX[col],v:IY[row]}, b={u:IX[col+1],v:IY[row]};
+  const c={u:IX[col+1],v:IY[row+1]}, d={u:IX[col],v:IY[row+1]};
+  if((row+col)%2) KARELER.push([a,b,d],[b,c,d]);
+  else KARELER.push([a,b,c],[a,c,d]);
+}
+function katEkseni(q,cuts,a,b){
+  const lo=cuts[0],hi=cuts[1],mid=(lo+hi)/2;
+  if(q<lo) return {x:lo-mid+(q-lo)*Math.cos(a),z:(lo-q)*Math.sin(a),a:-a};
+  if(q>hi) return {x:hi-mid+(q-hi)*Math.cos(b),z:(q-hi)*Math.sin(b),a:b};
+  return {x:q-mid,z:0,a:0};
+}
+function kagitDugum(uv,ang){
+  const X=katEkseni(uv.u,NOTE.xc,ang.left,ang.right);
+  const Y=katEkseni(uv.v,NOTE.yc,ang.top,ang.bottom);
+  const sin=Math.sin(Y.a),cos=Math.cos(Y.a);
+  const z=Y.z+X.z*cos;
+  const edgeX=Math.abs(2*uv.u/NOTE.w-1)**4;
+  const edgeY=Math.abs(2*uv.v/NOTE.h-1)**4;
+  const vary=3.1*Math.sin(uv.u*.039+uv.v*.023)+2.6*Math.sin(uv.v*.057-uv.u*.029);
+  const xx=.965*(X.x+(7*Math.cos(uv.v*.027)+vary)*edgeX);
+  const yy=Y.x-X.z*sin+(7*Math.sin(uv.u*.042)+vary)*edgeY;
+  const s=1+z*.00032;
+  return {x:xx*s+yy*.018,y:yy*s-xx*.029-z*.096,z};
+}
+function faceTri(uvw,pos){
+  const [a,b,c]=uvw,[p,q,r]=pos;
+  const bx=b.u-a.u,by=b.v-a.v,cx=c.u-a.u,cy=c.v-a.v;
+  const area=bx*cy-by*cx;
+  const abx=q.x-p.x,aby=q.y-p.y,acx=r.x-p.x,acy=r.y-p.y;
+  const facing=abx*acy-aby*acx;
+  if(Math.abs(facing)<.7) return;
+  const A=(abx*cy-acx*by)/area,B=(aby*cy-acy*by)/area;
+  const C=(acx*bx-abx*cx)/area,D=(acy*bx-aby*cx)/area;
+  const px=p.x-A*a.u-C*a.v,py=p.y-B*a.u-D*a.v;
+  const cx0=(p.x+q.x+r.x)/3,cy0=(p.y+q.y+r.y)/3;
   ctx.save();
-  ctx.translate(x, 0);
-  if (Math.abs(c) < 0.004) {
-    ink(ctx, line(`M0 -${HP} L0 ${HP}`), PAL.kagitKoyu, 2.6, .86);
-    ctx.restore();
-    return;
+  ctx.beginPath();
+  for(const [i,v] of pos.entries()){
+    const d=Math.hypot(v.x-cx0,v.y-cy0)||1;
+    const x=v.x+.72*(v.x-cx0)/d,y=v.y+.72*(v.y-cy0)/d;
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
   }
-  ctx.transform(c, -dir * 0.30*s, 0, 1, 0, 0);
-  if (c >= 0) {
-    ctx.save();
-    ctx.clip(p);
-    ctx.drawImage(ICI, -LW-x, -HP, LW*2, NOTE.h);
-    ctx.restore();
-    tints(ctx, p, dir === LEFT ? '#d6ad7d' : '#bca480', (dir ? 0.31 : 0) * s);
-  } else {
-    wax(ctx, p, dir === RIGHT ? '#e4cdab' : '#ead8b5', 0, 0.48);
-    hatch(ctx, p, panel.u0, -HP, NOTE.wing, NOTE.h, '#ac8663', 183+dir, 0.19);
-    const edge = dir * NOTE.wing;
-    ink(ctx, line(`M${edge-dir*17} -${HP-19} Q${edge-dir*8} 0 ${edge-dir*15} ${HP-17}`),
-      PAL.kagit, 3.4, 0.83);
-  }
-  ink(ctx, p, '#8e6d53', dir === 0 ? 1.5 : 3.6, dir ? .71 : .55);
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(A,B,C,D,px,py);
+  ctx.drawImage(facing>0?IC_ON:IC_ARKA,0,0);
   ctx.restore();
 }
-
-function acilar(t) {
-  return folds.map((f) => f.motion(t).x);
+function isikPoz(t){
+  const from=T.yaprak[0];
+  const primary=.14*ss(seg(t,from,6.74))*(1-ss(seg(t,8.04,T.isikSon)));
+  const k=ss(seg(t,from,T.isikSon));
+  return {x:NOTE.x+18+180*k,y:NOTE.y-75-70*k,a:primary};
 }
-function notCiz(t) {
-  const [left, right] = acilar(t);
-  const shadow = golgeVektor(NOTE.x, NOTE.y, 18);
-  const cols = [left, right];
+function beyazlik(t){
+  const p=isikPoz(t);
+  if(p.a<=0) return;
   ctx.save();
-  ctx.translate(NOTE.x, NOTE.y);
-  ctx.save();
-  ctx.translate(shadow.x, shadow.y);
-  for (const [i, panel] of [IC[0], IC[2]].entries()) {
-    const q = cols[i];
-    const x2 = panel.x + panel.dir * NOTE.wing * Math.cos(q);
-    const x0 = Math.min(panel.x, x2);
-    const size = Math.abs(panel.x - x2);
-    const y = -HP+Math.sin(q)*19;
-    tints(ctx, line(`M${x0-8} ${y} h${size+16} v${NOTE.h} h-${size+16}Z`),
-      '#775743', 0.12 + 0.06 * Math.sin(q));
-  }
-  tints(ctx, line(`M-${NOTE.mid} -${HP} H${NOTE.mid} V${HP} H-${NOTE.mid}Z`), '#775743', 0.19);
+  ctx.translate(p.x,p.y);
+  ctx.scale(1,.60);
+  ctx.globalAlpha=p.a;
+  grad(ctx,0,0,540,'#fff4df','ff');
+  ctx.scale(1,.55);
+  ctx.globalAlpha=p.a*.42;
+  grad(ctx,91,35,380,'#e7f1f9','ff');
   ctx.restore();
-  katCiz(IC[1], 0);
-  for (const i of [0, 1].sort((a,b) => Math.sin(cols[a]) - Math.sin(cols[b]))) {
-    katCiz(IC[i === 0 ? 0 : 2], cols[i]);
-  }
-  for (const [i, x] of [-NOTE.mid, NOTE.mid].entries()) {
-    const shade = 0.39 + 0.24 * Math.sin(cols[i]);
-    ink(ctx, line(`M${x-3} -${HP-3} Q${x-6} -67 ${x-2} 19 T${x-2} ${HP-3}`), '#ab8765', 5.3, shade);
-    ink(ctx, line(`M${x+4} -${HP-5} Q${x+3} 13 ${x+6} ${HP-5}`), '#fff2d2', 3, 0.66);
-  }
+}
+function notCiz(t){
+  const a=acilar(t);
+  const all=KARELER.map((uv)=>{
+    const pos=uv.map(p=>kagitDugum(p,a));
+    return {uv,pos,z:pos.reduce((z,p)=>z+p.z,0)/3};
+  }).sort((a,b)=>a.z-b.z);
+  ctx.save();
+  ctx.translate(NOTE.x,NOTE.y);
+  const opening=ss(seg(t,T.yaprak[0],T.yazi));
+  const shadow=golgeVektor(NOTE.x,NOTE.y,19);
+  ctx.save();
+  ctx.translate(shadow.x,shadow.y+34);
+  ctx.scale(1,.61);
+  grad(ctx,0,0,lerp(148,405,opening),'#060e21','62');
+  ctx.restore();
+  for(const tile of all) faceTri(tile.uv,tile.pos);
   ctx.restore();
 }
 
 // 6. Kamera
 const KAMERA = [
-  [0, T.yaklas[0], { x: 0, y: 0, z: 1 }],
-  [...T.yaklas, { x: -7, y: -4, z: 1.04 }],
-  [T.yaklas[1], SC.S01[1], { x: -7, y: -4, z: 1.04 }],
-  [SC.S02[0], T.sag, { x: 13, y: -4, z: 1.055 }],
-  [T.sag, T.yazi, { x: 13, y: -4, z: 1.055 }],
-  [T.yazi, T.geri, { x: 0, y: 0, z: 1 }],
-  [T.geri, window.DUR, { x: 0, y: 0, z: 1 }]
+  [0,T.yaklas[0],{x:0,y:0,z:1}],
+  [...T.yaklas,{x:-7,y:-5,z:1.032}],
+  [T.yaklas[1],SC.S01[1],{x:-7,y:-5,z:1.032}],
+  [SC.S02[0],T.yanas,{x:6,y:-5,z:1.04}],
+  [T.yanas,T.yazi,{x:6,y:-5,z:1.04}],
+  [T.yazi,T.geri,{x:0,y:0,z:1}],
+  [T.geri,window.DUR,{x:0,y:0,z:1}]
 ];
 function cam(t) {
   let c = { ...KAMERA[0][2] };
@@ -644,27 +749,27 @@ function toScreen(p,c) {
 }
 
 // 7. Sahneler
-const YIKAMA_BOLGE = line('M94 124 H1823 V740 Q1152 779 791 752 Q425 709 94 743Z');
-function yikama(deger) {
+function geceTonu(alpha){
   ctx.save();
-  ctx.clip(page);
-  tints(ctx, YIKAMA_BOLGE, '#4e817c', deger);
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle='#243457';
+  ctx.fillRect(-100,-100,2120,1280);
   ctx.restore();
 }
-// S01 — Gözler kapanırken
-function S01(weight) { yikama(weight*0.075); }
-// S02 — Yorgan ve katlar
-function S02(weight) { yikama(weight*0.125); }
-// S03 — İyi uykular
-function S03(weight) { yikama(weight*0.066); }
-const DRAW = { S01, S02, S03 };
-const GECIS = { S01: 'S02', S02: 'S03' };
-function sahneYikama(t) {
-  const scene = window.SCENES.find((s) => t >= s.t0 && t < s.t1) || window.SCENES.at(-1);
-  const sonraki = GECIS[scene.id];
-  const k = sonraki ? ss(seg(t, scene.t1 - 0.45, scene.t1)) : 0;
+// S01 — Uykuya hazırlanış
+function S01(weight){geceTonu(weight*.025);}
+// S02 — Çekiş ve açılış
+function S02(weight){geceTonu(weight*.065);}
+// S03 — Dingin gece
+function S03(weight){geceTonu(weight*.02);}
+const DRAW = {S01,S02,S03};
+const GECIS = {S01:'S02',S02:'S03'};
+function sahneYikama(t){
+  const scene=window.SCENES.find(s=>t>=s.t0&&t<s.t1)||window.SCENES.at(-1);
+  const next=GECIS[scene.id];
+  const k=next ? ss(seg(t,scene.t1-.45,scene.t1)) : 0;
   DRAW[scene.id](1-k);
-  if (k > 0) DRAW[sonraki](k);
+  if(k>0) DRAW[next](k);
 }
 
 // 8. Yazı
@@ -694,26 +799,24 @@ window.render = (t) => {
   ctx.save();
   ctx.translate(p.x,p.y);
   ctx.scale(p.s,p.s);
-  ctx.drawImage(ODA,0,0,DW,DH);
+  ctx.drawImage(GECE,0,0,DW,DH);
   sahneYikama(t);
-  ctx.drawImage(YATAK,0,0,DW,DH);
-  cocuk(t);
+  beyazlik(t);
+  at(ctx,BED.x,BED.y,BED.s,()=>{
+    ctx.drawImage(YATAK,0,0,DW,DH);
+    cocuk(t);
+  });
   notCiz(t);
   ctx.restore();
 };
 
 // 10. Ses
-function pan(x, y, t) { return clamp((2*toScreen({x,y},cam(t)).x/W)-1, -1, 1); }
-const cues = [
-  { t: T.tut, type: 'whoosh', d: T.kumasBit-T.tut, gain: .082, pitch: .82, uzak: .22,
-    pan: pan(TUT.ilkKose.x,TUT.ilkKose.y,T.tut) },
-  { t: T.sag, type: 'kagit', d: .46, gain: .122, pitch: .92, uzak: .31, pan: pan(NOTE.x+NOTE.mid,NOTE.y,T.sag) },
-  { t: T.sol, type: 'kagit', d: .56, gain: .147, pitch: 1.07, uzak: .26, pan: pan(NOTE.x-NOTE.mid,NOTE.y,T.sol) },
-  { t: T.otur, type: 'kagit', d: .35, gain: .095, pitch: 1.13, uzak: .33, pan: pan(NOTE.x,NOTE.y,T.otur) }
+window.EV = [
+  {t:T.ates1[0],d:T.ates1[1]-T.ates1[0],type:'amb:ates',fade:.62,gain:.045,pan:-.22,uzak:.72},
+  {t:T.ates2[0],d:T.ates2[1]-T.ates2[0],type:'amb:ates',fade:1.3,gain:.042,pan:-.17,uzak:.76}
 ];
-window.EV = cues;
 window.MUSIC = [];
-window.MIX = { muzik: 0, efekt: .9, ambiyans: 0, anlatici: 0, oda: 0 };
+window.MIX = {muzik:0,efekt:0,ambiyans:.55,anlatici:0,oda:0};
 
 // 11. Hazır
 await document.fonts.ready;
