@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Gece Tekne</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+film({
+  id: 'gece-tekne', revizyon: 'r01', mod: 'sinematik', sure: 14, kadraj: '16:9',
+  isik: 'gece-sokak',
+  hava: { yagmur: 0.7, sis: 0.25, ruzgar: [0.6, 0] },
+  zemin: { tur: 'kaldirim' },
+  su: { tur: 'kanal', seviye: 0.05, konum: [0, 0], boyut: [40, 2.4], akinti: [0.6, 0], renk: '#13222b' },
+
+  sahneler: [
+    { id: 'S01', t: [0, 4], ad: 'Yağmurlu sokak' },
+    { id: 'S02', t: [4, 8], ad: 'Akıntı' },
+    { id: 'S03', t: [8, 14], ad: 'Işığın altında' },
+  ],
+
+  nesneler: [
+    { ad: 'kanal', tur: 'kanal', konum: [0, 0, 0], uzunluk: 40, genislik: 2.4, derinlik: 0.6 },
+    { ad: 'lamba', tur: 'sokak-lambasi', konum: [6, 0, -2.0], yon: -90, yukseklik: 4.2 },
+    { ad: 'lamba-uzak', tur: 'sokak-lambasi', konum: [-9, 0, -2.0], yon: -90, guc: 0.8 },
+    { ad: 'ev1', tur: 'ev', konum: [-5, 0, -8], kat: 2, renk: '#cdb99a', catiRenk: '#5e3b33' },
+    { ad: 'ev2', tur: 'ev', konum: [4, 0, -9], kat: 2, en: 7, renk: '#a9a49a', catiRenk: '#4a3a3a', tohum: 3 },
+    { ad: 'ev3', tur: 'ev', konum: [13, 0, -8.5], kat: 1, renk: '#bfae92', tohum: 9 },
+    { ad: 'agac1', tur: 'agac', konum: [-1.5, 0, -4.2], boy: 4.5 },
+    { ad: 'agac2', tur: 'agac', konum: [10, 0, -4.5], boy: 5, tohum: 8 },
+    { ad: 'bank', tur: 'bank', konum: [2.5, 0, -3.0] },
+    { ad: 'tekne', tur: 'kagit-tekne', konum: [-0.5, 0.05, 0.35] },
+  ],
+
+  hareketler: [
+    { ad: 'tekne', tur: 'yuzer', baslangic: [-0.5, 0.35], yon: 70, kanal: 'kanal' },
+  ],
+
+  cekimler: [
+    { id: 'C01', t: [0, 4], konum: [[-3.6, 1.15, 3.3], [-2.4, 0.95, 2.7]], bak: [[0.6, 0.3, -0.6], [0.9, 0.2, -0.1]], lens: 28, ozne: 'tekne', acilis: 0.8 },
+    { id: 'C02', t: [4, 8], ozne: 'tekne', boy: 'genis', aci: { yatay: 20, dikey: 16 }, dunyaAcisi: true, hareket: 'takip', lens: 40 },
+    { id: 'C03', t: [8, 11], ozne: 'tekne', boy: 'yakin', aci: { yatay: -40, dikey: 5 }, dunyaAcisi: true, hareket: 'yaklas', lens: 50 },
+    { id: 'C04', t: [11, 14], konum: [[6.7, 0.6, 2.4], [7.3, 2.5, 4.3]], bak: [[6.0, 0.2, 0], [5.6, 2.2, -1.4]], lens: 32, kapanis: 1.2 },
+  ],
+
+  olcutler: [
+    { id: 'S01-K08-1', t: 2, olcut: 'Kanal, yağmur, sokak lambası ve kâğıt tekne aynı kadrajda; tekne akıntıyla sağa gider.' },
+    { id: 'S02-K08-1', t: 6, olcut: 'Tekne kadrajın ortasında; yağmur damlaları ve suyun akışı görünür.' },
+    { id: 'S03-K08-1', t: 10.5, olcut: 'Tekne lambanın ışık havuzuna giriyor; arka plan bulanık, ışık sıcak.' },
+    { id: 'S03-K08-2', t: 13, olcut: 'Kamera yükselmiş; lamba başı, ışık konisi ve altındaki aydınlık su aynı dikeyde.' },
+  ],
+});
+</script>
+</body>
+</html>

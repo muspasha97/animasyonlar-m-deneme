@@ -8,14 +8,17 @@ LIB="$KOK/lib"
 OUT="$KOK/cikti"
 PY="$LIB/.venv/bin/python"
 D="films/$FILM"
+KAYNAK="${KAYNAK:-filmler}"   # test iş akışı ornekler/ verir
 rm -rf "$OUT"; mkdir -p "$OUT/kareler"
 durum() { echo "$1" > "$OUT/durum.txt"; echo "::notice::aşama: $1"; }
 bitir() { echo "$1" > "$OUT/durum.txt"; echo "::warning::durdu: $1"; exit 0; }
 
 durum kopyala
 rm -rf "${LIB:?}/$D"; mkdir -p "$LIB/films"
-cp -r "$KOK/filmler/$FILM" "$LIB/$D" || bitir "kopyala"
+cp -r "$KOK/$KAYNAK/$FILM" "$LIB/$D" || bitir "kopyala"
 rm -f "$LIB/$D/LLM-PAKETI.md"
+# ortak kütüphane (film motoru): sayfalar /ortak/... ile içe aktarır
+rm -rf "${LIB:?}/ortak"; [ -d "$KOK/ortak" ] && cp -r "$KOK/ortak" "$LIB/ortak"
 
 durum fontlar
 "$PY" "$KOK/scripts/fontlar.py" "$LIB/$D" > "$OUT/fontlar.log" 2>&1 || echo "fontlar.py hata verdi" >> "$OUT/fontlar.log"
@@ -26,7 +29,7 @@ cp "$KOK/scripts/kontrol.mjs" "$LIB/kontrol.mjs"
 echo $? > "$OUT/kontrol.exit"
 
 durum dogrulama
-"$PY" "$KOK/scripts/dogrula.py" --film "$KOK/filmler/$FILM" --cikti "$OUT" --islem "$ISLEM" --konsept "${KONSEPT:-senaryodaki}" --lib "$LIB" > "$OUT/dogrulama.log" 2>&1
+"$PY" "$KOK/scripts/dogrula.py" --film "$KOK/$KAYNAK/$FILM" --cikti "$OUT" --islem "$ISLEM" --konsept "${KONSEPT:-senaryodaki}" --lib "$LIB" > "$OUT/dogrulama.log" 2>&1
 DOG=$?
 cat "$OUT/dogrulama.log"
 [ "$DOG" -eq 0 ] || bitir "dogrulama"
@@ -55,6 +58,10 @@ if [ "${TEXTS:-0}" = "1" ]; then
   echo $? > "$OUT/okuma.exit"
 fi
 
+durum hareket
+"$PY" "$KOK/scripts/hareket.py" --video "$OUT/video.mp4" --meta "$OUT/meta.json" --out "$OUT" > "$OUT/hareket.log" 2>&1 || echo "hareket.py hata verdi" >> "$OUT/hareket.log"
+tail -3 "$OUT/hareket.log"
+
 durum olcum
 {
   echo "--- süre ve akışlar"
@@ -69,5 +76,5 @@ durum kontak
 ls "$OUT"/kareler/aralik_*.jpg > /dev/null 2>&1 && \
   "$PY" "$LIB/core/render/sheet.py" "$OUT/kontak.jpg" "$OUT"/kareler/aralik_*.jpg --cols 5 --w 384 > "$OUT/kontak.log" 2>&1
 
-cp "$KOK/filmler/$FILM/senaryo.md" "$OUT/" 2>/dev/null || true
+cp "$KOK/$KAYNAK/$FILM/senaryo.md" "$OUT/" 2>/dev/null || true
 durum tamam

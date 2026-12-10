@@ -78,6 +78,10 @@ film_id = os.path.basename(os.path.normpath(a.film))
 
 katalog = json.load(open(os.path.join(KOK, 'konseptler', 'katalog.json'), encoding='utf-8'))
 KON = {k['slug']: k for k in katalog['konseptler']}
+# Film motoru (/ortak/motor) görsel modları: katalog dışı, konsept yerine geçer (KOD §22, SENARYO §19)
+MOTOR_MODLARI = ('sinematik', 'cizgi-film', 'basit', 'ornek')
+for _m in MOTOR_MODLARI:
+    KON.setdefault(_m, {'slug': _m, 'fps': 24, 'gren': 0, 'uygunluk': '🟢', 'not': 'film motoru'})
 
 if meta:
     if not F:
@@ -89,7 +93,7 @@ if meta:
             H('E06', 'C2.1', f'FILM.konsept = "{F.get("konsept")}" katalogda yok.')
         elif KON[F['konsept']]['uygunluk'] == '🔴':
             W('E06', 'S2.6', f'{F["konsept"]} 🔴: {KON[F["konsept"]]["not"]}.')
-        if F.get('konsept') in KON and int(F.get('fps') or 0) != KON[F['konsept']]['fps']:
+        if F.get('konsept') in KON and F.get('konsept') not in MOTOR_MODLARI and int(F.get('fps') or 0) != KON[F['konsept']]['fps']:
             W('E06', 'C2.1', f'FILM.fps = {F.get("fps")}, konseptin fps\'i {KON[F["konsept"]]["fps"]}.')
         if int(F.get('fps') or 0) not in (12, 24, 25, 30, 60):
             H('E06', 'C2.1', f'FILM.fps geçersiz: {F.get("fps")}.')
@@ -198,6 +202,11 @@ if not ses_stili.startswith('stilize'):
     if yapay:
         W('E22', 'S9.11 / C15.11', f'Yapay ses türleri var ({", ".join(yapay)}) ama ses_stili doğal. Kaynak gerçekten zil, '
           'elektronik ya da sihirli değilse doğal türle değiştir.')
+
+# ---------- film motoru uyarıları (E26: uyarı) ----------
+MOT = meta.get('MOTOR') or {}
+for u in (MOT.get('uyarilar') or [])[:10] if isinstance(MOT, dict) else []:
+    W('E26', 'KOD §22', str(u))
 
 SYNTH = {'synth:pad', 'synth:bell', 'synth:pluck', 'synth:bass', 'synth:lead', 'synth:kick', 'synth:tick'}
 gercek, paketler = set(), set()

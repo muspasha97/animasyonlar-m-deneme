@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Parkta Top</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+film({
+  id: 'parkta-top', revizyon: 'r01', mod: 'basit', sure: 10, kadraj: '16:9',
+  isik: 'gunduz',
+  hava: { ruzgar: 0.3, bulut: 0.35 },
+  zemin: { tur: 'cimen', tepe: 2.5, duz: 14 },
+  sahneler: [
+    { id: 'S01', t: [0, 2], ad: 'Top' },
+    { id: 'S02', t: [2, 10], ad: 'Can' },
+  ],
+  nesneler: [
+    { ad: 'top', tur: 'top', konum: [0, 1.6, 0], renk: '#e0483c' },
+    { ad: 'agac1', tur: 'agac', konum: [-4, 0, -5], boy: 5.5 },
+    { ad: 'agac2', tur: 'agac', konum: [6, 0, -7], boy: 6, tohum: 11 },
+    { ad: 'cam', tur: 'agac', konum: [-8, 0, -10], cesit: 'cam', boy: 7 },
+    { ad: 'bank', tur: 'bank', konum: [1.5, 0, -3.5] },
+    { ad: 'cit', tur: 'cit', konum: [0, 0, -9], uzunluk: 14 },
+    { ad: 'cicek', tur: 'cicekler', konum: [-2.5, 0, -2], sayi: 60, alan: 1.5 },
+    { ad: 'ev', tur: 'ev', konum: [9, 0, -14], kat: 2 },
+  ],
+  hareketler: [
+    { ad: 'top', tur: 'duser', t0: 0.4, p0: [0, 1.6, 0], v0: [1.4, 2.2, 0.4], sekme: 0.5 },
+  ],
+  karakterler: [
+    {
+      ad: 'can', yas: 'cocuk', sac: { tur: 'kivircik', renk: '#2e1f18' }, ten: '#c98e64',
+      giysi: { ust: '#f2b134', alt: '#3b4a6b', kol: 'kisa' }, konum: [-2.2, 0, 1.2], yon: 90,
+      eylemler: [
+        { t: [0, 2], ad: 'dur' },
+        { t: [2, 5.2], ad: 'kos', yol: [[-2.2, 1.2], [0.8, 1.6], [3.3, 1.3]] },
+        { t: [5.2, 6.4], ad: 'egil' },
+        { t: [6.4, 10], ad: 'el-salla', yon: 0 },
+      ],
+      ifade: [[0, 'sasirma'], [1.2, 'gulumse'], [6.4, 'mutlu']],
+      bakis: [[0, 'top'], [6.4, 'kamera']],
+    },
+  ],
+  cekimler: [
+    { id: 'C01', t: [0, 2], konum: [-1.5, 1.2, 5.5], bak: [[0.3, 1.0, 0], [1.4, 0.4, 0.5]], lens: 30, ozne: 'top' },
+    { id: 'C02', t: [2, 5.2], ozne: 'can', boy: 'tam', aci: { yatay: 0, dikey: 6 }, dunyaAcisi: true, hareket: 'takip', lens: 35 },
+    { id: 'C03', t: [5.2, 10], ozne: 'can', boy: 'orta', aci: { yatay: 10, dikey: 5 }, dunyaAcisi: true, hareket: 'yaklas', miktar: 0.3, lens: 40, kapanis: 0.8 },
+  ],
+  olcutler: [
+    { id: 'S01-K08-1', t: 1.0, olcut: 'Top havada ya da sekerken; Can topa bakıyor.' },
+    { id: 'S02-K08-1', t: 4, olcut: 'Can topa doğru koşuyor; adımlar zeminde.' },
+    { id: 'S02-K08-2', t: 8, olcut: 'Can kameraya el sallıyor, gülüyor.' },
+  ],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+// Film motoru · giriş: film(tanım) sayfayı kurar ve hat sözleşmesini (FILM, DUR, SCENES, CHECKS, CEKIMLER, EV, MUSIC,
+// VO, TEXTS, render, READY) doldurur. Tanım yalnızca veri + isteğe bağlı kur/her kancalarıdır; çizim, ışık, fizik,
+// kamera ve ses zamanlaması motordadır. Kılavuz: KURALLAR/MOTOR-KILAVUZU.md
+import * as THREE from 'three';
+import { modAyari, cekirdekKur, malzemeFabrikasi, konturMalzemesi, konturEkle } from './cekirdek.js';
+import { isikZamani, gokKur, zeminKur, suKur, havaKur, ISIK_HAZIRLARI } from './dunya.js';
+import { nesneYap, NESNE_TURLERI } from './nesneler.js';
+import { karakterYap } from './karakter.js';
+import { kameraPlani } from './kamera.js';
+import { yuzen, duser, yolHareketi, sarkac } from './fizik.js';
+import * as T from './temel.js';
+export { THREE };
+export * from './temel.js';
+export const MOTOR_SURUM = '1.0';
+
+const { clamp, lerp, rad, seg, ss, anahtarlar, egri, hata } = T;
+const HAREKET_TURLERI = ['yuzer', 'duser', 'yol', 'anahtar', 'don', 'sallan', 'gorun', 'kaybol'];
+
+export async function film(S) {
+  try { return await kur(S); }
+  catch (e) {
+    console.error('[motor] ' + (e && e.message));
+    setTimeout(() => { throw e; });   // sayfa hatası olarak raporlansın (E02, mesajıyla)
+  }
+}
+
+async function kur(S) {
+  // ---------- 1. Sözleşme ----------
+  if (!S || typeof S !== 'object') hata('film({...}) bir tanım nesnesi ister');
+  for (const k of ['id', 'sure', 'mod', 'sahneler', 'cekimler', 'olcutler']) if (S[k] === undefined) hata(`tanımda "${k}" eksik`);
+  const dikey = S.kadraj === '9:16';
+  window.FILM = { id: S.id, revizyon: S.revizyon || 'r01', konsept: S.mod, fps: S.fps || 24, w: dikey ? 1080 : 1920, h: dikey ? 1920 : 1080, dil: S.dil || 'tr', gren: 0, motor: MOTOR_SURUM };
+  window.DUR = S.sure;
+  window.SCENES = S.sahneler.map((s, i) => ({ id: s.id || hata(`sahne ${i + 1}: id eksik`), t0: s.t[0], t1: s.t[1], ad: s.ad || '', karanlik: !!s.karanlik, durak: !!s.durak }));
+  window.CHECKS = S.olcutler.map(c => ({ id: c.id, t: c.t, olcut: c.olcut }));
+
+  // ---------- 2. Tuvaller ----------
+  const W = innerWidth, H = innerHeight;
+  document.body.style.cssText = 'margin:0;padding:0;overflow:hidden;background:#000';
+  const tuval = document.getElementById('c') || Object.assign(document.createElement('canvas'), { id: 'c' });
+  const yazT = document.getElementById('o') || Object.assign(document.createElement('canvas'), { id: 'o' });
+  for (const c of [tuval, yazT]) { c.style.cssText = 'position:absolute;left:0;top:0;display:block'; if (!c.parentNode) document.body.appendChild(c); }
+  yazT.width = W; yazT.height = H;
+  const yx = yazT.getContext('2d');
+
+  // ---------- 3. Mod, sahne, kamera, çekirdek ----------
+  const ayar = modAyari(S.mod, S.gorunum || {}, S.ornek || null);
+  const sahne = new THREE.Scene();
+  const kamera = new THREE.PerspectiveCamera(40, W / H, 0.05, 900);
+  const cek = cekirdekKur({ tuval, w: W, h: H, ayar, sahne, kamera });
+  const M = malzemeFabrikasi(ayar);
+  const uyarilar = [];
+
+  // ---------- 4. Işık ve gök ----------
+  const isikF = isikZamani(S.isik || 'gunduz');
+  const L0 = isikF(0);
+  const { gok, mat: gokMat } = gokKur(sahne);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); sahne.add(hemi);
+  const gunes = new THREE.DirectionalLight(0xffffff, 1), ay = new THREE.DirectionalLight(0xffffff, 0);
+  const golgeAlani = S.golgeAlani || 26;
+  for (const d of [gunes, ay]) {
+    d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0003; d.shadow.normalBias = 0.03;
+    Object.assign(d.shadow.camera, { left: -golgeAlani / 2, right: golgeAlani / 2, top: golgeAlani / 2, bottom: -golgeAlani / 2, near: 0.5, far: 140 });
+    sahne.add(d, d.target);
+  }
+  sahne.fog = new THREE.FogExp2(0x000000, 0);
+  const hava = S.hava || {};
+  const sisCarpan = 1 + (hava.sis || 0) * 4 + (hava.yagmur || 0) * 0.8;
+
+  // ---------- 5. Bağlam, zemin, su ----------
+  const varlik = {};   // ad → { grup, guncelle, durumAl, … }
+  const b = { M, ayar, lambalar: [], huzmeGuc: clamp(0.35 + (hava.sis || 0) * 1.5 + (hava.yagmur || 0) * 1.2, 0, 2) };
+  const icMekan = L0.ic || (S.nesneler || []).some(o => o.tur === 'oda');
+  const zem = zeminKur(sahne, S.zemin !== undefined ? S.zemin : (icMekan ? false : 'cimen'), M, ayar);
+  b.zeminY = zem.zeminY;
+  const su = suKur(sahne, S.su, ayar);
+  b.yerBul = ad => { const v = varlik[ad]; if (!v) return null; const p = v.grup.position; return { x: p.x, z: p.z, yon: v.grup.rotation.y, ust: p.y + (v.r.ust || 0), yastikZ: v.r.yastik ? v.r.yastik[2] : undefined }; };
+  b.konumBul = ad => { const v = varlik[ad]; if (!v) return null; const p = new THREE.Vector3(); v.grup.getWorldPosition(p); return [p.x, p.y + (v.r.boy ? v.r.boy * 0.9 : 0.3), p.z]; };
+
+  // ---------- 6. Nesneler ----------
+  for (const o of S.nesneler || []) {
+    if (!o.ad) hata(`nesne (${o.tur}): ad gerekli`);
+    if (varlik[o.ad]) hata(`"${o.ad}" adı iki kez kullanılmış`);
+    const r = nesneYap(o, b), g = r.grup;
+    g.name = o.ad;
+    let [x, y, z] = o.konum ? (o.konum.length === 2 ? [o.konum[0], 0, o.konum[1]] : o.konum) : [0, 0, 0];
+    if (o.ustunde) {
+      const alt = varlik[o.ustunde] || hata(`nesne "${o.ad}": ustunde "${o.ustunde}" bulunamadı (önce o tanımlanmalı)`);
+      const ap = alt.grup.position; x += ap.x; z += ap.z; y += ap.y + (alt.r.ust || 0);
+    } else if (!r.asili) y += zem.zeminY(x, z);
+    g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = rad(o.yon || 0);
+    if (o.olcek) g.scale.setScalar(o.olcek);
+    sahne.add(g);
+    varlik[o.ad] = { ad: o.ad, tur: o.tur, grup: g, r, taban: { p: g.position.clone(), r: g.rotation.y, s: g.scale.x }, hareketler: [] };
+  }
+  // ---------- 7. Karakterler ----------
+  for (const o of S.karakterler || []) {
+    if (!o.ad) hata('karakter: ad gerekli');
+    if (varlik[o.ad]) hata(`"${o.ad}" adı iki kez kullanılmış`);
+    const r = karakterYap(o, b);
+    sahne.add(r.grup);
+    varlik[o.ad] = { ad: o.ad, tur: 'karakter', grup: r.grup, r, karakter: true, hareketler: [] };
+  }
+  // ---------- 8. Hareketler (fizik ve anahtar kareler) ----------
+  const olaylar = [];   // otomatik ses için: { t, tur, …, konum }
+  for (const h of S.hareketler || []) {
+    if (!HAREKET_TURLERI.includes(h.tur)) hata(`hareket (${h.ad}): bilinmeyen tür "${h.tur}". Seçenekler: ${HAREKET_TURLERI.join(', ')}`);
+    const v = varlik[h.ad] || hata(`hareket: "${h.ad}" adlı nesne yok`);
+    if (v.karakter) hata(`hareket: "${h.ad}" bir karakter; karakterler eylemler listesiyle hareket eder`);
+    const g = v.grup, tb = v.taban;
+    if (h.tur === 'yuzer') {
+      if (!su) hata(`hareket yuzer (${h.ad}): film tanımında su: {...} yok`);
+      let sinir = null;
+      if (h.kanal) {
+        const k = varlik[h.kanal] || hata(`hareket yuzer: kanal "${h.kanal}" yok`);
+        const yg = k.r.sinirYerel.yariGenislik, ky = k.grup.rotation.y, kp = k.grup.position, c = Math.cos(ky), s = Math.sin(ky);
+        sinir = (x, z) => {
+          const dx = x - kp.x, dz = z - kp.z, lz = dx * s + dz * c;   // kanalın yerel z'si (genişlik ekseni)
+          if (Math.abs(lz) <= yg) return null;
+          const sg = Math.sign(lz); return { nx: -sg * s, nz: -sg * c, d: Math.abs(lz) - yg };
+        };
+      }
+      const bz = v.r.boyut || {};
+      const f = yuzen({ su, sinir, sure: S.sure + 0.5, baslangic: h.baslangic || [tb.p.x, tb.p.z], yon0: h.yon !== undefined ? rad(h.yon) : tb.r, boy: h.boy || bz.boy || 0.5, en: h.en || bz.en || 0.25, batma: h.batma ?? bz.batma ?? 0.02, surukleme: h.surukleme ?? 0.9, ruzgar: h.ruzgar || [0, 0] });
+      for (const o of f.olaylar) olaylar.push({ ...o, ad: h.ad });
+      v.hareketler.push(t => { const s = f(t); g.position.set(s.x, s.y, s.z); g.rotation.set(-s.egim, s.yon, s.yatma); });
+    } else if (h.tur === 'duser') {
+      const yar = h.yaricap || v.r.yaricap || 0.15;
+      const zeminF = (x, z) => (su && su.icinde(x, z)) ? su.seviye - yar * 0.6 : zem.zeminY(x, z);
+      const f = duser({ p0: h.p0 || [tb.p.x, tb.p.y, tb.p.z], v0: h.v0 || [0, 0, 0], yaricap: 0, sekme: h.sekme ?? 0.45, surtunme: h.surtunme ?? 0.5, zemin: zeminF, sure: S.sure + 0.5 });
+      const t0 = h.t0 || 0;
+      for (const o of f.olaylar) olaylar.push({ ...o, t: o.t + t0, ad: h.ad, suda: su ? su.icinde(f(o.t).x, f(o.t).z) : false, yaricap: yar });
+      v.hareketler.push(t => { const s = f(Math.max(0, t - t0)); g.position.set(s.x, s.y, s.z); if (h.yuvarlan !== false && v.r.yaricap && g.children[0]) g.children[0].rotation.x = s.don; });
+    } else if (h.tur === 'yol') {
+      const f = yolHareketi(h.noktalar, h.t[0], h.t[1], { hizlanma: h.hizlanma ?? 0.2 });
+      const yuk = typeof h.yukseklik === 'number' ? h.yukseklik : 0;
+      v.hareketler.push(t => {
+        const s = f(t); g.position.set(s.x, yuk + zem.zeminY(s.x, s.z), s.z); g.rotation.y = s.yon;
+        if (v.r.tekerler) for (const w of v.r.tekerler) w.rotation.x = s.mesafe / v.r.tekerYaricap;
+      });
+    } else if (h.tur === 'anahtar') {
+      const kl = (h.anahtarlar || []).map(([t, d]) => [t, d]);
+      const poz = kl.filter(k => k[1].konum).map(k => [k[0], k[1].konum.length === 2 ? [k[1].konum[0], tb.p.y, k[1].konum[1]] : k[1].konum]);
+      const yon = kl.filter(k => k[1].yon !== undefined).map(k => [k[0], rad(k[1].yon)]);
+      const ol = kl.filter(k => k[1].olcek !== undefined).map(k => [k[0], k[1].olcek]);
+      const fP = poz.length ? anahtarlar(poz, h.egri) : null, fY = yon.length ? anahtarlar(yon, h.egri) : null, fO = ol.length ? anahtarlar(ol, h.egri) : null;
+      v.hareketler.push(t => { if (fP) g.position.fromArray(fP(t)); if (fY) g.rotation.y = fY(t); if (fO) g.scale.setScalar(fO(t)); });
+    } else if (h.tur === 'don') {
+      const eks = h.eksen || 'y', w = rad(h.hiz ?? 30);
+      v.hareketler.push(t => { g.rotation[eks] += w * t; });
+    } else if (h.tur === 'sallan') {
+      const f = sarkac({ aci0: rad(h.genlik ?? 12), uzunluk: h.uzunluk || 1, sonum: h.sonum ?? 0.12, sure: S.sure + 0.5 });
+      v.hareketler.push(t => { g.rotation.z += f(t).a; });
+    } else if (h.tur === 'gorun' || h.tur === 'kaybol') {
+      const t0 = h.t, sure = h.sure || 0.6, bicim = h.bicim || 'buyu', giris = h.tur === 'gorun';
+      const e = egri(giris ? (bicim === 'buyu' ? 'geri' : 'yavasla') : 'hizlan');
+      v.hareketler.push(t => {
+        const u = seg(t, t0, t0 + sure), k = giris ? e(u) : 1 - e(u);
+        g.visible = giris ? t >= t0 : t < t0 + sure;
+        if (bicim === 'buyu') g.scale.multiplyScalar(Math.max(0.001, k));
+        if (bicim === 'yukari') g.position.y -= (1 - k) * 1.5;
+        if (bicim === 'asagi') g.position.y += (1 - k) * 2;
+        if (bicim === 'sol') g.position.x -= (1 - k) * 3;
+        if (bicim === 'sag') g.position.x += (1 - k) * 3;
+      });
+    }
+  }
+  const nesneUygula = (v, t) => {
+    if (v.karakter) return;
+    if (v.hareketler.length) { const tb = v.taban; v.grup.position.copy(tb.p); v.grup.rotation.set(0, tb.r, 0); v.grup.scale.setScalar(tb.s); v.grup.visible = true; }
+    for (const f of v.hareketler) f(t);
+  };
+
+  // ---------- 9. Özel kurulum kancası ----------
+  const api = { THREE, sahne, M, kamera, varlik, zeminY: zem.zeminY, su, T, ayar,
+    ekle(ad, nesne, { guncelle, boy } = {}) { sahne.add(nesne); nesne.name = ad; varlik[ad] = { ad, tur: 'ozel', grup: nesne, r: { guncelle, boy }, taban: { p: nesne.position.clone(), r: nesne.rotation.y, s: nesne.scale.x }, hareketler: [] }; return nesne; } };
+  if (typeof S.kur === 'function') await S.kur(api);
+  if (ayar.kontur) konturEkle(sahne, konturMalzemesi(S.gorunum?.konturRenk, S.gorunum?.konturKalinlik));
+
+  // ---------- 10. Kamera planı ----------
+  const kutu = new THREE.Box3(), mrk = new THREE.Vector3(), boyut = new THREE.Vector3();
+  const ozneBul = (ad, t) => {
+    const v = varlik[ad]; if (!v) return null;
+    if (v.karakter) return v.r.durumAl(t);
+    nesneUygula(v, t); v.grup.updateMatrixWorld(true);
+    kutu.setFromObject(v.grup); kutu.getCenter(mrk); kutu.getSize(boyut);
+    return { merkez: [mrk.x, mrk.y, mrk.z], boy: Math.max(boyut.y, Math.max(boyut.x, boyut.z) * 0.6, 0.05), yon: v.grup.rotation.y, karakter: false, bas: null, taban: [mrk.x, kutu.min.y, mrk.z] };
+  };
+  const kam = kameraPlani(S.cekimler.map(c => ({ ...c, zeminY: zem.zeminY })), { ozneBul, sure: S.sure, enBoy: W / H, lens: ayar.lens, varsayilanEl: ayar.el });
+  uyarilar.push(...kam.uyarilar);
+  window.CEKIMLER = kam.cekimler;
+
+  // ---------- 11. Yazılar ----------
+  const YAZI = (S.yazilar || []).map((y, i) => ({ id: y.id || `Y${i + 1}`, metin: y.metin, t0: y.t[0], t1: y.t[1], konum: y.konum || 'alt', boyut: y.boyut || 0.052, renk: y.renk || '#f6f1e7', kalin: y.kalin ?? true, gecis: y.gecis ?? 0.45, okunur: y.okunur !== false }));
+  const fontAile = S.font || '"Noto Sans", "DejaVu Sans", sans-serif';
+  if (YAZI.length) { try { await document.fonts.load(`700 40px ${fontAile}`, 'ĞğİıŞşÇçÖöÜü'); } catch { /* sistem fontu */ } }
+  const yaziKutusu = (y, a) => {
+    const px = Math.round(y.boyut * Math.min(W, H) * (dikey ? 0.8 : 1));
+    yx.font = `${y.kalin ? 700 : 400} ${px}px ${fontAile}`;
+    const sat = String(y.metin).split('\n'), gen = Math.max(...sat.map(s => yx.measureText(s).width)), yuk = sat.length * px * 1.25;
+    const kx = { sol: W * 0.08, sag: W * 0.92 - gen, orta: (W - gen) / 2 }[y.konum.includes('sol') ? 'sol' : y.konum.includes('sag') ? 'sag' : 'orta'];
+    const ky = y.konum.startsWith('ust') ? H * 0.1 : y.konum.startsWith('orta') ? (H - yuk) / 2 : H * 0.86 - yuk;
+    return { px, sat, x0: kx, y0: ky, x1: kx + gen, y1: ky + yuk, a };
+  };
+  window.TEXTS = t => YAZI.filter(y => t >= y.t0 && t <= y.t1).map(y => { const k = yaziKutusu(y, 1); return { id: y.id, text: String(y.metin).replace(/\n/g, ' '), x0: k.x0, y0: k.y0, x1: k.x1, y1: k.y1, pass: !y.okunur }; });
+  const yazilariCiz = t => {
+    yx.clearRect(0, 0, W, H);
+    for (const y of YAZI) {
+      if (t < y.t0 || t > y.t1) continue;
+      const a = Math.min(seg(t, y.t0, y.t0 + y.gecis), 1 - seg(t, y.t1 - y.gecis, y.t1));
+      const k = yaziKutusu(y, a);
+      yx.save(); yx.globalAlpha = a; yx.textBaseline = 'top'; yx.fillStyle = y.renk;
+      yx.shadowColor = 'rgba(0,0,0,0.55)'; yx.shadowBlur = k.px * 0.25; yx.shadowOffsetY = k.px * 0.04;
+      k.sat.forEach((s, i) => yx.fillText(s, k.x0 + ((k.x1 - k.x0) - yx.measureText(s).width) / 2, k.y0 + i * k.px * 1.25));
+      yx.restore();
+    }
+  };
+
+  // ---------- 12. Ortam (çevre haritası: gökten bir kez) ----------
+  gokGuncelle(L0, 0);
+  const pmrem = new THREE.PMREMGenerator(cek.renderer);
+  const gokSahne = new THREE.Scene(); gokSahne.add(new THREE.Mesh(gok.geometry, gokMat));
+  sahne.environment = pmrem.fromScene(gokSahne, 0.03).texture;
+  function gokGuncelle(L, t) {
+    const u = gokMat.uniforms;
+    u.ust.value.copy(L.r.ust); u.ufuk.value.copy(L.r.ufuk); u.alt.value.copy(L.r.alt);
+    u.gunesYon.value.copy(L.gunesYon); u.gunesRenk.value.copy(L.r.gunesRenk); u.gunesGuc.value = L.gunesVar ? L.gunesGuc : 0;
+    u.ayYon.value.copy(L.ayYon); u.ayRenk.value.copy(L.r.ayRenk); u.ayGuc.value = L.ayVar ? Math.max(0.6, L.ayGuc * 2) : 0;
+    u.yildiz.value = L.yildiz; u.bulut.value = clamp((hava.bulut ?? L.bulut) || 0); u.zaman.value = t;
+  }
+
+  // ---------- 13. Ses (kullanıcı EV'si + otomatik) ----------
+  const ses = S.ses || {};
+  const EV = [...(ses.ev || [])];
+  const otomatik = ses.otomatik !== false;
+  const varTur = new Set(EV.map(e => e.type));
+  const sesYer = (p, t) => {   // pan ve uzaklık: o anki kameraya göre
+    const k = kam(t), c = new THREE.Vector3(...k.konum), hedef = new THREE.Vector3(...k.bak);
+    const ileri = hedef.clone().sub(c).normalize(), sag = new THREE.Vector3().crossVectors(ileri, new THREE.Vector3(0, 1, 0)).normalize();
+    const d = new THREE.Vector3(...p).sub(c);
+    return { pan: clamp(d.dot(sag) / Math.max(1, d.length()), -0.85, 0.85), uzak: clamp((d.length() - 2) / 28, 0, 0.9) };
+  };
+  if (otomatik) {
+    const yatak = (type, gain, ek = {}) => { if (!varTur.has(type)) EV.push({ t: 0, type, d: S.sure, fade: 1.2, gain, ...ek }); };
+    const gece = L0.yildiz > 0.3 || (L0.gunesGuc || 0) < 0.3;
+    if (hava.yagmur > 0) yatak('amb:yagmur', 0.45 + 0.4 * hava.yagmur, su ? { yuzey: 'su' } : (icMekan ? { uzak: 0.6 } : {}));
+    if (icMekan) { yatak('amb:oda', 0.45); if (gece && !hava.yagmur) yatak('amb:gece', 0.2, { uzak: 0.75 }); }
+    else if (!hava.yagmur) { if (gece) yatak('amb:gece', 0.5); else yatak('amb:kus', 0.32); }
+    if (!icMekan && ((hava.ruzgar && (Array.isArray(hava.ruzgar) ? Math.hypot(...hava.ruzgar) : hava.ruzgar) > 0.25) || (!gece && !hava.yagmur))) yatak('amb:ruzgar', 0.22);
+    if (su && ['nehir', 'kanal'].includes(su.tur)) yatak('amb:akinti', 0.4);
+    if (su && su.tur === 'deniz') yatak('amb:deniz', 0.55);
+    for (const v of Object.values(varlik)) {
+      if (v.karakter) for (const a of v.r.adimlar) {
+        const p = [a.x, b.zeminY(a.x, a.z), a.z], y = sesYer(p, a.t);
+        EV.push({ t: +a.t.toFixed(3), type: 'ayak', gain: a.kos ? 0.55 : 0.42, pitch: v.r.boy < 1.3 ? 1.25 : 1, ...y });
+      }
+    }
+    for (const o of olaylar) {
+      const v = varlik[o.ad]; nesneUygula(v, o.t); const p = v.grup.position.toArray(), y = sesYer(p, o.t);
+      if (o.tur === 'temas') EV.push(o.suda ? { t: +o.t.toFixed(3), type: 'sicrama', d: 0.5, gain: clamp(0.3 + o.hiz * 0.1, 0.3, 0.9), ...y } : { t: +o.t.toFixed(3), type: 'thump', f: clamp(120 - o.yaricap * 300, 45, 120), gain: clamp(o.hiz * 0.18, 0.15, 0.9), ...y });
+      if (o.tur === 'carpma') EV.push({ t: +o.t.toFixed(3), type: 'kagit', d: 0.25, gain: clamp(o.hiz * 1.5, 0.15, 0.5), ...y });
+    }
+    // lamba yanınca/sönünce düğme sesi
+    for (const o of S.nesneler || []) if (Array.isArray(o.yanik) && o.ses !== false) for (const [t] of o.yanik) if (t > 0.01) { const v = varlik[o.ad]; EV.push({ t, type: 'click', gain: 0.45, pitch: 0.8, ...sesYer(v.grup.position.toArray(), t) }); }
+  }
+  EV.sort((a, c) => a.t - c.t);
+  window.EV = EV; window.MUSIC = ses.muzik || []; window.VO = ses.vo || [];
+  if (ses.altyazi) window.SUBS = ses.altyazi;
+  if (ses.mix) window.MIX = ses.mix;
+
+  // ---------- 14. Kare çizimi ----------
+  const camP = new THREE.Vector3(), bakP = new THREE.Vector3(), ortamRenk = new THREE.Color();
+  const ruzgarGuc = clamp(Array.isArray(hava.ruzgar) ? Math.hypot(...hava.ruzgar) : (hava.ruzgar || 0.15));
+  const havaS = havaKur(sahne, hava, ayar, b.lambalar);
+  window.render = t => {
+    const L = isikF(t);
+    gokGuncelle(L, t);
+    hemi.color.copy(L.r.hemiUst); hemi.groundColor.copy(L.r.hemiAlt); hemi.intensity = L.hemiGuc;
+    sahne.environmentIntensity = icMekan ? 0.25 : 0.25 + L.hemiGuc * 0.35;
+    sahne.fog.color.copy(L.r.sis); sahne.fog.density = icMekan ? 0 : L.sisYog * sisCarpan;
+    cek.renderer.toneMappingExposure = ayar.pozlama * L.pozlama;
+    zem.guncelle(t); if (su) su.guncelle(t);
+    // kamera önce (güneşin gölge kutusu ve karakter bakışları kameraya göre)
+    const k = kam(t);
+    camP.fromArray(k.konum); bakP.fromArray(k.bak);
+    kamera.position.copy(camP); kamera.fov = k.fov; kamera.updateProjectionMatrix();
+    kamera.up.set(0, 1, 0); kamera.lookAt(bakP); if (k.rol) kamera.rotateZ(k.rol);
+    gok.position.copy(camP);
+    const ortam = { isik: L, ruzgarGuc, kamera: camP };
+    for (const v of Object.values(varlik)) {
+      nesneUygula(v, t);
+      if (v.r.guncelle) v.r.guncelle(t, ortam);
+    }
+    for (const [d, yon, guc, renk] of [[gunes, L.gunesYon, L.gunesVar ? L.gunesGuc : 0, L.r.gunesRenk], [ay, L.ayYon, L.ayVar ? L.ayGuc : 0, L.r.ayRenk]]) {
+      d.intensity = guc * (yon.y > -0.02 ? 1 : 0); d.color.copy(renk); d.visible = d.intensity > 0.001;
+      d.target.position.copy(icMekan ? new THREE.Vector3(0, 1, 0) : bakP); d.position.copy(d.target.position).addScaledVector(yon, 60);
+    }
+    ortamRenk.copy(L.r.hemiUst).multiplyScalar(0.18 + L.hemiGuc * 0.35);
+    havaS.guncelle(t, camP, ortamRenk);
+    if (typeof S.her === 'function') S.her(t, api);
+    cek.ciz({ t, odak: k.odak, karartma: k.karartma, karartmaRenk: k.karartmaRenk, alanDerinligi: k.cekim.odak === 'yok' ? 0 : (k.cekim.alanDerinligi ?? ayar.alanDerinligi) });
+    yazilariCiz(t);
+    window.__MOTOR_AN = { t, cekim: k.id };
+  };
+
+  window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length };
+  window.render(0);
+  window.READY = true;
+}
+
+export const KATALOG = { nesneler: NESNE_TURLERI, isiklar: Object.keys(ISIK_HAZIRLARI), hareketler: HAREKET_TURLERI };

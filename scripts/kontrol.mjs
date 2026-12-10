@@ -26,7 +26,7 @@ const metaOku = page => page.evaluate(() => {
   const g = k => { try { const v = window[k]; return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return { __hata: String(e) }; } };
   return {
     FILM: g('FILM'), DUR: g('DUR'), SCENES: g('SCENES'), CHECKS: g('CHECKS'), EV: g('EV'), MUSIC: g('MUSIC'),
-    VO: g('VO'), SUBS: g('SUBS'), MIX: g('MIX'), renderTip: typeof window.render, textsTip: typeof window.TEXTS,
+    VO: g('VO'), SUBS: g('SUBS'), MIX: g('MIX'), CEKIMLER: g('CEKIMLER'), MOTOR: g('MOTOR'), renderTip: typeof window.render, textsTip: typeof window.TEXTS,
   };
 });
 

@@ -1,0 +1,96 @@
+name: test
+
+# Hat ve film motoru için test (yapay zekâ yok, Telegram'a ve Release'e bir şey gitmez):
+# ornekler/ altındaki her film ve iki eski örnek film prova olarak üretilir; çıktılar artifact olarak saklanır.
+# Hata ya da render durması iş kırmızısıdır. Uyarılar (E21–E25) özet sayfasında görünür.
+
+on:
+  push:
+    branches: [main]
+    paths: ['ortak/**', 'ornekler/**', 'scripts/**', '.github/actions/**', '.github/workflows/test.yml']
+  workflow_dispatch:
+    inputs:
+      filmler:
+        description: "Boşluklu liste (ör. 'ornekler/gece-tekne filmler/ilk-deneme'); boş = hepsi"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      filmler: ${{ steps.l.outputs.filmler }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        env:
+          SECIM: ${{ inputs.filmler }}
+        run: |
+          if [ -n "$SECIM" ]; then L="$SECIM"; else
+            L="filmler/ilk-deneme filmler/fener-adasi $(ls -d ornekler/*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
+          fi
+          echo "filmler=$(printf '%s\n' $L | python3 -c 'import json,sys;print(json.dumps([s.strip() for s in sys.stdin if s.strip()]))')" >> "$GITHUB_OUTPUT"
+
+  uret:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        yol: ${{ fromJSON(needs.liste.outputs.filmler) }}
+    env:
+      ISLEM: prova
+      LEMO_ANGLE: swiftshader
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hazirlik
+      - name: Üret
+        run: |
+          export KAYNAK="$(dirname "${{ matrix.yol }}")" FILM="$(basename "${{ matrix.yol }}")"
+          echo "AD=$FILM" >> "$GITHUB_ENV"
+          bash scripts/uret.sh
+      - name: Özet
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.yol }}: $(cat cikti/durum.txt 2>/dev/null)"
+            python3 - <<'PY'
+          import json, os
+          def js(p, v):
+              try: return json.load(open(p, encoding='utf-8'))
+              except Exception: return v
+          d = js('cikti/dogrulama.json', {})
+          for e in d.get('hatalar', []): print(f"- ❌ {e.get('kod')} {e.get('mesaj')}")
+          for e in d.get('uyarilar', []) + js('cikti/hareket_uyari.json', []) + js('cikti/ses_uyari.json', []): print(f"- ⚠️ {e.get('kod')} {e.get('mesaj')}")
+          print(f"- zaman: {d.get('timing')}")
+          h = js('cikti/hareket.json', {})
+          if h: print(f"- hareket: yüzdelik {h.get('fark_yuzdelik')} saniyelik {h.get('saniyelik_hareket')}")
+          PY
+            tail -5 cikti/render.log 2>/dev/null
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Çıktıları sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-${{ env.AD }}
+          path: |
+            cikti/kareler
+            cikti/kontak.jpg
+            cikti/*.json
+            cikti/*.log
+            cikti/*.txt
+            cikti/film.mp4
+          retention-days: 7
+      - name: Sonuç
+        run: |
+          d=$(cat cikti/durum.txt 2>/dev/null || echo yok)
+          [ "$d" = "tamam" ] || { echo "::error::durdu: $d"; exit 1; }

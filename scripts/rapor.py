@@ -34,6 +34,8 @@ hatalar = list(dog.get('hatalar', []))
 uyarilar = list(dog.get('uyarilar', []))
 for u in js('ses_uyari.json', []):
     uyarilar.append({'kod': u.get('kod', '—'), 'kural': '§15', 'mesaj': u.get('mesaj', '')})
+for u in js('hareket_uyari.json', []):
+    uyarilar.append({'kod': u.get('kod', '—'), 'kural': u.get('kural', '—'), 'mesaj': u.get('mesaj', '')})
 
 # aşama hataları (doğrulamadan sonra)
 ASAMA = {
