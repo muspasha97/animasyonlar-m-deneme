@@ -64,6 +64,9 @@ async function kur(S) {
     sahne.add(d, d.target);
   }
   sahne.fog = new THREE.FogExp2(0x000000, 0);
+  // dolgu ışığı: kameradan gelen gölgesiz yumuşak ışık (karakterin yüzü karanlıkta kaybolmasın; stüdyo "fill"i)
+  const dolgu = new THREE.DirectionalLight(0xffffff, 0); sahne.add(dolgu, dolgu.target);
+  const dolguGuc = S.gorunum?.dolgu ?? ayar.dolgu ?? 0.2;
   const hava = S.hava || {};
   const sisCarpan = 1 + (hava.sis || 0) * 4 + (hava.yagmur || 0) * 0.8;
 
@@ -295,6 +298,9 @@ async function kur(S) {
       d.intensity = guc * (yon.y > -0.02 ? 1 : 0); d.color.copy(renk); d.visible = d.intensity > 0.001;
       d.target.position.copy(icMekan ? new THREE.Vector3(0, 1, 0) : bakP); d.position.copy(d.target.position).addScaledVector(yon, 60);
     }
+    dolgu.color.set(0xffffff).lerp(L.r.hemiUst, 0.45);
+    dolgu.intensity = dolguGuc * (L.gunesVar && L.gunesGuc > 1.5 && !icMekan ? 0.5 : 1);
+    dolgu.target.position.copy(bakP); dolgu.position.copy(camP).add(new THREE.Vector3(0, 0.6, 0));
     ortamRenk.copy(L.r.hemiUst).multiplyScalar(0.18 + L.hemiGuc * 0.35);
     havaS.guncelle(t, camP, ortamRenk);
     if (typeof S.her === 'function') S.her(t, api);
@@ -303,7 +309,16 @@ async function kur(S) {
     window.__MOTOR_AN = { t, cekim: k.id };
   };
 
-  window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length };
+  // kasıtlı karanlık aralıklar (açılış/kapanış kararması, karart geçişleri): doğrulama E10 saymaz
+  const karanlik = [];
+  const C = kam.cekimler, ilk = S.cekimler.find(c => (c.id || 'C01') === C[0].id) || S.cekimler[0], son = S.cekimler[S.cekimler.length - 1];
+  if (ilk.acilis) karanlik.push([0, ilk.acilis]);
+  if (son.kapanis) karanlik.push([S.sure - son.kapanis, S.sure]);
+  for (const c of S.cekimler) if (c.gecis === 'karart' || c.gecis === 'beyaz') { const g = c.gecisSure || 0.45; karanlik.push([c.t[0] - g, c.t[0] + g]); }
+  window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length, karanlik };
+  // ısıtma: gölge/malzeme türevleri ilk çizimde tembelce yaratılır (three.js içinde Math.random); hepsini kurulumda üret
+  const anlar = new Set([0, ...C.map(c => c.t0 + 0.01), ...[0.2, 0.4, 0.6, 0.8, 1].map(k => S.sure * k)]);
+  for (const t of anlar) window.render(Math.min(t, S.sure));
   window.render(0);
   window.READY = true;
 }

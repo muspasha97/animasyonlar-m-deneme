@@ -14,19 +14,19 @@ export const MODLAR = {
     ton: 'aces', pozlama: 1.0, golge: 'yumusak', parlama: 0.55, parlamaYaricap: 0.55, parlamaEsik: 0.85,
     alanDerinligi: 0.55, gren: 0.045, vinyet: 0.45, sapma: 0.0012, doygunluk: 1.0, kontrast: 1.06,
     golgeTon: [0.0, 0.012, 0.03], isikTon: [0.03, 0.012, -0.01], sicaklik: 0, kontur: 0, malzeme: 'pbr', lens: 40,
-    el: 0.22, sinemaskop: 0, cimen: 1, doku: 1, hava: 1,
+    el: 0.22, sinemaskop: 0, cimen: 1, doku: 1, hava: 1, dolgu: 0.12,
   },
   'cizgi-film': {
     ton: 'notr', pozlama: 1.05, golge: 'sert', parlama: 0.22, parlamaYaricap: 0.35, parlamaEsik: 0.92,
     alanDerinligi: 0, gren: 0, vinyet: 0.16, sapma: 0, doygunluk: 1.12, kontrast: 1.03,
     golgeTon: [0.01, 0.0, 0.03], isikTon: [0.02, 0.01, 0], sicaklik: 0, kontur: 1, malzeme: 'toon', lens: 35,
-    el: 0, sinemaskop: 0, cimen: 0.6, doku: 0, hava: 0.8,
+    el: 0, sinemaskop: 0, cimen: 0.6, doku: 0, hava: 0.8, dolgu: 0.7,
   },
   basit: {
     ton: 'notr', pozlama: 1.0, golge: 'yumusak', parlama: 0, parlamaYaricap: 0, parlamaEsik: 1,
     alanDerinligi: 0, gren: 0, vinyet: 0.08, sapma: 0, doygunluk: 1.0, kontrast: 1.0,
     golgeTon: [0, 0, 0], isikTon: [0, 0, 0], sicaklik: 0, kontur: 0, malzeme: 'duz', lens: 35,
-    el: 0, sinemaskop: 0, cimen: 0, doku: 0, hava: 0.6,
+    el: 0, sinemaskop: 0, cimen: 0, doku: 0, hava: 0.6, dolgu: 0.4,
   },
 };
 const TONLAR = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, notr: THREE.NeutralToneMapping, yok: THREE.NoToneMapping };

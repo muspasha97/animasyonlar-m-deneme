@@ -49,7 +49,7 @@ export function karakterYap(o, b) {
   if (o.yanak ?? (o.yas === 'cocuk')) for (const s of [-1, 1]) { const y = kure(R * 0.14, M('#f19a9a', 'cilt'), false); y.scale.set(1, 0.6, 0.3); y.position.set(s * R * 0.55, -R * 0.22, R * 0.82); y.userData.konturYok = true; bas.add(y); }
   // gözler: beyaz + bebek + parıltı; göz grubu y ölçeğiyle kırpılır
   const goz = [], bebek = [];
-  const gozBeyaz = M('#fbfaf7', 'seramik'), gozBebek = M(o.gozRenk || '#2b1d16', 'plastik'), parlak = M('#ffffff', 'isik', { guc: 1.2 });
+  const gozBeyaz = M('#fbfaf7', 'seramik'), gozBebek = M(o.gozRenk || '#2b1d16', 'plastik'), parlak = M('#ffffff', 'seramik');
   for (const s of [-1, 1]) {
     const g = new THREE.Group(); g.position.set(s * R * 0.36, R * 0.1, R * 0.86); bas.add(g);
     const w = kure(R * 0.2, gozBeyaz, false); w.scale.set(0.9, 1.1, 0.5); g.add(w);
@@ -260,7 +260,7 @@ export function karakterYap(o, b) {
       else if (Array.isArray(hedef)) hp = hedef;
       else if (b.konumBul) hp = b.konumBul(hedef, t);
       if (hp) {
-        const bp = new THREE.Vector3(); kok.updateMatrixWorld(true); bas.getWorldPosition(bp);
+        const bp = new THREE.Vector3(); boyun.rotation.set(0, 0, 0); bas.rotation.set(0, 0, 0); kok.updateMatrixWorld(true); bas.getWorldPosition(bp);
         const dx = hp[0] - bp.x, dy = hp[1] - bp.y, dz = hp[2] - bp.z;
         bY = clamp(aciSar(Math.atan2(dx, dz) - kokYon - P.govdeY), -1.2, 1.2);
         bX = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 0.6);

@@ -110,7 +110,7 @@ export const NESNELER = {
     g.add(yay);
     const bas = G(); bas.position.set(0.72, h + 0.33, 0); g.add(bas);
     const kapak = mesh(new THREE.CylinderGeometry(0.09, 0.32, 0.18, 20, 1, true), M(o.renk || '#24262b', 'metal', { puruz: 0.5, iki_yuz: true }));
-    kapak.position.y = 0.02; bas.add(kapak);
+    kapak.position.y = 0.02; kapak.castShadow = false; bas.add(kapak);
     bas.add(yer(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), demir), 0, 0.12, 0));
     const L = lambaKur(bas, b, { tip: 'spot', renk: o.isikRenk || '#ffc27a', guc: 140 * (o.guc ?? 1), aci: o.aci || 0.9, golge: o.golge !== false, huzmeBoy: o.huzme === false ? 0 : h + 0.3, ampul: 0.075, yanik: o.yanik, parilBoy: 0.9 });
     return { grup: g, guncelle: L.guncelle, lamba: L.kayit };
@@ -121,15 +121,16 @@ export const NESNELER = {
     const kol = mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.34, 8), govde); kol.position.set(0, 0.17, 0); g.add(kol);
     const bas = G(); bas.position.set(0, 0.36, 0); g.add(bas);
     const sapka = mesh(new THREE.CylinderGeometry(0.05, 0.13, 0.13, 24, 1, true), M(o.sapkaRenk || '#efe2c6', 'kumas', { iki_yuz: true }));
+    sapka.castShadow = false;   // kumaş abajur ışığı geçirir: gölge düşürmez
     bas.add(sapka);
-    const L = lambaKur(bas, b, { tip: 'nokta', renk: o.isikRenk || '#ffcf8f', guc: 2.2 * (o.guc ?? 1), golge: o.golge !== false, ampul: 0.025, yanik: o.yanik, parilBoy: 0.35, mapBoyut: 512 });
+    const L = lambaKur(bas, b, { tip: 'nokta', renk: o.isikRenk || '#ffcf8f', guc: 1.3 * (o.guc ?? 1), golge: o.golge !== false, ampul: 0.025, yanik: o.yanik, parilBoy: 0.35, mapBoyut: 512 });
     return { grup: g, guncelle: L.guncelle, lamba: L.kayit };
   },
   'tavan-lambasi'(o, b) {
     const g = G(), M = b.M, kablo = o.kablo || 0.6;
     g.add(yer(mesh(new THREE.CylinderGeometry(0.006, 0.006, kablo, 6), M('#202020', 'plastik')), 0, -kablo / 2, 0));
     const bas = G(); bas.position.set(0, -kablo - 0.08, 0); g.add(bas);
-    bas.add(mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(o.renk || '#e8dcc4', 'kumas', { iki_yuz: true })));
+    const ab = mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(o.renk || '#e8dcc4', 'kumas', { iki_yuz: true })); ab.castShadow = false; bas.add(ab);
     const L = lambaKur(bas, b, { tip: 'nokta', renk: o.isikRenk || '#ffd9a0', guc: 9 * (o.guc ?? 1), golge: o.golge !== false, ampul: 0.04, yanik: o.yanik, parilBoy: 0.5 });
     return { grup: g, guncelle: L.guncelle, lamba: L.kayit, asili: true };
   },
@@ -284,7 +285,7 @@ export const NESNELER = {
     } else arka(-en / 2, en / 2, 0, h);
     if (o.solDuvar !== false) g.add(yer(kutu(k, h, der, duvar), -en / 2 - k / 2, h / 2, 0));
     if (o.sagDuvar !== false) g.add(yer(kutu(k, h, der, duvar), en / 2 + k / 2, h / 2, 0));
-    if (o.tavan) { const tv = kutu(en, 0.05, der, M('#efe8dc', 'siva')); tv.position.y = h + 0.025; g.add(tv); }
+    if (o.tavan !== false) { const tv = kutu(en, 0.05, der, M('#efe8dc', 'siva')); tv.position.y = h + 0.025; g.add(tv); }
     if (o.supurgelik !== false) for (const [w, x, zz, ry] of [[en, 0, -der / 2 + 0.01, 0], [der, -en / 2 + 0.01, 0, Math.PI / 2], [der, en / 2 - 0.01, 0, Math.PI / 2]]) { const s = kutu(w, 0.1, 0.02, M('#f1ece2', 'boya')); s.position.set(x, 0.05, zz); s.rotation.y = ry; g.add(s); }
     return { grup: g, ic: true };
   },

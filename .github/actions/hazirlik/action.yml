@@ -43,8 +43,11 @@ runs:
         done
         tar -xJf /tmp/ff.tar.xz -C "$HOME/ffmpeg" --strip-components=1
         echo "$HOME/ffmpeg/bin" >> "$GITHUB_PATH"
-        sudo apt-get update -q
-        sudo apt-get install -y -q fonts-noto-core fonts-dejavu-core >/dev/null
+        for i in 1 2 3; do
+          sudo apt-get update -q >/dev/null 2>&1 || true
+          if sudo apt-get install -y -q fonts-noto-core fonts-dejavu-core >/dev/null 2>&1; then break; fi
+          echo "::warning::fontlar kurulamadı (deneme $i)"; sleep 10
+        done
         "$HOME/ffmpeg/bin/ffmpeg" -version | head -1
 
     - name: lemo-opuscar kütüphanesi (sabit sürüm) ve bağımlılıklar

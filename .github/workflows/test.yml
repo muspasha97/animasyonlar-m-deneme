@@ -75,7 +75,7 @@ jobs:
           h = js('cikti/hareket.json', {})
           if h: print(f"- hareket: yüzdelik {h.get('fark_yuzdelik')} saniyelik {h.get('saniyelik_hareket')}")
           PY
-            tail -5 cikti/render.log 2>/dev/null
+            tail -5 cikti/render.log 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Çıktıları sakla
         if: always()

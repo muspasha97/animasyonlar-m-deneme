@@ -256,6 +256,8 @@ elif boyut > 56_320:
 try:
     from PIL import Image, ImageStat
     karanlik = [(float(s['t0']), float(s['t1'])) for s in (SC or []) if isinstance(s, dict) and s.get('karanlik')]
+    for a_, b_ in ((meta.get('MOTOR') or {}).get('karanlik') or []):   # motorun kasıtlı kararmaları
+        karanlik.append((float(a_) - 0.01, float(b_) + 0.01))
     for st in kontrol.get('stills', []):
         yol = os.path.join(a.cikti, 'kareler', st['dosya'])
         if not os.path.isfile(yol):
