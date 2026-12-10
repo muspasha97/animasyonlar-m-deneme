@@ -321,9 +321,14 @@ async function kur(S) {
     kamera.up.set(0, 1, 0); kamera.lookAt(bakP); if (k.rol) kamera.rotateZ(k.rol);
     gok.position.copy(camP);
     const ortam = { isik: L, ruzgarGuc, kamera: camP };
-    for (const v of Object.values(varlik)) {
-      nesneUygula(v, t);
-      if (v.r.guncelle) v.r.guncelle(t, ortam);
+    // iki geçiş: bir nesnenin başka bir nesnenin dünya konumunu okuduğu yerlerde (bakış, ustunde, lamba konumu)
+    // önceki karenin matrisleri kullanılmasın → kare, çizim sırasından bağımsız (belirlenimci)
+    for (let gec = 0; gec < 2; gec++) {
+      for (const v of Object.values(varlik)) {
+        nesneUygula(v, t);
+        if (v.r.guncelle) v.r.guncelle(t, ortam);
+      }
+      sahne.updateMatrixWorld(true);
     }
     if (su) {   // suya yansıyan kaynaklar: lambalar ve yanan pencereler (konumları nesnelerin kendisinden)
       const ks = [];

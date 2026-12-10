@@ -73,7 +73,20 @@ Değişmez kısıtlar (CLAUDE.md'de de var):
 3. **Hat:** `ses.py` — `damla` fiziksel model (çarpma + sıçrama + kabarcık, her olay farklı, `buyuk`), yeni `sicrama`, `amb:akinti`, `amb:yagmur` `yuzey: 'su'`, her türde `uzak`. `dogrula.py` — yeni türler; **E21** (FZ tablosu yok, uyarı), **E22** (yapay ses + `ses_stili` doğal, uyarı).
 4. Masaüstü `ChatGPT-film/` güncellendi; `ESKI-SOHBETE-YAPISTIR.txt` GPT'ye r02 isteği.
 
+## 3c. 2026-12-10 oturumu: film motoru + bulut yönetmeni
+
+Kullanıcı kaliteden memnun değildi ("hiç istediğim kalitede ve mantıkta gelmedi"). Kararlar: ücretsiz katman bulut LLM kabul (Gemini; kota dolarsa beklenir), en iyi ücretsiz model, kurallar daha sert ve öğretici, stil isteğe göre (sinematik / çizgi film / basit / örnek görsel), Telegram'dan.
+
+1. **Film motoru `ortak/motor/`** (three.js, bildirimsel `film({...})`): ışık hazırları, gök, zemin, su (dalga, lamba ve pencere yansıması, yağmur halkaları), hava, lamba nesneleri (ışık + parıltı + koni tek noktadan), fizik (`yuzer`, `duser`, `yol`), karakter (eylemler, bakış, ifade; yatağa önce oturup sonra uzanma), kamera planı (boy/açı/hareket, referans an = çekim ortası, engel varsa yaklaşma, hareketli özneyi izleme), otomatik ses. Kılavuz: `KURALLAR/MOTOR-KILAVUZU.md`.
+2. **Kurallar:** KOD §22 + ÇEKİRDEK 19, SENARYO §19 + ÇEKİRDEK 15, E23–E26 (§18). `PROJE-TALIMATI.md` üç dosya (MOTOR-KILAVUZU eklendi; ChatGPT Free 5 dosya sınırı içinde). `paket.py` motor modlarında STYLE.md yerine kılavuzu paketler.
+3. **Hat:** `hareket.py` (E23 kesme, E24 ani belirme, E25 durağanlık; ışık açma/kapama ve kararmalar muaf), `test.yml` + `.github/actions/hazirlik` (film.yml de kullanıyor), `uret.sh` `KAYNAK` ve `SADECE_KONTROL`.
+4. **Bulut yönetmeni:** `yonet.yml` + `scripts/yonetmen.py` + `KURALLAR/YONETMEN-TALIMATI.md`. Örnek filmler (`ornekler/`) LLM'e örnek olarak verilir. Hata raporu ya da kontak sayfası (görsel) ile ≤3 düzeltme turu, sonra film.yml prova.
+5. **Modeller (`modeller.yml`, 2026-12-10):** ücretsiz anahtarla cevap veren: `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`; yoğunlukta 503 veren (ücretsiz): `gemini-4-hydrogen`, `gemini-3.8/3.7-flash`; kota 0: pro, `gemini-4-carbon/neon`. Görsel üretimi Gemini'de ücretsiz değil; Cloudflare Workers AI FLUX denenecek.
+6. **Köprü (`kopru/worker.js`) yerelde güncellendi, YAYINLANMADI:** düz mesaj = fikir + görünüm düğmeleri, fotoğraf = `ornek` modu, `/duzelt`. Yayın için kullanıcı onayı gerekli (Actions › kopru).
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
+
+0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
 
 1. **T7 tur 2:** kullanıcı yeni dosyaları ChatGPT projesine yükler, `ESKI-SOHBETE-YAPISTIR.txt`'yi eski sohbete yapıştırır, r02'yi bota atar. Bak: FZ tablosu var mı, `benzet()` ve `ISIK` kullanılmış mı, E21/E22 çıktı mı, ses doğal mı.
 2. Mini App sayfa sürümü 3'ü yayına al (Actions › kopru) ve masaüstü/telefon Yapıştır'ı dene.

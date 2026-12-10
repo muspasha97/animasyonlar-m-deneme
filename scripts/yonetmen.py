@@ -106,7 +106,7 @@ def tg_foto_indir(file_id, hedef):
 
 
 # ---------------- LLM ----------------
-def istek(url, veri, basliklar, zaman=600):
+def istek(url, veri, basliklar, zaman=300):
     r = urllib.request.Request(url, data=json.dumps(veri).encode(), headers={'Content-Type': 'application/json', **basliklar})
     try:
         with urllib.request.urlopen(r, timeout=zaman) as y:
@@ -302,6 +302,8 @@ def rapor_metni(film, rev, hatalar, uyarilar):
         s.append(f'{h.get("kod")} [{h.get("kural", "—")}] {h.get("mesaj")}')
     if uyarilar:
         s.append('Uyarılar: ' + ' | '.join(f'{u.get("kod")} {u.get("mesaj")}' for u in uyarilar[:8]))
+    if any(str(h.get('kod')) in ('E08', 'E09', 'E13') for h in hatalar):
+        s.append('Not: E08/E09/E13 motor kaynaklı olabilir; tanımında rastgelelik ya da kendi kodun (kur/her kancası) yoksa başka alanlara dokunma, yalnız diğer hataları düzelt.')
     s.append('Kök nedeni bul ve düzelt. İki dosyayı TAM olarak yeniden yaz (Y3 biçimi, aynı FILM_ID, revizyon +1).')
     return '\n'.join(s)
 
