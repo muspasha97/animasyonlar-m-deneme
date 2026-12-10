@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sonbahar Parkı</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+// Melankolik motif, belirlenirci dizi
+const BPM = 72, B = 60 / BPM;
+const MOTIF = ['A4', 'C5', 'E5', 'B4', 'G4', 'A4', null, 'E4'];
+const MUZIK = [];
+for (let tur = 0; tur < 3; tur++) {
+  MOTIF.forEach((p, i) => {
+    if (p) {
+      MUZIK.push({
+        t: 3.0 + (tur * 8 + i) * B / 2,
+        inst: 'synth:pluck',
+        pitch: p,
+        dur: B * 0.8,
+        vel: 0.4,
+        pan: -0.1
+      });
+    }
+  });
+}
+
+film({
+  id: 'sonbahar-parki', revizyon: 'r04', mod: 'sinematik', sure: 18, kadraj: '16:9',
+  isik: [[0, 'altin-saat'], [18, 'mavi-saat']],
+  hava: { yaprak: 0.5, ruzgar: [1.2, 0.3], yaprakRenk: '#d97724', sis: 0.1 },
+  zemin: { tur: 'toprak', tepe: 3, duz: 14 },
+  gorunum: { sicaklik: 0.2, golgeTon: [0, 0.01, 0.03], isikTon: [0.03, 0.015, -0.01], gren: 0.04 },
+
+  sahneler: [
+    { id: 'S01', t: [0, 6], ad: 'Akşam Üstü Park' },
+    { id: 'S02', t: [6, 12], ad: 'Lambaların Uyanışı' },
+    { id: 'S03', t: [12, 18], ad: 'Sıcak Işıkta Huzur' },
+  ],
+
+  nesneler: [
+    { ad: 'park-banki', tur: 'bank', konum: [0, 0, -1.2], yon: 0, renk: '#4a2e1b' },
+    { ad: 'park-lambasi-sol', tur: 'sokak-lambasi', konum: [-3.5, 0, -1.8], yon: 60, yukseklik: 4.0, guc: 1.2, yanik: [[0, 0], [7.5, 1]] },
+    { ad: 'park-lambasi-sag', tur: 'sokak-lambasi', konum: [3.5, 0, -1.8], yon: -60, yukseklik: 4.0, guc: 1.2, yanik: [[0, 0], [11.5, 1]] },
+    { ad: 'agac-akca', tur: 'agac', konum: [-5.0, 0, -4.0], boy: 6.5, cesit: 'yaprakli', renk: '#c85a17', tohum: 101 },
+    { ad: 'agac-mese', tur: 'agac', konum: [4.8, 0, -4.5], boy: 7.0, cesit: 'yaprakli', renk: '#d9822b', tohum: 102 },
+    { ad: 'agac-cam', tur: 'agac', konum: [-1.2, 0, -7.0], boy: 8.0, cesit: 'cam', renk: '#3b5e43', tohum: 103 },
+    { ad: 'cali-1', tur: 'cali', konum: [-2.2, 0, -2.5], boy: 0.9 },
+    { ad: 'cali-2', tur: 'cali', konum: [2.5, 0, -2.6], boy: 1.0 },
+    { ad: 'park-citi', tur: 'cit', konum: [0, 0, -8.0], uzunluk: 18, renk: '#3d2b1f' },
+    { ad: 'arka-dag', tur: 'dag', konum: [0, 0, -60], boy: 35 },
+  ],
+
+  karakterler: [
+    {
+      ad: 'yasli-adam', yas: 'yasli', ten: '#e5b897', sac: { tur: 'kisa', renk: '#d9d9d9' },
+      giysi: { tur: 'mont', ust: '#4a3728', alt: '#2b2b2b', kol: 'uzun' },
+      konum: [0, 0, -1.2], yon: 0,
+      eylemler: [{ t: [0, 18], ad: 'otur', yukseklik: 0.47 }],
+      ifade: [[0, 'uzgun'], [8, 'notr'], [13, 'gulumse']],
+      bakis: [[0, null], [7, 'park-lambasi-sol'], [11, 'park-lambasi-sag'], [14, 'kamera']],
+    },
+  ],
+
+  cekimler: [
+    { id: 'C01', t: [0, 6], ozne: 'yasli-adam', boy: 'cok-genis', aci: { yatay: -25, dikey: 8 }, hareket: 'yaklas', miktar: 0.2, lens: 28, acilis: 0.8 },
+    { id: 'C02', t: [6, 11], ozne: 'yasli-adam', boy: 'yakin', aci: 'uc-ceyrek-sol', hareket: 'sabit', lens: 50 },
+    { id: 'C03', t: [11, 15], ozne: 'yasli-adam', boy: 'orta', aci: { yatay: 30, dikey: 10 }, dunyaAcisi: true, hareket: 'kaydir-sag', miktar: 0.25, lens: 40 },
+    { id: 'C04', t: [15, 18], ozne: 'yasli-adam', boy: 'genis', aci: { yatay: 0, dikey: 14 }, dunyaAcisi: true, hareket: 'yuksel', miktar: 0.3, lens: 32, kapanis: 1.2 },
+  ],
+
+  olcutler: [
+    { id: 'S01-K08-1', t: 3.0, olcut: 'Geniş park kadrajı; yaşlı adam bankta oturuyor, rüzgâr yaprakları uçuruyor.' },
+    { id: 'S02-K08-1', t: 8.5, olcut: 'Sol taraftaki lamba yanmış, sıcak sarı ışık havuzu beliriyor.' },
+    { id: 'S03-K08-1', t: 12.5, olcut: 'Sağ taraftaki lamba da yanmış; iki ışık havuzu parkı aydınlatıyor.' },
+    { id: 'S03-K08-2', t: 16.0, olcut: 'Yaşlı adam gülümsüyor; kamera vinç hareketiyle yükselerek kararıyor.' },
+  ],
+
+  ses: { muzik: MUZIK },
+});
+</script>
+</body>
+</html>
