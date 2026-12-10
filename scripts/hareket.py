@@ -83,7 +83,14 @@ for t in ((meta.get('MOTOR') or {}).get('isikDegisim') or []):
         beklenen.add(round(float(t), 3))
     except (TypeError, ValueError):
         pass
-beklenen_mi = lambda t: any(abs(t - b) <= tolerans for b in beklenen)
+karanlik_ar = []
+for x in ((meta.get('MOTOR') or {}).get('karanlik') or []):
+    try:
+        karanlik_ar.append((float(x[0]), float(x[1])))
+    except (TypeError, ValueError, IndexError):
+        pass
+# açılış/kapanış kararması ve karart geçişleri: parlaklık bilerek değişir
+beklenen_mi = lambda t: any(abs(t - b) <= tolerans for b in beklenen) or any(x - tolerans <= t <= y + tolerans for x, y in karanlik_ar)
 durak = []
 for s in meta.get('SCENES') or []:
     if isinstance(s, dict) and (s.get('durak') or s.get('karanlik')):

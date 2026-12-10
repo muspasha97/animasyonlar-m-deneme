@@ -109,6 +109,21 @@ def main():
         tum['openrouter'] = openai_uyumlu(
             'https://openrouter.ai/api/v1', a,
             lambda m: m['id'].endswith(':free'), deneme_sayisi=40)
+    # Cloudflare Workers AI: ücretsiz görsel üretimi (FLUX schnell) denemesi
+    hesap, cf = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip(), os.environ.get('CLOUDFLARE_API_TOKEN', '').strip()
+    if hesap and cf:
+        kod, j = istek(f'https://api.cloudflare.com/client/v4/accounts/{hesap}/ai/run/@cf/black-forest-labs/flux-1-schnell',
+                       {'prompt': 'a paper boat floating in a stone canal at night, rain, warm street lamp, cinematic', 'steps': 4},
+                       {'Authorization': f'Bearer {cf}'}, zaman=120)
+        sonuc = {'modeller': [{'ad': 'flux-1-schnell'}], 'deneme': {}}
+        if kod == 200 and isinstance(j, dict) and (j.get('result') or {}).get('image'):
+            import base64
+            open('cikti/flux.jpg', 'wb').write(base64.b64decode(j['result']['image']))
+            sonuc['deneme']['flux-1-schnell'] = 'ok'
+        else:
+            hata = (j.get('errors') or [{}])[0].get('message', '') if isinstance(j, dict) else ''
+            sonuc['deneme']['flux-1-schnell'] = f'{kod} {str(hata)[:160]}'
+        tum['cloudflare'] = sonuc
     with open('cikti/modeller.json', 'w', encoding='utf-8') as f:
         json.dump(tum, f, ensure_ascii=False, indent=1)
     satirlar = ['# Ücretsiz modeller', '']

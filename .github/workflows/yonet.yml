@@ -1,0 +1,82 @@
+name: yonet
+
+# Yapay zekâ yönetmeni: Telegram'dan gelen fikirden film motoruyla senaryo + kod yazar,
+# hızlı denemelerle (kontrol + doğrulama + kareleri görerek) en fazla 3 tur düzeltir,
+# filmler/<id>/'ye commit'ler ve film.yml'yi prova olarak başlatır (video Telegram'a oradan gelir).
+# Ücretsiz katman: GEMINI_API_KEY (önce), OPENROUTER_API_KEY / GROQ_API_KEY (yedek).
+
+on:
+  workflow_dispatch:
+    inputs:
+      istek:
+        description: "Film fikri ya da düzeltme notu"
+        required: false
+        default: ""
+      mod:
+        description: "Görünüm: boş (yönetmen seçer), sinematik, cizgi-film, basit, ornek"
+        required: false
+        default: ""
+      foto:
+        description: "Referans görsel(ler): Telegram file_id, virgüllü"
+        required: false
+        default: ""
+      duzelt:
+        description: "Düzeltilecek film kimliği (boş = yeni film)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: yonet
+  cancel-in-progress: false
+
+jobs:
+  yonet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LEMO_ANGLE: swiftshader
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telegram'a haber ver
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          [ -n "$TELEGRAM_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=🎬 İstek alındı; kurulum başlıyor (~2 dk)." || true
+      - uses: ./.github/actions/hazirlik
+      - name: Yönetmen
+        id: y
+        env:
+          ISTEK: ${{ inputs.istek }}
+          MOD: ${{ inputs.mod }}
+          FOTO: ${{ inputs.foto }}
+          DUZELT: ${{ inputs.duzelt }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          YONETMEN_MODELLER: ${{ vars.YONETMEN_MODELLER }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: lib/.venv/bin/python scripts/yonetmen.py
+      - name: Provayı başlat
+        if: steps.y.outputs.film != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run film.yml -f film_id="${{ steps.y.outputs.film }}" -f islem=prova
+      - name: Çıktıları sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yonet-${{ github.run_number }}
+          path: |
+            cikti/*.json
+            cikti/*.log
+            cikti/yonetmen_kontak.jpg
+            cikti/kareler/olcut_*.jpg
+          if-no-files-found: ignore

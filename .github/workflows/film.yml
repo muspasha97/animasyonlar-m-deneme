@@ -255,10 +255,6 @@ jobs:
         with:
           ref: main
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -266,50 +262,8 @@ jobs:
       - name: Telegram'a haber ver (başladı)
         run: python scripts/telegram.py basladi || true
 
-      - name: lemo sürümü
-        run: echo "LEMO_SHA=$(cut -d' ' -f1 konseptler/lemo-surumu.txt)" >> "$GITHUB_ENV"
-
-      - name: Önbellek (kütüphane paketleri ve tarayıcı)
-        uses: actions/cache@v4
-        with:
-          path: |
-            lib/node_modules
-            lib/.venv
-            ~/.cache/ms-playwright
-          key: lemo-${{ env.LEMO_SHA }}-v1
-
-      - name: Önbellek (müzik enstrüman örnekleri)
-        uses: actions/cache@v4
-        with:
-          path: lib/core/audio/instruments
-          key: enstruman-v1-${{ github.run_id }}
-          restore-keys: enstruman-v1-
-
-      - name: ffmpeg 8 (statik) ve fontlar
-        run: |
-          set -e
-          mkdir -p "$HOME/ffmpeg"
-          for u in \
-            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz \
-            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz; do
-            if curl -fsSL "$u" -o /tmp/ff.tar.xz; then break; fi
-          done
-          tar -xJf /tmp/ff.tar.xz -C "$HOME/ffmpeg" --strip-components=1
-          echo "$HOME/ffmpeg/bin" >> "$GITHUB_PATH"
-          sudo apt-get update -q
-          sudo apt-get install -y -q fonts-noto-core fonts-dejavu-core >/dev/null
-          "$HOME/ffmpeg/bin/ffmpeg" -version | head -1
-
-      - name: lemo-opuscar kütüphanesi (sabit sürüm) ve bağımlılıklar
-        run: |
-          set -e
-          mkdir -p lib && cd lib
-          if [ ! -d .git ]; then git init -q && git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git; fi
-          git fetch -q --depth 1 origin "$LEMO_SHA"
-          git checkout -q -f FETCH_HEAD
-          sh plugin/skills/lemo-opuscar/scripts/setup.sh deps
-          npm install --no-save --no-audit --no-fund --loglevel=error gsap@3.15.1
-          sudo "$(command -v node)" node_modules/playwright-core/cli.js install-deps chromium-headless-shell >/dev/null 2>&1 || true
+      # Node, Python, ffmpeg 8, fontlar (apt yeniden denemeli), lemo-opuscar: test.yml ve yonet.yml ile ortak
+      - uses: ./.github/actions/hazirlik
 
       - name: Üret (kontrol → doğrulama → render → ses → birleştirme)
         run: bash scripts/uret.sh

@@ -106,7 +106,10 @@ export function kameraPlani(cekimler, { ozneBul, sure, enBoy = 16 / 9, lens = 40
       if (c.hareket === 'yorunge-sol') yatay -= lerp(-1, 1, u) * m * 60;
       if (c.hareket === 'yuksel') dikey += lerp(-1, 1, u) * m * 30;
       if (c.hareket === 'alcal') dikey -= lerp(-1, 1, u) * m * 30;
-      const merkez = c.hareket === 'takip' ? simdi.hedef : bas.hedef;
+      // hareketsiz çekimde özne kamera mesafesinin üçte birinden çok yer değiştiriyorsa kamera onu izler (özne kameranın içinden geçmesin)
+      if (c._sapma === undefined) c._sapma = Math.max(0, ...c._iz.map(z => uzunluk(cikar(z.ham, bas.ham))));
+      const izle = c.hareket === 'takip' || (!c.kilit && c._sapma > d * 0.35);
+      const merkez = izle ? simdi.hedef : bas.hedef;
       const a = (c.dunyaAcisi ? 0 : o.yon) + rad(yatay), e = rad(clamp(dikey, -80, 89.5));
       const yonv = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
       konum = topla(merkez, carp(yonv, d));

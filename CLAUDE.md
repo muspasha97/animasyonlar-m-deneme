@@ -6,8 +6,8 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 
 ## Değişmez kurallar
 - **Kullanıcının bilgisayarında ağır iş yok.** Yerelde render, `npm install`, tarayıcı otomasyonu ya da ffmpeg kodlaması çalıştırma. Her üretim Actions'ta (`.github/workflows/film.yml`) yapılır. Yerelde yalnızca dosya düzenle, sözdizimi denetle (`node --check`, `py_compile`), git kullan.
-- **Ücretli servis yok.** Bulutta LLM yok (GitHub Models Temmuz 2026'da kapandı; gerek de yok).
-- Bir film için **iki kural dosyası** bağlayıcıdır: `KURALLAR/SENARYO-KURALLARI.md`, `KURALLAR/KOD-KURALLARI.md`. Film kodu yazarken bunlara harfiyen uy. Hat (scripts/) bu sözleşmeyi uygular; kural değişirse betikleri de güncelle, tersi de geçerli.
+- **Ücretli servis yok.** Bulutta yalnız ücretsiz katman LLM (kullanıcı onayladı, 2026-12-10): Gemini (`GEMINI_API_KEY`), yedek OpenRouter `:free` / Groq. Kota dolarsa film beklemeye kalır; bu kabul edildi.
+- Bir film için kural dosyaları bağlayıcıdır: `KURALLAR/SENARYO-KURALLARI.md`, `KURALLAR/KOD-KURALLARI.md`, motor yolunda `KURALLAR/MOTOR-KILAVUZU.md` (varsayılan yol: KOD §22, SENARYO §19); bulut yönetmeni ayrıca `KURALLAR/YONETMEN-TALIMATI.md`. Film kodu yazarken bunlara harfiyen uy. Hat (scripts/) bu sözleşmeyi uygular; kural değişirse betikleri de güncelle, tersi de geçerli.
 - cinecode ve Concat kullanılmaz. Remotion ile yapılan eski çalışma `arsiv/remotion-kabus` dalındadır.
 
 ## Hat
@@ -23,6 +23,11 @@ Bu repo, ücretsiz bir yapay zekâ sohbetinde yazılan film kodunu **GitHub Acti
 | `scripts/katalog.py` | 99 konseptlik katalog (README, Issue formu, film.yml seçenekleri); sonunda `kurallar.py`'yi çağırır |
 | `scripts/kurallar.py` | Kural dosyalarının üretilen bölümleri: SENARYO Ek C (örnek senaryo) ve Ek D (katalog), KOD Ek A (örnek kod), kaynak `filmler/ilk-deneme/` |
 | `scripts/telegram.py` | Actions → Telegram: başladı, rapor + kontak + video + düğmeler, istek hatası, paket dosyası. Sır yoksa sessizce atlar |
+| `ortak/motor/` | Film motoru (three.js): `film({...})` tanımından ışık, gölge, gök, su (yansıma, yağmur halkası), hava, fizik (`yuzer`, `duser`), karakter, kamera planı (referans an, engel), ses zamanlaması. Kılavuz `KURALLAR/MOTOR-KILAVUZU.md` |
+| `ornekler/` | Motor örnek filmleri (gece-tekne sinematik, iyi-geceler çizgi film, parkta-top basit); yönetmene örnek olarak da verilir |
+| `scripts/hareket.py` | Videodan E23 beklenmeyen kesme, E24 ani belirme, E25 durağanlık |
+| `scripts/yonetmen.py` + `yonet.yml` | Bulut yönetmeni: fikir → LLM senaryo + motor kodu → hızlı deneme (`SADECE_KONTROL=1 uret.sh`) → hata/kontak sayfası LLM'e → ≤3 tur → commit → film.yml prova |
+| `test.yml` | `ortak/`, `ornekler/`, `scripts/` değişince örnek filmleri prova eder (artifact `test-<film>`); `.github/actions/hazirlik` ortak kurulum |
 | `kopru/worker.js` | Telegram ↔ GitHub köprüsü (Cloudflare Worker, LLM yok): 📋 Yapıştır Mini App'i, belge alma → `gelen/` commit, düğmeler/komutlar → workflow_dispatch. Kurulum `kopru.yml` + `kopru/kur.py` |
 
 ## Ana giriş yolu: ChatGPT Free + Telegram

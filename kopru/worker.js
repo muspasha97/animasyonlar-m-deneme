@@ -60,9 +60,14 @@ function yapistirDugmesi(req) {
   return { inline_keyboard: [[{ text: '📋 Yapıştır ve gönder', web_app: { url: `${u.origin}/yapistir?v=${Date.now().toString(36)}` } }]] };
 }
 
-const YARDIM = `<b>Film botu</b> — GPT'nin verdiği film dosyasını GitHub'a taşır, videoyu buraya getirir.
+const YARDIM = `<b>Film botu</b>
 
-<b>Göndermek için</b>
+<b>Yeni film (yapay zekâ yönetmeni)</b>
+• Fikrini düz mesajla yaz → görünümü seç (🎬 sinematik · 🧸 çizgi film · ◻️ basit). Yönetmen yazar, dener, düzeltir; prova videosu buraya gelir.
+• Bir görsel at (altına fikrini yaz): film o görselin havasında çekilir.
+• /duzelt &lt;film&gt; &lt;not&gt; — mevcut filmi notuna göre düzeltir.
+
+<b>GPT ile yazdıysan</b>
 • GPT'nin cevabını kopyala → <b>📋 Yapıştır ve gönder</b> → yapıştır → Gönder
 • ya da GPT'nin verdiği <code>.film.md</code> dosyasını buraya at
 
@@ -70,6 +75,7 @@ const YARDIM = `<b>Film botu</b> — GPT'nin verdiği film dosyasını GitHub'a 
 /prova &lt;film&gt; — prova üret
 /final &lt;film&gt; — final üret
 /paket &lt;film&gt; [konsept] — GPT için STYLE paketi
+/duzelt &lt;film&gt; &lt;not&gt; — yönetmene düzelttir
 /durum — son çalışmalar
 /yardim — bu mesaj
 
@@ -85,7 +91,16 @@ async function webhook(req, env) {
     if (!sahip || String(cq.from.id) !== sahip) return new Response('ok');
     const [islem, film] = String(cq.data || '').split(':');
     let not = 'Bilinmeyen düğme';
-    if (['prova', 'final'].includes(islem) && ID_RE.test(film || '')) {
+    if (islem === 'cek' && MODLAR.includes(film || '')) {
+      const fikir = fikirAl(cq.message && cq.message.text);
+      if (!fikir) not = 'Fikir bulunamadı';
+      else {
+        const r = await yonet(env, { istek: fikir, mod: film === 'sen' ? '' : film });
+        not = r.ok ? 'Yönetmen başladı' : 'Başlatılamadı';
+        await tg(env, 'editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+        await yaz(env, cq.message.chat.id, r.ok ? `🎬 Yönetmen başladı (${esc(film === 'sen' ? 'görünümü o seçecek' : film)}). Senaryo, deneme ve düzeltme ~5–10 dk; prova videosu buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
+      }
+    } else if (['prova', 'final'].includes(islem) && ID_RE.test(film || '')) {
       const r = await calistir(env, film, islem, 'senaryodaki');
       not = r.ok ? `${islem} başlatıldı` : 'Başlatılamadı';
       await yaz(env, cq.message.chat.id, r.ok ? `▶️ <b>${esc(film)}</b> · ${islem} başlatıldı. Bitince buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
@@ -109,6 +124,13 @@ async function webhook(req, env) {
     await belgeAl(env, chat, m.document, m.caption || '');
     return new Response('ok');
   }
+  if (m.photo && m.photo.length) {   // referans görsel → ornek modunda yönetmen
+    const enBuyuk = m.photo[m.photo.length - 1];
+    const fikir = (m.caption || '').trim() || 'Bu görselin havasında, ışığında ve renklerinde kısa, sinematik bir film.';
+    const r = await yonet(env, { istek: fikir.slice(0, 3000), mod: 'ornek', foto: enBuyuk.file_id });
+    await yaz(env, chat, r.ok ? '🖼️ Görsel alındı. Yönetmen bu havada bir film yazıyor; prova videosu buraya gelecek.' : `⚠️ ${esc(r.hata)}`);
+    return new Response('ok');
+  }
 
   const metin = (m.text || '').trim();
   const [komut, ...arg] = metin.split(/\s+/);
@@ -127,15 +149,32 @@ async function webhook(req, env) {
       return yaz(env, chat, 'Kullanım: /paket &lt;film-kimliği&gt; [konsept-slug]').then(() => new Response('ok'));
     const r = await calistir(env, film, 'paket', konsept);
     await yaz(env, chat, r.ok ? `📦 <b>${esc(film)}</b> paketi hazırlanıyor; dosya buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
+  } else if (k === '/duzelt') {
+    const film = (arg[0] || '').toLowerCase();
+    if (!ID_RE.test(film)) return yaz(env, chat, 'Kullanım: /duzelt &lt;film-kimliği&gt; &lt;ne değişsin&gt;').then(() => new Response('ok'));
+    const r = await yonet(env, { istek: arg.slice(1).join(' ').slice(0, 3000), duzelt: film });
+    await yaz(env, chat, r.ok ? `✏️ <b>${esc(film)}</b> düzeltiliyor; yeni prova buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
   } else if (k === '/durum') {
     await yaz(env, chat, await durum(env));
   } else if (/```|<!doctype|<html|^---\s*$/im.test(metin)) {
     await yaz(env, chat, 'Kodu düz mesajla gönderme: Telegram biçimlendirmesi kodu bozar. <b>📋 Yapıştır ve gönder</b> düğmesini kullan ya da dosya olarak at.',
       { reply_markup: yapistirDugmesi(req) });
+  } else if (!k.startsWith('/') && metin.length >= 8) {   // düz mesaj: film fikri → görünüm seçimi
+    await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(metin.slice(0, 3000))}\n\nGörünümü seç:`, { reply_markup: { inline_keyboard: [
+      [{ text: '🎬 Sinematik', callback_data: 'cek:sinematik' }, { text: '🧸 Çizgi film', callback_data: 'cek:cizgi-film' }],
+      [{ text: '◻️ Basit', callback_data: 'cek:basit' }, { text: '🎲 Sen seç', callback_data: 'cek:sen' }],
+    ] } });
   } else {
     await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
   }
   return new Response('ok');
+}
+
+const MODLAR = ['sinematik', 'cizgi-film', 'basit', 'sen'];
+// Görünüm düğmesinin bağlı olduğu mesajdan fikri geri okur (Worker durum tutmaz)
+function fikirAl(metin) {
+  const m = String(metin || '').match(/Fikir:\s*\n([\s\S]*?)\n\nGörünümü seç:/);
+  return m ? m[1].trim() : '';
 }
 
 async function belgeAl(env, chat, doc, aciklama) {
@@ -250,6 +289,10 @@ async function calistir(env, film, islem, konsept) {
     { ref: 'main', inputs: { film_id: film, islem, konsept } });
   if (!r.ok && r.durum === 422) r.hata += ' (konsept adı katalogda yok mu?)';
   return r;
+}
+
+async function yonet(env, { istek = '', mod = '', foto = '', duzelt = '' }) {
+  return gh(env, '/actions/workflows/yonet.yml/dispatches', 'POST', { ref: 'main', inputs: { istek, mod, foto, duzelt } });
 }
 
 async function durum(env) {

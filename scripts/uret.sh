@@ -35,6 +35,12 @@ cat "$OUT/dogrulama.log"
 [ "$DOG" -eq 0 ] || bitir "dogrulama"
 # shellcheck disable=SC1091
 . "$OUT/ayar.env"
+# yönetmen döngüsü: yalnız kontrol + doğrulama + kareler (render yok, hızlı tur)
+if [ "${SADECE_KONTROL:-0}" = "1" ]; then
+  cp "$KOK/$KAYNAK/$FILM/senaryo.md" "$OUT/" 2>/dev/null || true
+  durum kontrol-tamam
+  exit 0
+fi
 
 durum render
 WK=$(nproc); [ "$WK" -gt 6 ] && WK=6

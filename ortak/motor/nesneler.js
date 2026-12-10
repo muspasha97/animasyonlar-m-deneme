@@ -105,13 +105,13 @@ export const NESNELER = {
     g.add(yer(mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.35, 16), demir), 0, 0.175, 0));
     g.add(yer(mesh(new THREE.CylinderGeometry(0.055, 0.08, h, 14), demir), 0, h / 2, 0));
     // direkten başa: çeyrek yay + yatay kol
-    const yay = mesh(new THREE.TorusGeometry(0.35, 0.035, 8, 20, Math.PI / 2), demir); yay.position.set(0.35, h, 0); yay.rotation.set(0, 0, Math.PI / 2);
-    const kol = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 8), demir); kol.rotation.z = Math.PI / 2; kol.position.set(0.53, h + 0.35, 0); g.add(kol);
+    const yay = mesh(new THREE.TorusGeometry(0.35, 0.035, 8, 20, Math.PI / 2), demir); yay.position.set(0.35, h, 0); yay.rotation.set(0, 0, Math.PI / 2); yay.castShadow = false;
+    const kol = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 8), demir); kol.rotation.z = Math.PI / 2; kol.position.set(0.53, h + 0.35, 0); kol.castShadow = false; g.add(kol);
     g.add(yay);
     const bas = G(); bas.position.set(0.72, h + 0.33, 0); g.add(bas);
     const kapak = mesh(new THREE.CylinderGeometry(0.09, 0.32, 0.18, 20, 1, true), M(o.renk || '#24262b', 'metal', { puruz: 0.5, iki_yuz: true }));
     kapak.position.y = 0.02; kapak.castShadow = false; bas.add(kapak);
-    bas.add(yer(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), demir), 0, 0.12, 0));
+    { const kp = yer(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), demir), 0, 0.12, 0); kp.castShadow = false; bas.add(kp); }
     const L = lambaKur(bas, b, { tip: 'spot', renk: o.isikRenk || '#ffc27a', guc: 140 * (o.guc ?? 1), aci: o.aci || 0.9, golge: o.golge !== false, huzmeBoy: o.huzme === false ? 0 : h + 0.3, ampul: 0.075, yanik: o.yanik, parilBoy: 0.9 });
     return { grup: g, guncelle: L.guncelle, lamba: L.kayit };
   },
@@ -184,7 +184,7 @@ export const NESNELER = {
       const p = G(); p.position.set(x, y, z); p.rotation.y = ry;
       p.add(kutu(1.0, 1.15, 0.1, M('#f4efe6', 'boya'), 0.02));
       const c = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.0), pencM.clone()); c.position.z = 0.055; c.userData.konturYok = true; p.add(c); camlar.push(c);
-      if (b.parlaklar) b.parlaklar.push({ mesh: c, renk: new THREE.Color(o.pencereRenk || '#ffcf86'), guc: () => Math.max(0, (c.material.emissiveIntensity - 0.05) / 2.4) * 0.7, keskin: 60 });
+      if (b.parlaklar) b.parlaklar.push({ mesh: c, renk: new THREE.Color(o.pencereRenk || '#ffcf86'), guc: () => Math.max(0, (c.material.emissiveIntensity - 0.05) / 2.4) * 0.35, keskin: 260 });
       const kayit = kutu(0.04, 1.0, 0.03, M('#f4efe6', 'boya')); kayit.position.z = 0.06; p.add(kayit);
       g.add(p);
     };

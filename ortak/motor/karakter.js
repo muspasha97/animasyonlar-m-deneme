@@ -232,7 +232,34 @@ export function karakterYap(o, b) {
       P = eylemPoz(e, t, k);
       const yl = yerlesim(e);
       if (yl) { kokP = yl.p; kokYon = yl.yon; kokY = yl.yY; }
-      if (w < 1) {
+      const yatis = ['yat', 'uyu', 'yan-yat'];
+      if (w < 1 && yl && yatis.includes(e.ad) && !yatis.includes(eylemler[i - 1].ad)) {
+        // ayaktan yatağa: önce yatağın kenarına otur (sırtı yatağa), sonra kalça ekseninde dönerek uzan
+        const o2 = eylemler[i - 1], P2 = eylemPoz(o2, t, k), y2 = yerlesim(o2);
+        const p2 = y2 ? y2.p : k.p, yon2 = y2 ? y2.yon : k.yon;
+        const bac = Y.bacak * olcek, fx = Math.sin(yl.yon), fz = Math.cos(yl.yon);
+        const ustY = yl.yY - Y.en * 0.32 * olcek;                          // yatak yüzeyi
+        const Hf = [yl.p[0] - fx * bac, yl.yY, yl.p[1] - fz * bac];          // uzanınca kalça
+        const nx = Math.cos(yl.yon), nz = -Math.sin(yl.yon);                 // yatağın yan yönü
+        const s = ((p2[0] - Hf[0]) * nx + (p2[1] - Hf[2]) * nz) >= 0 ? 1 : -1;
+        const Hs = [Hf[0] + nx * s * 0.3, ustY + 0.03, Hf[2] + nz * s * 0.3]; // kenarda oturuş kalçası
+        const yonS = Math.atan2(nx * s, nz * s);                              // yüzü yataktan dışarı
+        const Pot = eylemPoz({ ad: 'otur', yukseklik: ustY, t0: e.t0, t1: e.t1 }, t, k);
+        if (w < 0.45) {
+          const a = ss(w / 0.45);
+          for (const al of ALANLAR) P[al] = lerp(P2[al], Pot[al], a);
+          kokP = [lerp(p2[0], Hs[0], a), lerp(p2[1], Hs[2], a)]; kokYon = aciLerp(yon2, yonS, a); kokY = 0;
+        } else {
+          const bb = ss((w - 0.45) / 0.55), Py = P;
+          P = {}; for (const al of ALANLAR) P[al] = lerp(Pot[al], Py[al], bb);
+          kokYon = aciLerp(yonS, yl.yon, bb);
+          const H = [lerp(Hs[0], Hf[0], bb), lerp(Hs[1], Hf[1], bb), lerp(Hs[2], Hf[2], bb)];
+          const x = P.kokX, vy = bac * Math.cos(x), vz = bac * Math.sin(x);
+          kokP = [H[0] - vz * Math.sin(kokYon), H[2] - vz * Math.cos(kokYon)];
+          const zem = b.zeminY ? b.zeminY(kokP[0], kokP[1]) : 0;
+          kokY = H[1] - vy - zem - P.yOff * olcek;
+        }
+      } else if (w < 1) {
         const o2 = eylemler[i - 1], P2 = eylemPoz(o2, t, k), y2 = yerlesim(o2);
         for (const a of ALANLAR) P[a] = lerp(P2[a], P[a], w);
         const p2 = y2 ? y2.p : k.p, yon2 = y2 ? y2.yon : k.yon, yy2 = y2 ? y2.yY : 0;
@@ -298,7 +325,7 @@ export function karakterYap(o, b) {
       bas.getWorldPosition(bp); kalca.getWorldPosition(mp);
       const yatik = Math.abs(govdeKok.rotation.x) > 0.6;
       const merkez = yatik ? [(bp.x + kok.position.x) / 2, bp.y, (bp.z + kok.position.z) / 2] : [kok.position.x, kok.position.y + BOY / 2, kok.position.z];
-      return { merkez, boy: yatik ? BOY * 0.5 : BOY, yon: kok.rotation.y, karakter: true, yatik, bas: [bp.x, bp.y, bp.z], taban: [kok.position.x, kok.position.y, kok.position.z] };
+      return { merkez, boy: yatik ? BOY * 0.8 : BOY, yon: kok.rotation.y, karakter: true, yatik, bas: [bp.x, bp.y, bp.z], taban: [kok.position.x, kok.position.y, kok.position.z] };
     },
   };
 }

@@ -210,14 +210,14 @@ export function suKur(sahne, s, ayar, hava = {}) {
           float dalga = sin((r - rr) * 38.0) * smoothstep(0.22, 0.0, abs(r - rr)) * (1.0 - ph) * step(0.35, fract(h * 5.31));
           hal += (q - m) / (r + 1e-4) * dalga;
         }
-        sN = normalize(sN + vec3(hal.x, 0.0, hal.y) * ${(0.22 * yagmur).toFixed(3)});` : ''}
+        sN = normalize(sN + vec3(hal.x, 0.0, hal.y) * ${(0.12 * yagmur).toFixed(3)});` : ''}
         vec3 sV = normalize(vSuP - cameraPosition), sR = reflect(sV, sN);
         float sF = 0.02 + 0.98 * pow(1.0 - max(dot(-sV, sN), 0.0), 5.0);
         for (int i = 0; i < ${YN}; i++) {
           if (i >= YSAY) break;
           vec3 Ld = normalize(YP[i] - vSuP);
           float sa = max(dot(sR, Ld), 0.0);
-          totalEmissiveRadiance += YR[i] * (pow(sa, YS[i]) * 2.5 + pow(sa, YS[i] * 0.12) * 0.12) * (0.3 + sF);
+          totalEmissiveRadiance += YR[i] * (pow(sa, YS[i]) * 1.4 + pow(sa, YS[i] * 0.3) * 0.03) * sF;
         }
       }`);
   };
