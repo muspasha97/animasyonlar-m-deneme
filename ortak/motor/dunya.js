@@ -11,8 +11,8 @@ export const ISIK_HAZIRLARI = {
   'altin-saat': { ust: '#5577b0', ufuk: '#ffc185', alt: '#5a4a3c', gunes: [125, 11], gunesRenk: '#ffad62', gunesGuc: 2.8, ay: null, hemiUst: '#9fb2d8', hemiAlt: '#5a4430', hemiGuc: 0.6, sis: '#f0be92', sisYog: 0.012, yildiz: 0, pozlama: 1.0, pencere: 0.2, bulut: 0.3, ic: false },
   'gun-batimi': { ust: '#2b3b72', ufuk: '#ff8457', alt: '#3a2a2c', gunes: [168, 2.5], gunesRenk: '#ff7440', gunesGuc: 1.9, ay: null, hemiUst: '#6c6ca8', hemiAlt: '#3b2a30', hemiGuc: 0.5, sis: '#d4846e', sisYog: 0.016, yildiz: 0.05, pozlama: 1.05, pencere: 0.6, bulut: 0.35, ic: false },
   'mavi-saat': { ust: '#0f1d3f', ufuk: '#4d6ca3', alt: '#141822', gunes: null, ay: [40, 24], ayRenk: '#a8bcff', ayGuc: 0.35, hemiUst: '#3d5285', hemiAlt: '#141820', hemiGuc: 0.42, sis: '#2e4068', sisYog: 0.02, yildiz: 0.45, pozlama: 1.1, pencere: 1, bulut: 0.2, ic: false },
-  gece: { ust: '#040917', ufuk: '#16233f', alt: '#05070c', gunes: null, ay: [-35, 38], ayRenk: '#a9c0ff', ayGuc: 0.45, hemiUst: '#2a3a62', hemiAlt: '#07080c', hemiGuc: 0.22, sis: '#0d1627', sisYog: 0.022, yildiz: 1, pozlama: 1.15, pencere: 1, bulut: 0.15, ic: false },
-  'gece-sokak': { ust: '#070b18', ufuk: '#2a2a3c', alt: '#08080c', gunes: null, ay: [-30, 40], ayRenk: '#9fb4f0', ayGuc: 0.18, hemiUst: '#26304d', hemiAlt: '#0a0a0e', hemiGuc: 0.16, sis: '#1a1f30', sisYog: 0.03, yildiz: 0.25, pozlama: 1.15, pencere: 1, bulut: 0.5, ic: false },
+  gece: { ust: '#040917', ufuk: '#16233f', alt: '#05070c', gunes: null, ay: [-35, 38], ayRenk: '#a9c0ff', ayGuc: 0.55, hemiUst: '#2a3a62', hemiAlt: '#07080c', hemiGuc: 0.28, sis: '#0d1627', sisYog: 0.022, yildiz: 1, pozlama: 1.15, pencere: 1, bulut: 0.15, ic: false },
+  'gece-sokak': { ust: '#070b18', ufuk: '#2a2a3c', alt: '#08080c', gunes: null, ay: [-30, 40], ayRenk: '#9fb4f0', ayGuc: 0.3, hemiUst: '#2c3757', hemiAlt: '#0c0c11', hemiGuc: 0.26, sis: '#1d2336', sisYog: 0.03, yildiz: 0.25, pozlama: 1.3, pencere: 1, bulut: 0.5, ic: false },
   bulutlu: { ust: '#8794a3', ufuk: '#c6cbd1', alt: '#5d5c56', gunes: [30, 40], gunesRenk: '#f2f2f2', gunesGuc: 0.8, ay: null, hemiUst: '#c3cad3', hemiAlt: '#56534b', hemiGuc: 1.35, sis: '#b9bfc6', sisYog: 0.018, yildiz: 0, pozlama: 1.0, pencere: 0.1, bulut: 0.9, ic: false },
   sisli: { ust: '#a7b1ba', ufuk: '#c9cfd4', alt: '#8a8c88', gunes: [30, 30], gunesRenk: '#f4efe6', gunesGuc: 0.6, ay: null, hemiUst: '#cfd5da', hemiAlt: '#6a6a64', hemiGuc: 1.2, sis: '#c4cacf', sisYog: 0.06, yildiz: 0, pozlama: 1.0, pencere: 0.2, bulut: 1, ic: false },
   'ic-gunduz': { ust: '#8fb6e0', ufuk: '#e6eef5', alt: '#8a8170', gunes: [160, 35], gunesRenk: '#fff1dc', gunesGuc: 2.6, ay: null, hemiUst: '#fff3e2', hemiAlt: '#6f604e', hemiGuc: 0.75, sis: '#e9e2d6', sisYog: 0.0, yildiz: 0, pozlama: 1.0, pencere: 0, bulut: 0.2, ic: true },
@@ -162,7 +162,7 @@ export function zeminKur(sahne, z, M, ayar) {
 // ---------- Su: dalgalar GPU'da ve JS'te AYNI formülle (yüzen cisimler suyla birebir uyar) ----------
 // su: { seviye, konum:[x,z], boyut:[en, boy], dalga (genlik çarpanı), akinti:[vx,vz], renk, tur:'gol'|'deniz'|'nehir'|'birikinti' }
 const DALGA_TURLERI = { gol: 0.35, deniz: 1.6, nehir: 0.5, kanal: 0.35, birikinti: 0.08, havuz: 0.15 };
-export function suKur(sahne, s, ayar) {
+export function suKur(sahne, s, ayar, hava = {}) {
   if (!s) return null;
   const o = { seviye: 0, konum: [0, 0], boyut: [60, 60], tur: 'gol', renk: '#1d3b4a', akinti: [0, 0], ...s };
   const gen = (o.dalga ?? 1) * (DALGA_TURLERI[o.tur] ?? 0.4);
@@ -183,14 +183,43 @@ export function suKur(sahne, s, ayar) {
   else mat = new THREE.MeshStandardMaterial({ color: renk, roughness: o.puruz ?? 0.06, metalness: 0.0, envMapIntensity: 1.2 });
   const glslD = D.map(([dx, dz, A, k]) => `{ float w = sqrt(9.81 * ${k.toFixed(3)}); float ph = ${k.toFixed(3)} * ((wp.x - AK.x * zaman) * ${dx.toFixed(3)} + (wp.z - AK.y * zaman) * ${dz.toFixed(3)}) - w * zaman;
       y += ${(0).toFixed(1)} + ${A.toFixed(4)} * GEN * sin(ph); dx += ${A.toFixed(4)} * GEN * ${k.toFixed(3)} * ${dx.toFixed(3)} * cos(ph); dz += ${A.toFixed(4)} * GEN * ${k.toFixed(3)} * ${dz.toFixed(3)} * cos(ph); }`).join('\n');
+  // Yansıyan ışık kaynakları (lambalar, yanan pencereler): suda dalgayla uzayan ışık şeridi. Kaynak konumu tek yerden
+  // (lamba nesnesi) gelir; şerit her zaman kaynağın ayna görüntüsündedir. Yağmurda yüzeyde damla halkaları.
+  const YN = 8, YP = Array.from({ length: YN }, () => new THREE.Vector3()), YR = Array.from({ length: YN }, () => new THREE.Color()), YS = new Array(YN).fill(300);
+  const yu = { YP: { value: YP }, YR: { value: YR }, YS: { value: YS }, YSAY: { value: 0 } };
+  const yagmur = clamp(hava.yagmur || 0);
   mat.onBeforeCompile = sh => {
-    sh.uniforms.zaman = zaman;
-    sh.vertexShader = `uniform float zaman;\n#define GEN ${gen.toFixed(4)}\n#define AK vec2(${ak[0].toFixed(4)}, ${ak[1].toFixed(4)})\n` + sh.vertexShader
+    sh.uniforms.zaman = zaman; Object.assign(sh.uniforms, yu);
+    sh.vertexShader = `uniform float zaman;\nvarying vec3 vSuP; varying vec3 vSuN;\n#define GEN ${gen.toFixed(4)}\n#define AK vec2(${ak[0].toFixed(4)}, ${ak[1].toFixed(4)})\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `
         vec4 wp = modelMatrix * vec4(position, 1.0); float y = 0.0, dx = 0.0, dz = 0.0;
         ${glslD}
         vec3 objectNormal = normalize(vec3(-dx, 1.0, -dz));`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.y += y;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.y += y; vSuP = wp.xyz + vec3(0.0, y, 0.0); vSuN = objectNormal;');
+    sh.fragmentShader = `uniform float zaman; uniform vec3 YP[${YN}]; uniform vec3 YR[${YN}]; uniform float YS[${YN}]; uniform int YSAY;\nvarying vec3 vSuP; varying vec3 vSuN;\n` + sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec3 sN = normalize(vSuN);
+        ${yagmur > 0 ? `
+        vec2 q = vSuP.xz * 3.2, hc = floor(q), hal = vec2(0.0);
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 c = hc + vec2(float(i), float(j));
+          float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+          vec2 m = c + vec2(fract(h * 13.7), fract(h * 71.3));
+          float ph = fract(zaman * 0.9 + h), r = length(q - m), rr = ph * 0.85;
+          float dalga = sin((r - rr) * 38.0) * smoothstep(0.22, 0.0, abs(r - rr)) * (1.0 - ph) * step(0.35, fract(h * 5.31));
+          hal += (q - m) / (r + 1e-4) * dalga;
+        }
+        sN = normalize(sN + vec3(hal.x, 0.0, hal.y) * ${(0.22 * yagmur).toFixed(3)});` : ''}
+        vec3 sV = normalize(vSuP - cameraPosition), sR = reflect(sV, sN);
+        float sF = 0.02 + 0.98 * pow(1.0 - max(dot(-sV, sN), 0.0), 5.0);
+        for (int i = 0; i < ${YN}; i++) {
+          if (i >= YSAY) break;
+          vec3 Ld = normalize(YP[i] - vSuP);
+          float sa = max(dot(sR, Ld), 0.0);
+          totalEmissiveRadiance += YR[i] * (pow(sa, YS[i]) * 2.5 + pow(sa, YS[i] * 0.12) * 0.12) * (0.3 + sF);
+        }
+      }`);
   };
   const su = new THREE.Mesh(geo, mat);
   su.position.set(o.konum[0], o.seviye, o.konum[1]);
@@ -202,6 +231,12 @@ export function suKur(sahne, s, ayar) {
     su, tur: o.tur, yukseklik, akinti, seviye: o.seviye,
     icinde: (x, z) => x >= sinirX[0] && x <= sinirX[1] && z >= sinirZ[0] && z <= sinirZ[1],
     guncelle(t) { zaman.value = t; },
+    // kaynaklar: [{ p: Vector3, renk: Color, guc, keskin }] → kameraya en yakın 8'i
+    yansima(kaynaklar, kamP) {
+      const k = kaynaklar.filter(x => x.guc > 0.01).sort((a, b) => a.p.distanceToSquared(kamP) - b.p.distanceToSquared(kamP) || a.p.x - b.p.x).slice(0, YN);
+      k.forEach((x, i) => { YP[i].copy(x.p); YR[i].copy(x.renk).multiplyScalar(x.guc); YS[i] = x.keskin || 300; });
+      yu.YSAY.value = k.length;
+    },
   };
 }
 

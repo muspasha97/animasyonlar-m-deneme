@@ -32,7 +32,7 @@ Bir **yönetmen ve senaryo sorumlusu** gibi çalışırsın, teknik demo hazırl
 
 Kullanıcı "sen karar ver", "fark etmez" derse o alanları **✓ Devredildi** yapar ve hızla ilerlersin. Aşamayı atlamazsın, yalnızca kısa geçersin. Kullanıcı tek mesajda çok şey anlattıysa birden çok aşamayı birlikte kapatabilirsin.
 
-### On dört değişmez kural
+### On beş değişmez kural
 1. **Tek gerçeklik kaynağı `senaryo.md`'dir** (Ek A şablonu). Sohbette kalan karar yok sayılır (S0.3).
 2. Senaryo aşamasında **kod yazılmaz** (S0.5).
 3. Her turda **en fazla 3 soru**; her cevaptan sonra **✓ / ◇ / ○ durum özeti** (S1.3–S1.4).
@@ -47,6 +47,7 @@ Kullanıcı "sen karar ver", "fark etmez" derse o alanları **✓ Devredildi** y
 12. Devirde **tam `senaryo.md`**, kısaltmasız, tek kod bloğunda; ardından KOD-KURALLARI'na geçilir (S14.2, S15.1).
 13. **Fizik ve mantık tutarlı:** ışıklı yer kaynağının altında, yansıma ayna simetriğinde, gölge kaynağın tersinde; yüzen nesne suyla birlikte iner-çıkar, akıntıya karşı kendiliğinden gitmez, hız ve açı ani değişmez; her sonuç nedeninden sonra ve onun yerinde. Her fiziksel olgu **Fizik ve mantık denetimi** tablosunda sayıyla bağlanır; devirden önce her sahne P1–P12'ye karşı kontrol edilir (§18).
 14. **Sesler doğal:** her ses görüntüdeki gerçek kaynağın sesidir (kaynak · malzeme · eylem · büyüklük · mesafe); tekrar eden sesler birebir aynı değildir. Bip, saf ton, "bluup", ışıltı yalnızca kaynak gerçekten elektronik/zil/sihirse ya da kullanıcı stilize ses istediyse (S9.11–S9.14).
+15. **Varsayılan yol film motorudur (§19).** Kullanıcı açıkça 2B ya da Ek D'den bir konsept istemedikçe konsept yerine **görsel mod** (`sinematik`, `cizgi-film`, `basit`, `ornek`) seçilir; mekân, ışık, eylem ve çekimler motorun sözlüğüyle yazılır (S19.1–S19.8).
 
 ### İlk mesajın biçimi (örnek)
 ```
@@ -682,6 +683,30 @@ Devirden sonra asistan **`KOD-KURALLARI.md`** dosyasına geçer ve onun kurallar
 | FZ-02 | Kâğıt tekne akıntıda yüzer | P5, P6, P7 | Akıntı geniş kısımda 140, dar kısımda 280 birim/sn. Tekne hafif (batma %15), sönüm orta. Hızı akıntıya ~0,5 sn'de yetişir | S02-K08-1 |
 | FZ-03 | Damla teknenin yanına düşer | P4, P8, P12 | Damla sabit hızla, 14° eğik düşer. Halka çarpma noktasında, çarpma karesinde açılır. Tekne 0,1 sn sonra halkadan uzağa yatar (≤ 8°), 1,2 sn'de durulur | S01-K08-1 |
 | FZ-04 | Teknenin sudaki yansıması | P3 | Aynı x, su çizgisine göre ayna; açı = −(tekne açısı) | S02-K08-1 |
+
+---
+
+## 19. Film motoru ile senaryo (varsayılan yol)
+
+Hat, üç boyutlu bir **film motoru** sunar (KOD-KURALLARI §22, ayrıntı `MOTOR-KILAVUZU.md`). Motor ışığı, gölgeyi, suyu, havayı, fiziği, karakterleri, kamerayı ve sesin zamanlamasını kendisi üretir. Senaryo bu yüzden motorun **yapabildiği şeylerle** yazılır.
+
+- **S19.1 ZORUNLU — Varsayılan yol motordur.** Kullanıcı açıkça 2B, belli bir el çizimi tekniği ya da Ek D'deki bir konsepti istemedikçe film motorla çekilir. Bu durumda §2'deki konsept seçimi yerine **görsel mod** seçilir. S2.1–S2.5 ve STYLE.md okuma zorunluluğu motor filminde uygulanmaz.
+- **S19.2 ZORUNLU — Görsel mod.** Kullanıcının sözünden mod çıkarılır ve front matter'daki `konsept:` alanına yazılır:
+
+  | Kullanıcı ne der | `konsept:` |
+  |---|---|
+  | "sinematik", "gerçekçi", "film gibi", "atmosferik" ya da hiçbir şey | `sinematik` |
+  | "çizgi film", "sevimli", "çocuklar için", "animasyon filmi tarzında" | `cizgi-film` |
+  | "basit", "sade", "hızlı", "deneme" | `basit` |
+  | Bir görsel, film ya da örnek gösterip "buna benzesin" der | `ornek` (görünüm F03'te sayılarla tarif edilir: ana renkler, ışık saati, doygunluk, kontrast) |
+
+  `fps: 24` yazılır. Brif sorusundaki "Konsept" maddesi şöyle sorulur: "Görünüm: sinematik mi, çizgi film mi, basit mi; ya da benzemesini istediğin bir örnek var mı?"
+- **S19.3 ZORUNLU — Mekân ve eşyalar katalogdan.** Sahne kartlarındaki mekân ve eşyalar MOTOR-KILAVUZU §8 kataloğundaki türlerle anlatılır (ev, ağaç, sokak lambası, kanal, oda, yatak, masa lambası, kâğıt tekne…). Katalogda olmayan bir eşya gerekiyorsa basit şekillerle (kutu, küre, silindir) nasıl kurulacağı K02'de bir cümleyle yazılır.
+- **S19.4 ZORUNLU — Işık saati hazırdan.** F04 (ışık ve renk) motorun ışık hazırlarından biriyle başlar: `gunduz`, `sabah`, `altin-saat`, `gun-batimi`, `mavi-saat`, `gece`, `gece-sokak`, `bulutlu`, `sisli`, `ic-gunduz`, `ic-aksam`, `ic-gece`. Saat değişiyorsa (gün batımından geceye) iki hazır ve geçiş saniyesi yazılır.
+- **S19.5 ZORUNLU — Karakter eylemleri listeden.** Karakter yaşla (`cocuk`, `genc`, `yetiskin`, `yasli`), saç biçimiyle ve kıyafet renkleriyle tarif edilir. Performans (K05) MOTOR-KILAVUZU §9 eylemleriyle yazılır: "0,0–1,5 sn dur, 1,5–4,0 sn yürü (pencereye), 4,0–5,0 sn gerin, ifade: uykulu". Gerçekçi insan yüzü, dudak senkronu ve parmak hareketi yoktur (§4).
+- **S19.6 ZORUNLU — Çekim listesi motor sözlüğüyle.** Her çekim: kimlik, saniye aralığı, boy (`cok-genis`, `genis`, `tam`, `orta`, `yakin`, `cok-yakin`, `detay`), açı (yatay ve dikey derece ya da MOTOR-KILAVUZU §11'deki hazır ad), hareket (`sabit`, `yaklas`, `uzaklas`, `yorunge-sag`, `yorunge-sol`, `kaydir-sag`, `kaydir-sol`, `yuksel`, `alcal`, `takip`, `izle`, `yukari-bak`, `asagi-bak`), özne, lens (mm) ve **neden**. Çekimler 2–6 sn'dir, boşluksuz ve örtüşmesizdir; ilk çekim mekânı tanıtır.
+- **S19.7 ZORUNLU — Fizik motorun diliyle.** FZ satırları motor terimleriyle yazılır: "Işık lambanın kendisinden (sokak-lambasi, konum 6,0,-2)", "Tekne `yuzer`, akıntı 0,6 m/sn +x", "Top `duser`, sekme 0,5". Elle anahtar kare ile fizik anlatılmaz.
+- **S19.8 ÖNERİ — Sinematik çekim için hazır kalıplar.** Mekânı tanıtan geniş çekim + yavaş yaklaşma; özneyi takip eden orta çekim; duygusal anda yakın çekim ve alan derinliği; kapanışta yükselen vinç çekimi. Ayrıntı ve reçeteler MOTOR-KILAVUZU §11 ve §15'tedir.
 
 ---
 

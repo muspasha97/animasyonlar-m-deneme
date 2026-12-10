@@ -6,7 +6,7 @@
 >
 > **Nasıl okunur:** Önce **ÇEKİRDEK** bölümünü baştan sona oku. Ayrıntı gerektiğinde bölümü kimliğiyle ara (ör. "C5.1", "§10", "§15.2"). **Ek A**, hattan geçmiş çalışan bir filmin tam kodudur. Senaryosu SENARYO-KURALLARI **Ek C**'dedir; ikisini yan yana okumak senaryo → kod eşlemesinin en iyi örneğidir.
 
-**Kural dili:** **ZORUNLU** istisnasızdır. **YASAK** asla yapılmaz. **ÖNERİ** varsayılandır. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E22) ve kural kimliği verir.
+**Kural dili:** **ZORUNLU** istisnasızdır. **YASAK** asla yapılmaz. **ÖNERİ** varsayılandır. Kurallar kimlikle anılır (ör. `C5.3`). Actions'ın hata raporu hata kodu (E01…E26) ve kural kimliği verir.
 
 ---
 
@@ -22,7 +22,7 @@
 5. **ÖZ-KONTROL** listesini (§17) her maddeyi işaretleyerek yaz. İşaretleyemediğin madde varsa kodu düzelt.
 6. **Teslim biçimi** (§20): başlık → `senaryo.md` → KOD PLANI → kod dosyaları → FİZİK DENETİMİ → ÖZ-KONTROL → tek cümle. Dosya oluşturabiliyorsan aynı içeriği **`<film_id>.film.md` dosyası** olarak da ver (C20.4).
 
-### On sekiz değişmez kural
+### On dokuz değişmez kural
 1. `FILM`, `DUR`, `SCENES`, `CHECKS` senaryoyla **birebir** aynı (C2.1–C2.4).
 2. `render(t)` yalnızca **`t`'nin fonksiyonu**: render içinde `Math.random`, `Date`, `performance.now`, `requestAnimationFrame`, `setTimeout` YASAK; kareden kareye durum YASAK (C5.1–C5.2).
 3. Rastgelelik **tohumlu**: `mulberry(sabit)` hazırlıkta, `hash`/`vnoise` render'da (C5.3).
@@ -41,6 +41,7 @@
 16. **Işık tek kaynaktan:** her ışık kaynağının dünya konumu tek bir sabittir (`ISIK`). Lamba resmi, ışık havuzu, sudaki ışık şeridi, aydınlanan yüz ve gölge bu sabitten hesaplanır. Aynı konumu iki ayrı sayıyla yazmak YASAK (C21.1–C21.3).
 17. **Fiziksel hareket benzetimle:** yüzen, düşen, sürüklenen, sallanan nesnelerin konumu ve açısı elle anahtar kareyle değil, **hazırlıkta sabit adımlı benzetimle** (`benzet`) hesaplanır; render yalnızca okur (C21.4–C21.8).
 18. **Sesler doğal:** gerçek bir olayın sesi doğal türlerden seçilir; her tekrar hafif farklıdır (`pitch`, `gain`); büyüklük ve mesafe `pitch`, `gain`, `uzak` ile verilir. Yapay türler (`ding`, `pop`, `quindar`, `parilti`, `drone`) yalnızca kaynak gerçekten zil/elektronik/sihirse ya da `ses_stili: stilize` ise (C15.11–C15.14).
+19. **Varsayılan yol film motorudur (§22).** Kullanıcı açıkça "2B / Canvas2D / katalogdaki şu konsept" demedikçe film `MOTOR-KILAVUZU.md` ile, tek `film({...})` tanımıyla yazılır. Motorla yazılan filmde kılavuzun M kuralları bu dosyanın çizim kurallarının yerine geçer (C22.1–C22.6).
 
 ### En sık hatalar → önlem
 
@@ -824,6 +825,10 @@ Actions bir sorun bulursa Telegram'a (ve varsa GitHub Issue'ya) **"HATA RAPORU"*
 | **E20** | Tuval boyutu pencereyle uyuşmuyor (sabit 1920 yazılmış) | `innerWidth` / `innerHeight` ve `U` kullan (C11.1) |
 | **E21** | (uyarı) `senaryo.md`'de "Fizik ve mantık denetimi" tablosu (FZ satırları) yok | SENARYO §18: tabloyu ekle; FİZİK DENETİMİ bloğunu yaz (C21.9) |
 | **E22** | (uyarı) Yapay ses türü (`ding`, `pop`, `quindar`, `parilti`, `drone`) var ama `ses_stili: dogal` | C15.11: doğal türle değiştir ya da gerekçesiyle senaryoya `ses_stili: stilize` yaz |
+| **E23** | (uyarı) Beklenmeyen kesme: sahne ya da çekim sınırı olmayan yerde görüntü bir karede değişti (zaman verilir) | Kesme yalnız çekim sınırında (M1.6); ışık açma kapama `yanik` ile; nesne ışınlanmıyor mu? |
+| **E24** | (uyarı) Ani belirme ya da kaybolma: görüntünün bir bölgesi tek karede değişti | Nesne kadraja girer ya da `gorun`/`kaybol` ile gelir gider (M1.7) |
+| **E25** | (uyarı) Durağan bölüm: 2,5 sn'den uzun süre hiçbir şey kıpırdamıyor | Kameraya `hareket`, karaktere eylem, havaya rüzgâr/yağmur (M1.8); bilinçliyse sahneye `durak: true` |
+| **E26** | (uyarı) Motor uyarısı: 180° kuralı, sıçrama kesmesi gibi çekim dili sorunları (metin verilir) | MOTOR-KILAVUZU §11: açıyı, boyu ya da sırayı değiştir |
 
 ---
 
@@ -1006,6 +1011,28 @@ FZ-02 P5–P7 tekne: benzet(), debi 140×300, yay 70, sönüm 11; S02-K08-1 (6,5
 FZ-03 P4,P8,P12 damla: DARBE[0] (T.damla, x=-111) → halka suY(), EV damla aynı t ve pan ✓
 FZ-04 P3 yansıma: scale(1,-1) + aynı açı, x=s.x, y=2·SU.y−s.y ✓
 P1–P12: S01 ✓ · S02 ✓ · S03 ✓ (P9: tekne 420 birim, dalga 3 birim → ölçek uygun)
+```
+
+---
+
+## 22. Film motoru (varsayılan yol)
+
+Hat, `ortak/motor/` altında bir **film motoru** sunar. Motor three.js ile ışığı, gölgeyi, gökyüzünü, suyu, havayı, fiziği, karakterleri, kamerayı, geçişleri ve sesin zamanlamasını kendisi üretir. Film kodu yalnız bir **tanımdır**. Ayrıntılı öğretim, tüm adlar ve reçeteler `MOTOR-KILAVUZU.md` dosyasındadır.
+
+- **C22.1 ZORUNLU — Yol seçimi.** Kullanıcı açıkça 2B/Canvas2D ya da katalogdaki bir konsepti istemedikçe film motorla yazılır. Senaryodaki `konsept` alanı motor modudur: `sinematik`, `cizgi-film`, `basit` ya da `ornek`. Bu dört değer katalog dışıdır ve geçerlidir.
+- **C22.2 ZORUNLU — İskelet.** `index.html`, MOTOR-KILAVUZU §1 iskeletidir: `importmap`, `#c` ve `#o` tuvalleri, `import { film } from '/ortak/motor/index.js'` ve tek `film({...})` çağrısı. `window.render`, `READY`, `FILM`, `DUR`, `SCENES`, `CHECKS`, `EV`, `MUSIC`, `TEXTS` motor tarafından kurulur; elle yazılmaz.
+- **C22.3 ZORUNLU — Senaryo eşlemesi.** `id`, `revizyon`, `mod`, `sure`, `sahneler` (kimlik, başlangıç, bitiş) ve `olcutler` senaryoyla birebir aynıdır (C2.1–C2.4). Çekim listesinin her satırı bir `cekimler` kaydıdır; aynı kimlik ve saniye (MOTOR-KILAVUZU §11, §16).
+- **C22.4 ZORUNLU — Adlar yalnız kılavuzdan.** Nesne türü, eylem, ifade, ışık hazırı, kamera boyu, açı ve hareket adları MOTOR-KILAVUZU tablolarından alınır (M1.12). Bilinmeyen ad sayfayı durdurur (E02); hata metni doğru seçenekleri listeler.
+- **C22.5 ZORUNLU — Fizik ve ışık motordan.** §21'in amacı motorda kendiliğinden sağlanır: ışık veren her şey lamba nesnesidir (M1.3), yüzen ve düşen nesneler `yuzer`/`duser` hareketidir (M1.4). FİZİK DENETİMİ bloğunda her FZ satırı ilgili nesne ya da hareket kaydıyla eşlenir (örnek aşağıda).
+- **C22.6 ÖNERİ — Çekim dili.** Mekânı tanıtan genişle başla, sonra yaklaş; her çekimde bir hareket olsun; ters açıda 180° çizgisini koru; duygusal anda yakın ve yavaş. Ayrıntı ve hazır kalıplar MOTOR-KILAVUZU §11 ve §15'tedir.
+
+Motorla yazılan filmde FİZİK DENETİMİ örneği:
+
+```
+FİZİK DENETİMİ — gece-tekne r01
+FZ-01 P1 lamba ↔ havuz: nesne "lamba1" (sokak-lambasi) tek konum; havuz ve huzme motorda ✓
+FZ-02 P5–P7 tekne: hareket {nesne:"tekne", tur:"yuzer", kanal:"kanal"}; akinti [0.6,0] → +x ✓
+FZ-03 P8 ses: sıçrama ve kâğıt sesleri motorun fizik olaylarından ✓
 ```
 
 ---
@@ -1442,5 +1469,6 @@ window.READY = true;
 11. Her ışık kaynağı tek sabit mi; havuz, şerit, lamba resmi, gölge ve yansıma ondan mı hesaplanıyor (C21.1–C21.3)?
 12. Yüzen, düşen, sürüklenen nesneler `benzet()` ile mi; akıntıya karşı ya da bir karede savrulan nesne yok mu (C21.4–C21.8)?
 13. Sesler doğal türlerden mi, tekrar edenler değişken mi; yapay tür yalnızca gerekçeli mi (C15.11–C15.14)? FİZİK DENETİMİ bloğu yazıldı mı (C21.9)?
+14. Motorla yazdıysan (C22.1): iskelet aynen mi, tüm adlar MOTOR-KILAVUZU tablolarından mı, çekimler boşluksuz mu, hiçbir nesne bir anda belirmiyor mu (M1.6–M1.12)?
 
 </son-hatirlatma>

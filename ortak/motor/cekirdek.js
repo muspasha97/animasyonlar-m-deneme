@@ -114,7 +114,7 @@ export function cekirdekKur({ tuval, w, h, ayar, sahne, kamera }) {
         bokeh.uniforms.focus.value = Math.max(0.2, odak);
         // açıklık: odak uzaklığına göre ölçeklenir → yakın çekimde arka plan daha çok bulanır
         bokeh.uniforms.aperture.value = alanDerinligi * 0.00055 / Math.max(0.6, Math.sqrt(odak));
-        bokeh.uniforms.maxblur.value = 0.0045 + 0.004 * alanDerinligi;
+        bokeh.uniforms.maxblur.value = 0.003 + 0.0025 * alanDerinligi;
         bokeh.enabled = alanDerinligi > 0;
       }
       composer.render(0);   // deltaTime açıkça verilir: aksi hâlde composer saat (performance.now) okur

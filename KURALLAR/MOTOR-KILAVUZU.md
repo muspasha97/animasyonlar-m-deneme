@@ -383,6 +383,7 @@ Diğer alanlar:
 - `kadraj`: `'sol'` ya da `'sag'` özneyi üçte bir çizgisine koyar.
 - `egri`: hareket eğrisidir; varsayılan `sinus`, `takip`'te `dogrusal`.
 - `el`: el kamerası titremesi, 0–1.
+- `referans`: çerçeve ve açının kurulduğu an (sn). Varsayılan çekimin ortasıdır. Açı `aci.yatay` öznenin **bu andaki** yönüne göredir ve çekim boyunca değişmez; özne dönse ya da yatsa da kamera savrulmaz. Özne çekimin sonunda bir duruma geçiyorsa (yatağa yatar, oturur) `referans`'ı o duruma ait bir ana koy.
 - `odak: 'yok'`: alan derinliğini o çekimde kapatır. `alanDerinligi` ise o çekim için 0–1 değer verir.
 - `gecis`: `'karart'` ya da `'beyaz'` çekimin başında kararma veya ağarma geçişi yapar. Varsayılan kesmedir.
 - `acilis`: ilk çekimde siyahtan açılma süresi (sn).

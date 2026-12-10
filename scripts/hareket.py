@@ -77,6 +77,12 @@ for liste in (meta.get('SCENES') or [], meta.get('CEKIMLER') or []):
         if t0 > 1e-6:
             beklenen.add(round(t0, 3))
 tolerans = 1.6 / fps + 0.05
+# motor filmlerinde ışık açma/kapama anları da beklenen ani değişimdir
+for t in ((meta.get('MOTOR') or {}).get('isikDegisim') or []):
+    try:
+        beklenen.add(round(float(t), 3))
+    except (TypeError, ValueError):
+        pass
 beklenen_mi = lambda t: any(abs(t - b) <= tolerans for b in beklenen)
 durak = []
 for s in meta.get('SCENES') or []:
@@ -107,7 +113,7 @@ for k in kesmeler:
 kesme_t = [k['t'] for k in kesmeler]
 belirme = []
 for i in range(len(d)):
-    if any(abs(zaman[i] - t) <= tolerans for t in kesme_t) or d[i] > 0.04:
+    if any(abs(zaman[i] - t) <= tolerans for t in kesme_t) or d[i] > 0.04 or beklenen_mi(float(zaman[i])):
         continue
     for j in range(SATIR * SUTUN):
         c = hucre[i, j]

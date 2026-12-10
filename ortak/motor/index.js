@@ -72,11 +72,11 @@ async function kur(S) {
 
   // ---------- 5. Bağlam, zemin, su ----------
   const varlik = {};   // ad → { grup, guncelle, durumAl, … }
-  const b = { M, ayar, lambalar: [], huzmeGuc: clamp(0.35 + (hava.sis || 0) * 1.5 + (hava.yagmur || 0) * 1.2, 0, 2) };
+  const b = { M, ayar, lambalar: [], parlaklar: [], huzmeGuc: clamp(0.35 + (hava.sis || 0) * 1.5 + (hava.yagmur || 0) * 1.2, 0, 2) };
   const icMekan = L0.ic || (S.nesneler || []).some(o => o.tur === 'oda');
   const zem = zeminKur(sahne, S.zemin !== undefined ? S.zemin : (icMekan ? false : 'cimen'), M, ayar);
   b.zeminY = zem.zeminY;
-  const su = suKur(sahne, S.su, ayar);
+  const su = suKur(sahne, S.su, ayar, hava);
   b.yerBul = ad => { const v = varlik[ad]; if (!v) return null; const p = v.grup.position; return { x: p.x, z: p.z, yon: v.grup.rotation.y, ust: p.y + (v.r.ust || 0), yastikZ: v.r.yastik ? v.r.yastik[2] : undefined }; };
   b.konumBul = ad => { const v = varlik[ad]; if (!v) return null; const p = new THREE.Vector3(); v.grup.getWorldPosition(p); return [p.x, p.y + (v.r.boy ? v.r.boy * 0.9 : 0.3), p.z]; };
 
@@ -193,6 +193,35 @@ async function kur(S) {
   uyarilar.push(...kam.uyarilar);
   window.CEKIMLER = kam.cekimler;
 
+  // ---------- 10b. Kamera engeli ----------
+  // Özneye göre kurulan çekimde kamera ile özne arasına duvar ya da nesne girerse kamera özneye yaklaşır.
+  // Oran çekim boyunca sabittir (çekimdeki en kötü an): kamera çekim ortasında sıçramaz. engel: false → kapalı.
+  const engelOran = new Map();
+  {
+    const ray = new THREE.Raycaster(), a = new THREE.Vector3(), c = new THREE.Vector3(), yon = new THREE.Vector3();
+    const katiMi = m => m.isMesh && !m.isInstancedMesh && m.visible && m.material && !m.material.transparent && m.material.blending === THREE.NormalBlending && m.name !== 'su' && m.name !== 'zemin';
+    for (const ck of kam.cekimler) {
+      const tanim = S.cekimler.find(x => x.id === ck.id) || {};
+      if (tanim.konum || tanim.engel === false || !ck.ozne) continue;
+      const engeller = [];
+      for (const v of Object.values(varlik)) if (!v.karakter && v.ad !== ck.ozne) v.grup.traverse(m => { if (katiMi(m)) engeller.push(m); });
+      if (!engeller.length) continue;
+      let oran = 1;
+      const n = Math.max(4, Math.ceil((ck.t1 - ck.t0) * 6));
+      for (let i = 0; i <= n; i++) {
+        const ts = Math.min(ck.t0 + (ck.t1 - ck.t0) * i / n, ck.t1 - 1e-3), k = kam(ts);
+        for (const v of Object.values(varlik)) nesneUygula(v, ts);
+        sahne.updateMatrixWorld(true);
+        a.fromArray(k.bak); c.fromArray(k.konum); yon.subVectors(c, a);
+        const uz = yon.length(); if (uz < 0.3) continue;
+        yon.divideScalar(uz); ray.set(a, yon); ray.near = 0; ray.far = uz + 0.25;
+        const vur = ray.intersectObjects(engeller, false).find(h => h.distance > 0.3);   // hedefin hemen çevresi (üstüne yattığı yatak vb.) sayılmaz
+        if (vur) oran = Math.min(oran, Math.max(0.15, (vur.distance - 0.25) / uz));
+      }
+      if (oran < 0.999) { engelOran.set(ck.id, oran); uyarilar.push(`${ck.id}: kamera ile özne arasında engel var; kamera özneye %${Math.round((1 - oran) * 100)} yaklaştırıldı`); }
+    }
+  }
+
   // ---------- 11. Yazılar ----------
   const YAZI = (S.yazilar || []).map((y, i) => ({ id: y.id || `Y${i + 1}`, metin: y.metin, t0: y.t[0], t1: y.t[1], konum: y.konum || 'alt', boyut: y.boyut || 0.052, renk: y.renk || '#f6f1e7', kalin: y.kalin ?? true, gecis: y.gecis ?? 0.45, okunur: y.okunur !== false }));
   const fontAile = S.font || '"Noto Sans", "DejaVu Sans", sans-serif';
@@ -286,6 +315,8 @@ async function kur(S) {
     // kamera önce (güneşin gölge kutusu ve karakter bakışları kameraya göre)
     const k = kam(t);
     camP.fromArray(k.konum); bakP.fromArray(k.bak);
+    const eo = engelOran.get(k.id);
+    if (eo) { camP.sub(bakP).multiplyScalar(eo).add(bakP); k.odak *= eo; }
     kamera.position.copy(camP); kamera.fov = k.fov; kamera.updateProjectionMatrix();
     kamera.up.set(0, 1, 0); kamera.lookAt(bakP); if (k.rol) kamera.rotateZ(k.rol);
     gok.position.copy(camP);
@@ -294,12 +325,18 @@ async function kur(S) {
       nesneUygula(v, t);
       if (v.r.guncelle) v.r.guncelle(t, ortam);
     }
+    if (su) {   // suya yansıyan kaynaklar: lambalar ve yanan pencereler (konumları nesnelerin kendisinden)
+      const ks = [];
+      for (const l of b.lambalar) if (l.yanik) ks.push({ p: l.p, renk: l.renk, guc: l.guc * 2.2, keskin: 420 });
+      for (const p of b.parlaklar) { const g = p.guc(); if (g > 0.05) { p.mesh.getWorldPosition(p._p || (p._p = new THREE.Vector3())); ks.push({ p: p._p, renk: p.renk, guc: g, keskin: 70 }); } }
+      su.yansima(ks, camP);
+    }
     for (const [d, yon, guc, renk] of [[gunes, L.gunesYon, L.gunesVar ? L.gunesGuc : 0, L.r.gunesRenk], [ay, L.ayYon, L.ayVar ? L.ayGuc : 0, L.r.ayRenk]]) {
       d.intensity = guc * (yon.y > -0.02 ? 1 : 0); d.color.copy(renk); d.visible = d.intensity > 0.001;
       d.target.position.copy(icMekan ? new THREE.Vector3(0, 1, 0) : bakP); d.position.copy(d.target.position).addScaledVector(yon, 60);
     }
     dolgu.color.set(0xffffff).lerp(L.r.hemiUst, 0.45);
-    dolgu.intensity = dolguGuc * (L.gunesVar && L.gunesGuc > 1.5 && !icMekan ? 0.5 : 1);
+    dolgu.intensity = dolguGuc * (L.gunesVar && L.gunesGuc > 1.5 && !icMekan ? 0.5 : (!L.gunesVar && !icMekan ? 1.8 : 1));   // gece dışarıda biraz daha dolgu: karanlık ama okunur
     dolgu.target.position.copy(bakP); dolgu.position.copy(camP).add(new THREE.Vector3(0, 0.6, 0));
     ortamRenk.copy(L.r.hemiUst).multiplyScalar(0.18 + L.hemiGuc * 0.35);
     havaS.guncelle(t, camP, ortamRenk);
@@ -315,7 +352,10 @@ async function kur(S) {
   if (ilk.acilis) karanlik.push([0, ilk.acilis]);
   if (son.kapanis) karanlik.push([S.sure - son.kapanis, S.sure]);
   for (const c of S.cekimler) if (c.gecis === 'karart' || c.gecis === 'beyaz') { const g = c.gecisSure || 0.45; karanlik.push([c.t[0] - g, c.t[0] + g]); }
-  window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length, karanlik };
+  // ışık açma/kapama anları: görüntü bir karede değişir ama bu fiziksel olarak doğrudur (hat bunu kesme saymaz)
+  const isikDegisim = [];
+  for (const o of S.nesneler || []) if (Array.isArray(o.yanik)) for (const [t] of o.yanik) if (t > 0.01) isikDegisim.push(t, t + 0.35);
+  window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length, karanlik, isikDegisim };
   // ısıtma: gölge/malzeme türevleri ilk çizimde tembelce yaratılır (three.js içinde Math.random); hepsini kurulumda üret
   const anlar = new Set([0, ...C.map(c => c.t0 + 0.01), ...[0.2, 0.4, 0.6, 0.8, 1].map(k => S.sure * k)]);
   for (const t of anlar) window.render(Math.min(t, S.sure));

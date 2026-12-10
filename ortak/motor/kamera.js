@@ -88,14 +88,15 @@ export function kameraPlani(cekimler, { ozneBul, sure, enBoy = 16 / 9, lens = 40
   // Bir çekimin t anındaki kamerası
   function cekimKamera(c, t) {
     const u = c._egri(seg(t, c.t0, c.t1)), m = c._miktar, fov = lensFov(c.lens);
-    const bas = izAl(c, c.t0), simdi = izAl(c, t);
+    // referans an: çerçeve ve açı bu andaki özneye göre kurulur (varsayılan çekimin ortası). Özne dönse de kamera savrulmaz.
+    const bas = izAl(c, c.referans != null ? clamp(c.referans, c.t0, c.t1) : (c.t0 + c.t1) / 2), simdi = izAl(c, t);
     let konum, bak;
     if (c.konum) {   // açık konum: [x,y,z] ya da [[başta],[sonda]]
       konum = Array.isArray(c.konum[0]) ? vlerp(c.konum[0], c.konum[1], u) : c.konum;
       bak = c.bak ? (Array.isArray(c.bak[0]) ? vlerp(c.bak[0], c.bak[1], u) : c.bak) : simdi.hedef;
     } else {
       const B = BOYLAR[c.boy || 'orta'];
-      const o = c.hareket === 'takip' ? simdi.o : bas.o;
+      const o = c.hareket === 'takip' ? { ...simdi.o, yon: bas.o.yon } : bas.o;
       const gorunen = (o.karakter ? B.k : B.n) * o.boy;
       let d = gorunen / (2 * Math.tan(rad(fov) / 2));
       let yatay = c._aci.yatay, dikey = c._aci.dikey;

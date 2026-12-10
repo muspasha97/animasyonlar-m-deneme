@@ -44,7 +44,7 @@ function huzme(renk, yukseklik, yaricap, guc) {
     vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; uniform float H;
       void main(){ vY = -position.y / H; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 renk; uniform float guc; varying float vY; varying vec3 vN; varying vec3 vV;
-      void main(){ float kenar = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); float a = guc * pow(1.0 - clamp(vY, 0.0, 1.0), 1.4) * kenar * smoothstep(0.0, 0.08, vY);
+      void main(){ float kenar = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = guc * pow(1.0 - clamp(vY, 0.0, 1.0), 2.2) * kenar * smoothstep(0.0, 0.18, vY);
         gl_FragColor = vec4(renk * a, 1.0); }`,
   });
   const m = new THREE.Mesh(geo, mat); m.userData.konturYok = true; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 5;
@@ -78,7 +78,7 @@ function lambaKur(bas, b, { tip = 'spot', renk = '#ffc47a', guc = 1, aci = 0.85,
   if (golge) { isik.shadow.mapSize.set(mapBoyut, mapBoyut); isik.shadow.bias = -0.0004; isik.shadow.normalBias = 0.02; if (isik.shadow.camera) isik.shadow.camera.near = 0.05; }
   bas.add(isik);
   let koni = null;
-  if (huzmeBoy > 0 && tip === 'spot' && b.ayar.malzeme !== 'duz') { koni = huzme(renk, huzmeBoy, huzmeBoy * Math.tan(aci) * 0.82, 0.16 * b.huzmeGuc); bas.add(koni); }
+  if (huzmeBoy > 0 && tip === 'spot' && b.ayar.malzeme !== 'duz') { koni = huzme(renk, huzmeBoy, huzmeBoy * Math.tan(aci) * 0.82, 0.075 * b.huzmeGuc); bas.add(koni); }
   const yf = yanikFn(yanik), tabanGuc = guc;
   const kayit = { p: new THREE.Vector3(), renk: R, guc: 0, menzil2: 25, yanik: true, isik };
   b.lambalar.push(kayit);
@@ -91,7 +91,7 @@ function lambaKur(bas, b, { tip = 'spot', renk = '#ffc47a', guc = 1, aci = 0.85,
       isik.visible = k > 0.001;
       ampulMat.color.copy(R).multiplyScalar(0.25 + 6 * k);
       p.material.opacity = 0.9 * k; p.visible = k > 0.01;
-      if (koni) koni.material.uniforms.guc.value = 0.16 * b.huzmeGuc * k;
+      if (koni) koni.material.uniforms.guc.value = 0.075 * b.huzmeGuc * k;
       a.getWorldPosition(kayit.p); kayit.guc = Math.min(1.5, k * 1.2); kayit.yanik = k > 0.02;
     },
   };
@@ -184,6 +184,7 @@ export const NESNELER = {
       const p = G(); p.position.set(x, y, z); p.rotation.y = ry;
       p.add(kutu(1.0, 1.15, 0.1, M('#f4efe6', 'boya'), 0.02));
       const c = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.0), pencM.clone()); c.position.z = 0.055; c.userData.konturYok = true; p.add(c); camlar.push(c);
+      if (b.parlaklar) b.parlaklar.push({ mesh: c, renk: new THREE.Color(o.pencereRenk || '#ffcf86'), guc: () => Math.max(0, (c.material.emissiveIntensity - 0.05) / 2.4) * 0.7, keskin: 60 });
       const kayit = kutu(0.04, 1.0, 0.03, M('#f4efe6', 'boya')); kayit.position.z = 0.06; p.add(kayit);
       g.add(p);
     };
