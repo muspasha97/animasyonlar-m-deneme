@@ -49,6 +49,7 @@ jobs:
     env:
       ISLEM: prova
       LEMO_ANGLE: swiftshader
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}   # yalnız fon görseli anahtarı için (gorsel.py)
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4

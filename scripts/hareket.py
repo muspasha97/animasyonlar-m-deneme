@@ -111,6 +111,10 @@ for i in range(len(d)):
     m = yerel_medyan(d, i)
     if d[i] > 0.045 and d[i] > 5 * max(m, 0.002):
         kesmeler.append({'t': round(float(zaman[i]), 3), 'fark': round(float(d[i]), 4), 'beklenen': beklenen_mi(float(zaman[i]))})
+os.makedirs(os.path.join(a.out, 'kareler'), exist_ok=True)
+for k in [k for k in kesmeler if not k['beklenen']][:4]:   # tanı: beklenmeyen kesmenin öncesi/sonrası (kareler/e23_<t>_N.jpg)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, k["t"] - 1.5 / fps):.3f}', '-i', a.video, '-frames:v', '3',
+                    '-vf', 'scale=480:-2', os.path.join(a.out, 'kareler', f'e23_{k["t"]:06.2f}_%d.jpg')], capture_output=True)
 for k in kesmeler:
     if not k['beklenen']:
         U('E23', 'S7.7 / C10', f't={k["t"]:.2f} sn: görüntü tek karede büyük ölçüde değişiyor ama burada sahne ya da çekim sınırı yok '

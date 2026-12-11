@@ -212,18 +212,35 @@ async function kur(S) {
       const engeller = [];
       for (const v of Object.values(varlik)) if (!v.karakter && v.ad !== ck.ozne) v.grup.traverse(m => { if (katiMi(m)) engeller.push(m); });
       if (!engeller.length) continue;
-      let oran = 1;
       const n = Math.max(4, Math.ceil((ck.t1 - ck.t0) * 6));
-      for (let i = 0; i <= n; i++) {
-        const ts = Math.min(ck.t0 + (ck.t1 - ck.t0) * i / n, ck.t1 - 1e-3), k = kam(ts);
-        for (const v of Object.values(varlik)) nesneUygula(v, ts);
-        sahne.updateMatrixWorld(true);
-        a.fromArray(k.bak); c.fromArray(k.konum); yon.subVectors(c, a);
-        const uz = yon.length(); if (uz < 0.3) continue;
-        yon.divideScalar(uz); ray.set(a, yon); ray.near = 0; ray.far = uz + 0.25;
-        const vur = ray.intersectObjects(engeller, false).find(h => h.distance > 0.3);   // hedefin hemen çevresi (üstüne yattığı yatak vb.) sayılmaz
-        if (vur) oran = Math.min(oran, Math.max(0.15, (vur.distance - 0.25) / uz));
+      // çekim boyunca en kötü oran (1 = görüş açık) ve o andaki kamera mesafesi
+      const olc = () => {
+        let oran = 1, uzak = Infinity;
+        for (let i = 0; i <= n; i++) {
+          const ts = Math.min(ck.t0 + (ck.t1 - ck.t0) * i / n, ck.t1 - 1e-3), k = kam(ts);
+          for (const v of Object.values(varlik)) nesneUygula(v, ts);
+          sahne.updateMatrixWorld(true);
+          a.fromArray(k.bak); c.fromArray(k.konum); yon.subVectors(c, a);
+          const uz = yon.length(); if (uz < 0.3) continue;
+          yon.divideScalar(uz); ray.set(a, yon); ray.near = 0; ray.far = uz + 0.25;
+          const vur = ray.intersectObjects(engeller, false).find(h => h.distance > 0.3);   // hedefin hemen çevresi (üstüne yattığı yatak vb.) sayılmaz
+          if (vur) { const o = Math.max(0.05, (vur.distance - 0.25) / uz); if (o < oran) { oran = o; uzak = uz; } }
+        }
+        return { oran, uzak };
+      };
+      // engel varsa önce açıyı ara (operatör kamerayı yana alır), en az kaydıran açık açı seçilir;
+      // hiçbiri açık değilse en iyisi seçilir ve kamera özneye yaklaşır, ama özneye 0,8 m'den çok sokulmaz
+      const ilk = olc(), y0 = ck._aci.yatay;
+      let en = { ...ilk, kay: 0 };
+      if (ilk.oran < 0.85) for (const kay of [20, -20, 35, -35, 50, -50, 70, -70, 90, -90]) {
+        ck._aci.yatay = y0 + kay; const r = olc();
+        if (r.oran > en.oran + 0.05) en = { ...r, kay };
+        if (r.oran >= 0.85) break;
       }
+      ck._aci.yatay = y0 + en.kay;
+      const enAz = Number.isFinite(en.uzak) ? Math.min(1, 0.8 / en.uzak) : 0.15;
+      const oran = Math.max(en.oran, enAz);
+      if (en.kay) uyarilar.push(`${ck.id}: kamera ile özne arasında engel vardı; açı ${en.kay > 0 ? '+' : ''}${en.kay}° kaydırıldı`);
       if (oran < 0.999) { engelOran.set(ck.id, oran); uyarilar.push(`${ck.id}: kamera ile özne arasında engel var; kamera özneye %${Math.round((1 - oran) * 100)} yaklaştırıldı`); }
     }
   }

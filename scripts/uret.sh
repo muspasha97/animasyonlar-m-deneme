@@ -13,6 +13,12 @@ rm -rf "$OUT"; mkdir -p "$OUT/kareler"
 durum() { echo "$1" > "$OUT/durum.txt"; echo "::notice::aşama: $1"; }
 bitir() { echo "$1" > "$OUT/durum.txt"; echo "::warning::durdu: $1"; exit 0; }
 
+# fon nesneleri (yapay zekâ görseli → 2.5B arka plan): resim yoksa üret, derinliğini çıkar (film klasörüne yazılır)
+if grep -qE "tur:[[:space:]]*['\"]fon['\"]" "$KOK/$KAYNAK/$FILM/index.html" 2>/dev/null; then
+  durum gorsel
+  "$PY" "$KOK/scripts/gorsel.py" film --film "$KOK/$KAYNAK/$FILM" > "$OUT/gorsel.log" 2>&1 || { cat "$OUT/gorsel.log"; bitir "gorsel"; }
+fi
+
 durum kopyala
 rm -rf "${LIB:?}/$D"; mkdir -p "$LIB/films"
 cp -r "$KOK/$KAYNAK/$FILM" "$LIB/$D" || bitir "kopyala"
