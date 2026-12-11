@@ -50,7 +50,12 @@ fi
 
 durum render
 WK=$(nproc); [ "$WK" -gt 6 ] && WK=6
-( cd "$LIB" && node core/render/video.mjs "$D" --fps "$FPS" --workers "$WK" --size "${W}x${H}" --out "$OUT/video.mp4" ) > "$OUT/render.log" 2>&1 || bitir "render"
+# yazılım GPU'su (SwiftShader) paralel sayfalarla tıkanabilir (kare başına 30 sn sınırı): başarısızsa 2 sayfayla bir kez daha
+if ! ( cd "$LIB" && node core/render/video.mjs "$D" --fps "$FPS" --workers "$WK" --size "${W}x${H}" --out "$OUT/video.mp4" ) > "$OUT/render.log" 2>&1; then
+  echo "::warning::render $WK sayfayla başarısız; 2 sayfayla yeniden deneniyor"
+  mv "$OUT/render.log" "$OUT/render-1.log"
+  ( cd "$LIB" && node core/render/video.mjs "$D" --fps "$FPS" --workers 2 --size "${W}x${H}" --out "$OUT/video.mp4" ) > "$OUT/render.log" 2>&1 || bitir "render"
+fi
 tail -3 "$OUT/render.log"
 
 durum ses
