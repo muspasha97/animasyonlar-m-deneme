@@ -266,8 +266,12 @@ def dene(film):
         dog = {}
     hatalar = list(dog.get('hatalar', []))
     uyarilar = list(dog.get('uyarilar', []))
-    if durum not in ('kontrol-tamam', 'dogrulama') and not hatalar:
-        log = '\n'.join((oku(os.path.join(OUT, 'kontrol.log')) or oku(os.path.join(OUT, 'dogrulama.log'))).strip().splitlines()[-12:])
+    if durum == 'gorsel':
+        log = '\n'.join(oku(os.path.join(OUT, 'gorsel.log')).strip().splitlines()[-6:])
+        hatalar.append({'kod': '—', 'kural': 'fon', 'mesaj': 'Fon görseli üretilemedi (görsel kotası dolmuş ya da servis kapalı olabilir). '
+                        f'`fon` nesnesini kaldır, sahneyi motorun kendi nesneleriyle kur.\n{log}'})
+    elif durum not in ('kontrol-tamam', 'dogrulama') and not hatalar:
+        log ='\n'.join((oku(os.path.join(OUT, 'kontrol.log')) or oku(os.path.join(OUT, 'dogrulama.log'))).strip().splitlines()[-12:])
         hatalar.append({'kod': '—', 'kural': '—', 'mesaj': f'Deneme "{durum}" aşamasında durdu. Günlük sonu:\n{log}'})
     return durum, hatalar, uyarilar, dog
 

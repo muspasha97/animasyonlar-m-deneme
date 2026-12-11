@@ -63,3 +63,10 @@ Mevcut iki dosya ve kullanıcının notu gelir. Notu uygula, geri kalanını kor
 
 ## Y6. Referans görsel geldiğinde (`ornek` modu)
 Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı oku. `mod: 'ornek'` ve `gorunum: {...}` ile sayılara çevir (kılavuz §4.3). Görseldeki nesneleri katalogdaki en yakın türlerle kur. Telifli karakter ya da marka kopyalanmaz; yalnız hava ve renk alınır.
+
+## Y7. Yapay zekâ arka planı (`fon`)
+- Uzak manzara motorun nesneleriyle zengin kurulamıyorsa (dağ gölü, şehir silueti, orman, deniz kıyısı, masalsı diyar) en fazla **bir** `fon` kullan. Ön plan (zemin, karakterler, yakın nesneler) yine motorla kurulur.
+- `istem` İngilizce, tek paragraf: yer, saat, ışık, renk, üslup ("painterly background art", "cinematic matte painting"). İnsan, hayvan, yazı ve logo **isteme**: onlar motorla gelir. Sonuna "no people, no text" ekle.
+- `resim: 'fon-<ad>.jpg'`, `derinlik: 'fon-<ad>-d.png'`, `tohum` ver; `konum: [0, 0, -26]`, `yukseklik: 26`, `taban: -10` iyi bir başlangıçtır (kılavuzdaki `fon` satırı).
+- `isik` hazırını resmin saatine uydur (altın saat resmi → `altin-saat`). Kamerayı fonun önünde tut; `kaydir` ve `yaklas` paralaksı en iyi gösterir.
+- Hata raporunda "Fon görseli üretilemedi" görürsen `fon`'u kaldır ve sahneyi motorla kur.
