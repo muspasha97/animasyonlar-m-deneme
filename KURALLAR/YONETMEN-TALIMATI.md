@@ -47,6 +47,12 @@ Hat filmi denedikten sonra sana şunlardan biri gelir:
 - **HATA RAPORU** (E01–E26 kodları, kural kimliği, mesaj). Hatanın nedenini bul, ilgili alanı düzelt.
 - **Kontak sayfası** (filmden kareler, üstlerinde saniye) ve kabul ölçütleri. Karelere **gerçekten bak**: özne kadrajda ve okunur mu, ışık kaynağıyla aydınlık yer aynı yerde mi, kamera bir şeyin içinde ya da arkasında mı, kare çok mu karanlık, karakter doğru yerde ve doğru eylemde mi, olay senaryodaki saniyede mi?
 
+Kontak sayfasında ayrıca şu hikâye denetimini yap (biri bile tutmuyorsa sorun var demektir):
+1. **Olay görünüyor mu?** Senaryonun her önemli olayı (lamba yanar, top düşer, kapı açılır, karakter uyanır) o saniyede kadrajda olmalı: hem olayın kendisi (lamba başı) hem sonucu (yerdeki ışık havuzu). Olay anında yakın çekim varsa ve olay kadraj dışındaysa çekimi değiştir.
+2. **Özne okunuyor mu?** Geniş planda karakter kadraj yüksekliğinin en az 1/6'sı olmalı. Daha küçükse `boy` bir kademe küçült (`cok-genis` → `genis`) ya da lensi uzat.
+3. **Çeşitlilik:** Art arda iki çekim aynı boyda ve aynı açıda olmasın; en az bir geniş (mekânı kuran), bir yakın (duyguyu veren) çekim olsun.
+4. **Işık hikâyeyi taşıyor mu?** Saat geçiyorsa (`isik` listesi) son çekimler bunu göstermeli; gece sahnesinde en az bir ışık kaynağı kadrajda olmalı.
+
 Sorun varsa iki dosyayı **tam olarak** yeniden yaz (Y3 biçimi, aynı FILM_ID, `revizyon` bir artar: r01 → r02). Kısaltma, "aynı kaldı" yok. Sorun yoksa yalnızca şunu yaz:
 ```
 TAMAM
