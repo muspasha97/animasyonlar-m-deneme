@@ -354,7 +354,9 @@ async function kur(S) {
     if (typeof S.her === 'function') S.her(t, api);
     cek.ciz({ t, odak: k.odak, karartma: k.karartma, karartmaRenk: k.karartmaRenk, alanDerinligi: k.cekim.odak === 'yok' ? 0 : (k.cekim.alanDerinligi ?? ayar.alanDerinligi) });
     yazilariCiz(t);
-    window.__MOTOR_AN = { t, cekim: k.id };
+    const yv = v => v.toArray().map(x => +x.toFixed(2));
+    const oz = k.cekim.ozne && varlik[k.cekim.ozne];
+    window.__MOTOR_AN = { t, cekim: k.id, kamera: yv(camP), bak: yv(bakP), engel: eo || 1, ozne: oz ? yv(oz.grup.getWorldPosition(new THREE.Vector3())) : null };
   };
 
   // kasıtlı karanlık aralıklar (açılış/kapanış kararması, karart geçişleri): doğrulama E10 saymaz

@@ -87,6 +87,14 @@ export function cekirdekKur({ tuval, w, h, ayar, sahne, kamera }) {
   let bokeh = null, bloom = null;
   if (ayar.alanDerinligi > 0) {
     bokeh = new BokehPass(sahne, kamera, { focus: 5, aperture: 0.0002, maxblur: 0.006 });
+    // BokehPass odak için sahneyi derinlik malzemesiyle yeniden çizer. Noktalar (yaprak, kar, toz) bu malzemede
+    // gl_PointSize almaz → SwiftShader'da tanımsız boyut, her çizimde farklı piksel (E08). Noktalar, çizgiler ve
+    // saydam nesneler (ışık hüzmesi, yağmur) derinliğe yazılmamalı: bu geçişte gizlenir, renkleri RenderPass'ten gelir.
+    const bokehRender = bokeh.render.bind(bokeh), gizli = [];
+    bokeh.render = (...a) => {
+      sahne.traverse(o => { if (o.visible && (o.isPoints || o.isLine || (o.isMesh && o.material && o.material.transparent))) { o.visible = false; gizli.push(o); } });
+      try { bokehRender(...a); } finally { for (const o of gizli) o.visible = true; gizli.length = 0; }
+    };
     composer.addPass(bokeh);
   }
   if (ayar.parlama > 0) {

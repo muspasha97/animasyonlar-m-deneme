@@ -90,7 +90,8 @@ for (const s of anlar) {
   const dosya = s.tur === 'olcut' ? `olcut_${s.id.replace(/[^A-Za-z0-9_-]/g, '_')}.jpg` : `aralik_${tt.toFixed(2).padStart(6, '0')}.jpg`;
   await page.screenshot({ path: path.join(OUT, 'kareler', dosya), type: 'jpeg', quality: 85 });
   const ms = Date.now() - t0; toplam += ms; n++;
-  rapor.stills.push({ ...s, t: tt, dosya, ms });
+  const an = await page.evaluate(() => window.__MOTOR_AN || null).catch(() => null);   // motor: kamera/bakış/özne (tanı)
+  rapor.stills.push({ ...s, t: tt, dosya, ms, ...(an && an.kamera ? { an } : {}) });
   const lost = await glLost(page);
   if (lost) { E('E13', 'C9.1', `WebGL bağlamı kayboldu (t=${tt})`); break; }
 }

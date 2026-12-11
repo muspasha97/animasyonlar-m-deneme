@@ -69,7 +69,8 @@ export function karakterYap(o, b) {
   for (const a of Object.values(agizlar)) { a.userData.konturYok = true; a.castShadow = false; bas.add(a); }
   // saç
   if (sacTur !== 'kel') {
-    const kep = new THREE.Mesh(new THREE.SphereGeometry(R * 1.08, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), sacM); kep.rotation.x = -0.42; kep.position.y = R * 0.04; kep.castShadow = true; bas.add(kep);
+    // saç çizgisi alnın üstünde (kaşları örtmez), arkada enseye iner; yaşlılarda biraz daha geride
+    const kep = new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), sacM); kep.rotation.x = o.yas === 'yasli' ? -0.86 : -0.74; kep.position.y = R * 0.03; kep.position.z = -R * 0.03; kep.castShadow = true; bas.add(kep);
     if (sacTur === 'uzun') { const a = kapsul(R * 0.78, R * 2.2, sacM); a.scale.set(1.2, 1, 0.45); a.position.set(0, -R * 0.55, -R * 0.55); bas.add(a); }
     if (sacTur === 'at-kuyrugu') { const a = kapsul(R * 0.24, R * 1.4, sacM); a.position.set(0, -R * 0.35, -R * 1.15); a.rotation.x = 0.35; bas.add(a); }
     if (sacTur === 'topuz') { const a = kure(R * 0.42, sacM); a.position.set(0, R * 0.75, -R * 0.6); bas.add(a); }
