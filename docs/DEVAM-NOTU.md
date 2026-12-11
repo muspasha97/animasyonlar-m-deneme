@@ -84,6 +84,15 @@ Kullanıcı kaliteden memnun değildi ("hiç istediğim kalitede ve mantıkta ge
 5. **Modeller (`modeller.yml`, 2026-12-10):** ücretsiz anahtarla cevap veren: `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`; yoğunlukta 503 veren (ücretsiz): `gemini-4-hydrogen`, `gemini-3.8/3.7-flash`; kota 0: pro, `gemini-4-carbon/neon`. Görsel üretimi Gemini'de ücretsiz değil; Cloudflare Workers AI FLUX denenecek.
 6. **Köprü (`kopru/worker.js`) yerelde güncellendi, YAYINLANMADI:** düz mesaj = fikir + görünüm düğmeleri, fotoğraf = `ornek` modu, `/duzelt`. Yayın için kullanıcı onayı gerekli (Actions › kopru).
 
+## 3d. 2026-12-11 oturumu: motor hataları, görsel → 2.5B
+
+1. **E08 kökü bulundu:** BokehPass odak için sahneyi derinlik malzemesiyle yeniden çiziyor; noktalar (yaprak/toz/kar) orada `gl_PointSize` almıyor → SwiftShader'da tanımsız boyut, her çizimde farklı piksel. Çözüm `cekirdek.js`: bu geçişte noktalar, çizgiler ve saydamlar gizlenir. `kontrol.mjs` E08'de `kareler/e08_<t>_{a,b,c}.png` yazar.
+2. **Kamera engeli (`index.js` 10b):** önce açı aranır (±20…±90°), açık açı yoksa yaklaşır ama özneye 0,8 m'den çok sokulmaz. Önceki hâlde iyi-geceler C03'te kamera kızın içindeydi (kız görünmüyordu). `kam.cekimler[i]._aci` iç nesneyi paylaşır; hazır açılar kopyalanır.
+3. **E23 tek karelik leke:** kameranın dibinden geçen parçacık ekranı kaplıyordu → noktalar 2,2 m'den yakında küçülerek kaybolur (`dunya.js` noktaBulutu). `hareket.py` beklenmeyen kesmede `kareler/e23_<t>_{1,2,3}.jpg` yazar.
+4. **Tanı:** `window.__MOTOR_AN` artık kamera/bakış/özne konumu ve engel oranını taşır; `kontrol.json` → `stills[].an`.
+5. Saç çizgisi alnın üstüne alındı (kaşları örtmüyor); dağ sırtlı yükseklik alanı; altın saat sisi hafif.
+6. **Faz C (görsel → animasyon):** motor `fon` nesnesi (resim + derinlik haritası → kabartmalı düzlem, paralaks), `scripts/gorsel.py` (`uret` = köprü `/gorsel` → Workers AI FLUX schnell, `derinlik` = Depth Anything V2 Small ONNX CPU, `film` = index.html'deki `fon` nesneleri), `uret.sh` filmde `fon` varsa önce bunu çalıştırır (`gorsel.log`). Köprüde `/gorsel` + wrangler `[ai]` hazır ama YAYINLANMADI. Demo film taslağı `docs/taslak/fon-deneme/`: yayından sonra `filmler/fon-deneme/` olarak eklenecek.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).

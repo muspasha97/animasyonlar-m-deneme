@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Göl Kıyısı</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+film({
+  id: 'fon-deneme', revizyon: 'r01', mod: 'sinematik', sure: 12, kadraj: '16:9',
+  isik: 'altin-saat',
+  hava: { ruzgar: 0.4, toz: 0.4 },
+  zemin: { tur: 'cimen', tepe: 0.6, duz: 12 },
+  sahneler: [
+    { id: 'S01', t: [0, 6], ad: 'Kıyı' },
+    { id: 'S02', t: [6, 12], ad: 'Göl' },
+  ],
+  nesneler: [
+    { ad: 'gol', tur: 'fon', konum: [0, 0, -26], resim: 'fon-gol.jpg', derinlik: 'fon-gol-d.png', tohum: 7, yukseklik: 22,
+      istem: 'wide cinematic landscape painting of a calm alpine lake at golden hour, pine forest shores, snowy mountains far behind, soft warm light, no people, highly detailed, studio ghibli inspired background art' },
+    { ad: 'agac', tur: 'agac', konum: [-3.2, 0, -2.5], boy: 5, cesit: 'cam', tohum: 4 },
+    { ad: 'cicek', tur: 'cicekler', konum: [1.8, 0, -1.2], sayi: 50, alan: 1.4 },
+  ],
+  karakterler: [
+    {
+      ad: 'mira', yas: 'cocuk', sac: { tur: 'at-kuyrugu', renk: '#3a2418' }, ten: '#e0b08a',
+      giysi: { ust: '#c8553d', alt: '#2f3e5c' }, konum: [-2.5, 0, 1.5], yon: 90,
+      eylemler: [
+        { t: [0, 5], ad: 'yuru', yol: [[-2.5, 1.5], [-0.5, 0.6], [1.2, 0.2]] },
+        { t: [5, 12], ad: 'dur', yon: 180 },
+      ],
+      ifade: [[0, 'notr'], [6, 'gulumse']],
+      bakis: [[0, null], [5.5, [0, 4, -26]]],
+    },
+  ],
+  cekimler: [
+    { id: 'C01', t: [0, 6], ozne: 'mira', boy: 'tam', aci: { yatay: 20, dikey: 6 }, dunyaAcisi: true, hareket: 'takip', lens: 32, acilis: 0.8 },
+    { id: 'C02', t: [6, 12], ozne: 'mira', boy: 'genis', aci: { yatay: -15, dikey: 10 }, dunyaAcisi: true, hareket: 'kaydir-sag', miktar: 0.6, lens: 35, kapanis: 1 },
+  ],
+  olcutler: [
+    { id: 'S01-K08-1', t: 3, olcut: 'Kız kıyıda yürüyor; arkada göl ve dağlar.' },
+    { id: 'S02-K08-1', t: 9, olcut: 'Kız durmuş göle bakıyor; kamera kayıyor, dağlar derin görünüyor.' },
+  ],
+});
+</script>
+</body>
+</html>
