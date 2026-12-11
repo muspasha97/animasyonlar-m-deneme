@@ -47,7 +47,7 @@ export function kameraPlani(cekimler, { ozneBul, sure, enBoy = 16 / 9, lens = 40
     c.hareket = c.hareket || 'sabit';
     if (c.hareket && !HAREKETLER.includes(c.hareket)) hata(`çekim ${c.id}: bilinmeyen hareket "${c.hareket}". Seçenekler: ${HAREKETLER.join(', ')}`);
     if (c.boy && !BOYLAR[c.boy]) hata(`çekim ${c.id}: bilinmeyen boy "${c.boy}". Seçenekler: ${Object.keys(BOYLAR).join(', ')}`);
-    const aci = typeof c.aci === 'string' ? (ACILAR[c.aci] || hata(`çekim ${c.id}: bilinmeyen açı "${c.aci}". Seçenekler: ${Object.keys(ACILAR).join(', ')}`)) : { ...ACILAR['uc-ceyrek'], ...(c.aci || {}) };
+    const aci = typeof c.aci === 'string' ? ({ ...(ACILAR[c.aci] || hata(`çekim ${c.id}: bilinmeyen açı "${c.aci}". Seçenekler: ${Object.keys(ACILAR).join(', ')}`)) }) : { ...ACILAR['uc-ceyrek'], ...(c.aci || {}) };
     c._aci = aci;
     c._egri = egri(c.egri || (c.hareket === 'takip' ? 'dogrusal' : 'sinus'));
     c._miktar = c.miktar ?? 0.25;
@@ -169,7 +169,7 @@ export function kameraPlani(cekimler, { ozneBul, sure, enBoy = 16 / 9, lens = 40
         uyarilar.push(`${a.id}→${b.id}: aynı boy ve açıyla kesme (atlama kesmesi); boyu ya da açıyı değiştir`);
     }
   }
-  kamera.cekimler = C.map(c => ({ id: c.id, t0: c.t0, t1: c.t1, gecis: c.gecis || 'kesme', ozne: typeof c.ozne === 'string' ? c.ozne : null, boy: c.boy || null, hareket: c.hareket || 'sabit', durak: !!c.durak }));
+  kamera.cekimler = C.map(c => ({ id: c.id, t0: c.t0, t1: c.t1, gecis: c.gecis || 'kesme', ozne: typeof c.ozne === 'string' ? c.ozne : null, boy: c.boy || null, hareket: c.hareket || 'sabit', durak: !!c.durak, _aci: c._aci }));   // _aci: iç nesnenin kendisi (kamera engeli açıyı ayarlar)
   kamera.uyarilar = uyarilar;
   return kamera;
 }
