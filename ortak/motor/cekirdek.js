@@ -84,6 +84,16 @@ export function cekirdekKur({ tuval, w, h, ayar, sahne, kamera }) {
   composer.setPixelRatio(1);
   composer.setSize(w, h);
   composer.addPass(new RenderPass(sahne, kamera));
+  // temizleme: yazılım GPU'sunda (SwiftShader) çok parlak/düşük pürüzlü yüzeyler tek pikselde NaN/Inf üretebilir;
+  // bloom ve bulanıklık o pikseli ekranın yarısını kaplayan beyaz bir lekeye yayar (E23). Son işlemlerden önce sınırla.
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+      void main(){ vec4 c = texture2D(tDiffuse, vUv);
+        if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
+        gl_FragColor = vec4(clamp(c.rgb, 0.0, 64.0), clamp(c.a, 0.0, 1.0)); }`,
+  }));
   let bokeh = null, bloom = null;
   if (ayar.alanDerinligi > 0) {
     bokeh = new BokehPass(sahne, kamera, { focus: 5, aperture: 0.0002, maxblur: 0.006 });

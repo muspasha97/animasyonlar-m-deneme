@@ -41,10 +41,10 @@ function huzme(renk, yukseklik, yaricap, guc) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     uniforms: { renk: { value: new THREE.Color(renk) }, guc: { value: guc }, H: { value: yukseklik } },
-    vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; uniform float H;
-      void main(){ vY = -position.y / H; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 renk; uniform float guc; varying float vY; varying vec3 vN; varying vec3 vV;
-      void main(){ float kenar = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = guc * pow(1.0 - clamp(vY, 0.0, 1.0), 2.2) * kenar * smoothstep(0.0, 0.18, vY);
+    vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; varying float vD; uniform float H;
+      void main(){ vY = -position.y / H; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 renk; uniform float guc; varying float vY; varying vec3 vN; varying vec3 vV; varying float vD;
+      void main(){ float kenar = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = guc * pow(1.0 - clamp(vY, 0.0, 1.0), 2.2) * kenar * smoothstep(0.0, 0.18, vY) * smoothstep(0.4, 1.8, vD);   // kamera koni yüzeyine yaklaşınca yüzey kadrajı doldurmasın
         gl_FragColor = vec4(renk * a, 1.0); }`,
   });
   const m = new THREE.Mesh(geo, mat); m.userData.konturYok = true; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 5;
