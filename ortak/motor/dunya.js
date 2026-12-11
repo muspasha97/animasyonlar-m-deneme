@@ -296,6 +296,8 @@ function noktaBulutu(sahne, { N, K, boyut, renk, hiz, salinim, ruzgar, tohum, is
   geo.setAttribute('position', new THREE.BufferAttribute(poz, 3));
   const rc = new THREE.Color(renk).multiplyScalar(1 + isik);
   const mat = new THREE.PointsMaterial({ size: boyut, map: tex, color: rc, transparent: true, depthWrite: false, sizeAttenuation: true, blending: isik ? THREE.AdditiveBlending : THREE.NormalBlending });
+  // kameranın dibinden geçen parçacık ekranı kaplayan bir lekeye dönüşmesin (E23): 2,2 m'den yakında küçülerek kaybolur
+  mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize *= smoothstep(0.8, 2.2, -mvPosition.z);\n#include <logdepthbuf_vertex>'); };
   const nok = new THREE.Points(geo, mat); nok.frustumCulled = false; nok.userData.konturYok = true;
   sahne.add(nok);
   const r = mulberry(tohum), B = Array.from({ length: N }, () => [r() * K[0], r() * K[1], r() * K[2], r() * 6.28, 0.6 + r() * 0.8]);
