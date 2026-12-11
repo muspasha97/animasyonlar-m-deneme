@@ -4,3 +4,7 @@ name = "film-kopru"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
+
+# Workers AI (ücretsiz günlük kota): /gorsel uç noktası FLUX schnell ile arka plan görseli üretir
+[ai]
+binding = "AI"

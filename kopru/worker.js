@@ -3,6 +3,8 @@
 //  POST /telegram  : Telegram webhook (gizli başlıkla korunur)
 //  GET  /yapistir  : Telegram içinde açılan yapıştırma sayfası (Mini App)
 //  POST /yukle     : yapıştırma sayfasının gönderimi (Telegram initData imzası doğrulanır)
+//  POST /gorsel    : Actions için ücretsiz görsel üretimi (Workers AI, FLUX schnell; günlük ücretsiz kota).
+//                    Anahtar: sha256('film-gorsel:' + TELEGRAM_TOKEN)[:48] (Actions aynısını hesaplar; yeni sır yok)
 //
 // Sırlar (kopru.yml aktarır): TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, GH_TOKEN, WEBHOOK_SECRET
 // Değişkenler (wrangler.toml / kopru.yml): GH_REPO ("sahip/repo")
@@ -22,6 +24,7 @@ export default {
       if (req.method === 'GET' && url.pathname === '/yapistir')
         return new Response(SAYFA, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, max-age=0' } });
       if (req.method === 'POST' && url.pathname === '/yukle') return await yukle(req, env);
+      if (req.method === 'POST' && url.pathname === '/gorsel') return await gorsel(req, env);
       if (url.pathname === '/') return new Response('film köprüsü çalışıyor');
       return new Response('yok', { status: 404 });
     } catch (e) {
@@ -293,6 +296,26 @@ async function calistir(env, film, islem, konsept) {
 
 async function yonet(env, { istek = '', mod = '', foto = '', duzelt = '' }) {
   return gh(env, '/actions/workflows/yonet.yml/dispatches', 'POST', { ref: 'main', inputs: { istek, mod, foto, duzelt } });
+}
+
+async function sha256hex(metin) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(metin));
+  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function gorsel(req, env) {
+  const beklenen = (await sha256hex('film-gorsel:' + env.TELEGRAM_TOKEN)).slice(0, 48);
+  if (req.headers.get('x-gorsel-anahtar') !== beklenen) return new Response('yetkisiz', { status: 401 });
+  if (!env.AI) return Response.json({ hata: 'AI bağlantısı yok (wrangler.toml [ai])' }, { status: 501 });
+  const g = await req.json().catch(() => ({}));
+  const girdi = { prompt: String(g.prompt || '').slice(0, 2000), steps: Math.max(1, Math.min(8, Number(g.adim) || 6)) };
+  if (Number.isInteger(g.tohum)) girdi.seed = g.tohum;
+  try {
+    const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', girdi);
+    return Response.json({ image: r.image });
+  } catch (e) {
+    return Response.json({ hata: String(e && e.message || e).slice(0, 300) }, { status: 502 });
+  }
 }
 
 async function durum(env) {

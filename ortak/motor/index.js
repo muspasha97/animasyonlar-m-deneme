@@ -81,6 +81,12 @@ async function kur(S) {
   b.konumBul = ad => { const v = varlik[ad]; if (!v) return null; const p = new THREE.Vector3(); v.grup.getWorldPosition(p); return [p.x, p.y + (v.r.boy ? v.r.boy * 0.9 : 0.3), p.z]; };
 
   // ---------- 6. Nesneler ----------
+  // fon (yapay zekâ görseli ya da fotoğraf) resimleri önceden yüklenir: nesne kurucuları eşzamanlıdır
+  const resimYukle = src => new Promise((ok, hayir) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => hayir(new Error(`[motor] resim yüklenemedi: "${src}" (film klasöründe mi? yol göreli olmalı)`)); im.src = src; });
+  for (const o of S.nesneler || []) if (o.tur === 'fon') {
+    o._resim = await resimYukle(o.resim || hata(`fon "${o.ad}": resim gerekli (ör. 'fon-arka.jpg')`));
+    if (o.derinlik) o._derinlik = await resimYukle(o.derinlik);
+  }
   for (const o of S.nesneler || []) {
     if (!o.ad) hata(`nesne (${o.tur}): ad gerekli`);
     if (varlik[o.ad]) hata(`"${o.ad}" adı iki kez kullanılmış`);

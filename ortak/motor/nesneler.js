@@ -3,7 +3,7 @@
 // lamba başı, ampul, ışık ve ışık konisi aynı noktadadır (ışık kaynağı ile ışık havuzu asla ayrışmaz).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mulberry, rad, clamp, lerp, anahtarlar, fbm, hata } from './temel.js';
+import { mulberry, rad, clamp, lerp, anahtarlar, fbm, hata, gurultu2 } from './temel.js';
 
 const G = () => new THREE.Group();
 const mesh = (geo, mat, golge = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = golge; m.receiveShadow = true; return m; };
@@ -384,12 +384,46 @@ export const NESNELER = {
     for (const x of [-0.55, 0.55]) { const f = mesh(new THREE.SphereGeometry(0.09, 10, 8), M('#fff6dc', 'isik', { guc: o.farlar ? 3 : 0.2 }), false); f.position.set(x, 0.68, 1.95); g.add(f); }
     return { grup: g, tekerler, tekerYaricap: 0.33 };
   },
+  // dağ silsilesi: sırt gürültüsüyle yükseklik alanı (tek koni değil); tepeler karlı, etek yeşil/kahve
   dag(o, b) {
-    const s = o.boy || 30, geo = boz(new THREE.ConeGeometry(s * 0.9, s, 12, 6), 0.12, o.tohum || 8), p = geo.attributes.position, renk = [], c1 = new THREE.Color(o.renk || '#5d6b78'), c2 = new THREE.Color('#f2f5f8'), c = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { const y = (p.getY(i) + s / 2) / s; c.copy(c1).lerp(c2, o.kar === false ? 0 : clamp((y - 0.68) * 6)); renk.push(c.r, c.g, c.b); }
+    const s = o.boy || 30, W = s * (o.genislik || 3.2), D = s * 1.5, td = (o.tohum || 8) * 13.37;
+    const geo = new THREE.PlaneGeometry(W, D, 96, 40).rotateX(-Math.PI / 2), p = geo.attributes.position;
+    const kaya = new THREE.Color(o.renk || '#5d6b78'), etek = new THREE.Color(o.etekRenk || '#4c5a3a'), kar = new THREE.Color('#eef2f6'), c = new THREE.Color(), renk = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), u = x / (W / 2), v = z / (D / 2);
+      const kenar = clamp(1 - Math.hypot(u * 0.95, v * 1.25));
+      let sirt = 0, gen = 1, fr = 1.2 / s;
+      for (let k = 0; k < 4; k++) { sirt += gen * (1 - Math.abs(gurultu2(x * fr + td, z * fr - td, k + 3))); gen *= 0.5; fr *= 2.1; }
+      const h = s * Math.pow(kenar, 1.3) * (0.25 + 0.75 * Math.pow(sirt / 1.875, 2.2));
+      p.setY(i, h);
+      const y = h / s, egim = 0;
+      c.copy(etek).lerp(kaya, clamp((y - 0.12) * 4 + egim));
+      if (o.kar !== false) c.lerp(kar, clamp((y - 0.55) * 7));
+      renk.push(c.r, c.g, c.b);
+    }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(renk, 3));
+    geo.computeVertexNormals();
     const mat = b.M('#ffffff', 'tas', { koseli: true }).clone(); mat.vertexColors = true;
-    const m = mesh(geo, mat, false); m.position.y = s / 2 - 1; const g = G(); g.add(m); return { grup: g };
+    const m = mesh(geo, mat, false); m.position.y = -0.5; m.receiveShadow = false; m.userData.konturYok = true;
+    const g = G(); g.add(m); return { grup: g };
+  },
+  // fon: yapay zekâ görseli ya da fotoğraf → 2.5B kabartmalı arka plan. Derinlik haritası (beyaz = yakın) düzlemi kameraya
+  // doğru kabartır; kamera hareket edince paralaks oluşur. Ön plandaki 3B nesneler, ışık ve hava fonun önünde oynar.
+  fon(o, b) {
+    const im = o._resim, asp = im.width / im.height, H = o.yukseklik || 18, W = H * asp, kab = o.kabartma ?? H * 0.45;
+    const sx = 200, sy = Math.max(2, Math.round(200 / asp));
+    const geo = new THREE.PlaneGeometry(W, H, sx, sy);
+    if (o._derinlik) {
+      const cv = document.createElement('canvas'); cv.width = sx + 1; cv.height = sy + 1;
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(o._derinlik, 0, 0, sx + 1, sy + 1);
+      const px = cx.getImageData(0, 0, sx + 1, sy + 1).data, p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setZ(i, Math.pow(px[i * 4] / 255, o.egri ?? 1.6) * kab);   // PlaneGeometry köşe sırası = satır satır, üstten
+      geo.computeVertexNormals();
+    }
+    const tex = new THREE.Texture(im); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, fog: !!o.sis, color: new THREE.Color(1, 1, 1).multiplyScalar(o.parlaklik ?? 1) });
+    const m = new THREE.Mesh(geo, mat); m.position.y = H / 2 + (o.taban ?? -0.5); m.castShadow = false; m.receiveShadow = false; m.userData.konturYok = true;
+    const g = G(); g.add(m); return { grup: g, asili: true };
   },
   bulut(o, b) {
     const g = G(), r = mulberry(o.tohum || 6), s = o.boy || 3, mat = b.M(o.renk || '#ffffff', 'kumas');

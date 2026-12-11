@@ -223,7 +223,8 @@ Ortak alanlar şunlardır:
 | `balon` | `boy` 0,3 · `renk` | `anahtar` ile uçar |
 | `kagit-tekne` | `boy` 0,3 · `renk` | `yuzer` ile akıntıda |
 | `araba` | `renk` · `farlar` | `yol` hareketiyle; tekerler mesafeyle döner |
-| `dag` | `boy` 30 · `kar` | Uzak arka plan |
+| `dag` | `boy` 30 (yükseklik) · `genislik` 3,2 (boyun katı) · `kar` · `renk` · `etekRenk` | Uzak arka plan: sırtlı dağ silsilesi; 40–90 m geriye koy |
+| `fon` | `resim` (film klasöründe jpg/png, göreli yol) · `derinlik` (aynı boyda gri derinlik haritası, beyaz = yakın) · `istem` (İngilizce görsel tarifi: hat resmi FLUX ile üretir) · `tohum` · `yukseklik` 18 · `kabartma` (yüksekliğin 0,45'i) · `egri` 1,6 · `taban` −0,5 · `parlaklik` 1 · `sis` false | Yapay zekâ görseli ya da fotoğraftan 2.5B arka plan: derinlik haritası düzlemi kameraya doğru kabartır, kamera hareket edince paralaks oluşur. 15–40 m geriye koy, kameraya bakacak biçimde (`yon` 0 → +z'ye bakar). Işıktan etkilenmez (resmin kendi ışığı); ön plana motorun 3B nesnelerini ve karakterlerini koy. Kamerayı fazla döndürme (yanından bakılınca düz olduğu anlaşılır): `kaydir`, `yaklas`, `yuksel`, küçük `yorunge` uygundur. `istem` verilir ve `resim` dosyası klasörde yoksa hat onu üretir, `derinlik` dosyasını da çıkarır (ör. `resim: 'fon-arka.jpg', derinlik: 'fon-arka-d.png'`) |
 | `bulut` | `boy` 3 | Çizgi filmde gökte nesne bulut |
 | `kutu` · `kure` · `silindir` | `olcu` / `yaricap` / `yukseklik` · `renk` · `malzeme` | İlkel şekiller (kaçış kapısı) |
 

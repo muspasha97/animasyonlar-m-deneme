@@ -110,7 +110,12 @@ if (!olumcul) {
       await kare(r3(DUR - t));
       await kare(0);
       const b = await kare(t);
-      if (!a.equals(b)) farkli.push(t);
+      if (!a.equals(b)) {
+        farkli.push(t);
+        // tanı için: iki farklı çizim ve hemen ardından üçüncüsü (kararlı mı?) kareler/ altına
+        const c = await kare(t);
+        for (const [ad, img] of [['a', a], ['b', b], ['c', c]]) fs.writeFileSync(path.join(OUT, 'kareler', `e08_${t.toFixed(2)}_${ad}.png`), img);
+      }
     }
     rapor.determinism = { ok: farkli.length === 0, zamanlar, farkli };
     if (farkli.length) E('E08', 'C5.1–C5.5', `Aynı an iki kez farklı çizildi: t = ${farkli.join(', ')} sn (rastgelelik, birikmiş durum ya da sıfırlanmayan tuval durumu)`);
