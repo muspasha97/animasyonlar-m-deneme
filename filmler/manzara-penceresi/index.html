@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Manzara Penceresi</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+const B = 60 / 66;
+const AKOR = ['D3', 'A3', 'F#4', 'A4', 'E5', 'A4', 'F#4', null];
+const MUZIK = [
+  { t: 4.0, inst: 'synth:pad', pitch: 'D3', dur: 6.5, vel: 0.34, pan: -0.15 },
+  { t: 10.5, inst: 'synth:pad', pitch: 'G3', dur: 6.5, vel: 0.34, pan: -0.15 },
+];
+for (let tur = 0; tur < 2; tur++) {
+  AKOR.forEach((p, i) => {
+    if (p) MUZIK.push({ t: 4.2 + (tur * 8 + i) * B, inst: 'synth:pluck', pitch: p, dur: B * 1.6, vel: 0.42, pan: 0.2 });
+  });
+}
+
+film({
+  id: 'manzara-penceresi', revizyon: 'r03', mod: 'sinematik', sure: 18, kadraj: '16:9',
+  isik: 'ic-aksam',
+  hava: { toz: 0.45, ruzgar: 0.25 },
+  su: { tur: 'gol', seviye: -4.9, konum: [0, -24], boyut: [90, 26], renk: '#243c4d' },
+  gorunum: {
+    golgeTon: [0, 0.01, 0.03],
+    isikTon: [0.03, 0.015, -0.005],
+    sinemaskop: 1,
+  },
+
+  sahneler: [
+    { id: 'S01', t: [0, 4.0], ad: 'Camdan manzara' },
+    { id: 'S02', t: [4.0, 8.2], ad: 'Kadraja giriş' },
+    { id: 'S03', t: [8.2, 13.4], ad: 'Yükselen bakış' },
+    { id: 'S04', t: [13.4, 18.0], ad: 'Akşam huzuru' },
+  ],
+
+  nesneler: [
+    {
+      ad: 'oda', tur: 'oda', en: 5.5, derinlik: 4.5, yukseklik: 2.8,
+      duvarRenk: '#cfc4b4', zeminTur: 'ahsap', zeminRenk: '#78543a',
+      pencere: { x: 0, genislik: 2.6, yukseklik: 1.55, alt: 0.9 },
+      perde: true, perdeRenk: '#dfd3be', tavan: true,
+    },
+    { ad: 'hali', tur: 'hali', konum: [0.0, 0, -0.4], en: 2.4, derinlik: 1.8, renk: '#5b4b43' },
+    { ad: 'kitaplik', tur: 'kitaplik', konum: [-2.35, 0, -1.2], yon: 90, en: 1.1, yukseklik: 1.9 },
+    { ad: 'sandalye', tur: 'sandalye', konum: [-1.45, 0, -1.55], yon: 145, renk: '#6a4b35' },
+    { ad: 'komodin', tur: 'komodin', konum: [1.85, 0, -1.7], renk: '#6e4e37' },
+    { ad: 'lamba', tur: 'masa-lambasi', ustunde: 'komodin', konum: [0, 0, 0], guc: 0.75, isikRenk: '#ffbf75', golge: false },
+    { ad: 'vadi', tur: 'kutu', konum: [0, -5.5, -38], olcu: [150, 1.0, 68], renk: '#2d4028', malzeme: 'cim' },
+    { ad: 'agac1', tur: 'agac', cesit: 'cam', konum: [-3.4, -5.0, -7.2], boy: 6.8, tohum: 4 },
+    { ad: 'agac2', tur: 'agac', cesit: 'yaprakli', konum: [3.2, -5.0, -8.2], boy: 6.4, tohum: 9 },
+    { ad: 'agac3', tur: 'agac', cesit: 'cam', konum: [-1.0, -5.0, -10.5], boy: 5.8, tohum: 12 },
+    { ad: 'agac4', tur: 'agac', cesit: 'cam', konum: [-7.0, -5.0, -14.0], boy: 7.4, tohum: 17 },
+    { ad: 'agac5', tur: 'agac', cesit: 'yaprakli', konum: [6.5, -5.0, -13.5], boy: 7.0, tohum: 21 },
+    { ad: 'agac6', tur: 'agac', cesit: 'cam', konum: [1.8, -5.0, -11.8], boy: 5.4, tohum: 25 },
+    { ad: 'ev1', tur: 'ev', konum: [-8.5, -5.0, -22.0], kat: 1, en: 5.5, renk: '#d2c2a8', catiRenk: '#6b3b30', tohum: 2 },
+    { ad: 'ev2', tur: 'ev', konum: [8.0, -5.0, -25.0], kat: 2, en: 6.0, renk: '#b8aa96', catiRenk: '#513731', tohum: 7 },
+    { ad: 'dag1', tur: 'dag', konum: [-18, -6.5, -48], boy: 22, genislik: 3.0, renk: '#4f5d6b', etekRenk: '#344736' },
+    { ad: 'dag2', tur: 'dag', konum: [16, -6.5, -58], boy: 28, genislik: 3.2, kar: true, renk: '#556475', etekRenk: '#36463b' },
+    { ad: 'dag3', tur: 'dag', konum: [-2, -6.5, -74], boy: 36, genislik: 3.4, kar: true, renk: '#627182', etekRenk: '#3e4e4a' },
+  ],
+
+  karakterler: [
+    {
+      ad: 'kerem', yas: 'yetiskin', ten: '#dfb594', gozRenk: '#2c1e16',
+      sac: { tur: 'kisa', renk: '#3b2a22' },
+      giysi: { tur: 'gunluk', ust: '#384658', alt: '#272b34', ayakkabi: '#35261e', kol: 'uzun' },
+      konum: [-2.1, 0, -0.3], yon: 115,
+      eylemler: [
+        { t: [0, 4.0], ad: 'dur' },
+        { t: [4.0, 7.6], ad: 'yuru', yol: [[-2.1, -0.3], [-0.7, -1.1], [0.55, -1.72]] },
+        { t: [7.6, 8.2], ad: 'don', yon: 165 },
+        { t: [8.2, 18.0], ad: 'dur', yon: 165 },
+      ],
+      ifade: [[0, 'notr'], [8.5, 'gulumse']],
+      bakis: [[0, null], [7.6, [0.0, 1.4, -10.0]]],
+    },
+  ],
+
+  cekimler: [
+    {
+      id: 'C01', t: [0, 4.0],
+      konum: [[-0.15, 1.45, 0.9], [-0.05, 1.45, 0.35]],
+      bak: [[0.0, 1.35, -3.5], [0.0, 1.35, -3.5]],
+      lens: 30, acilis: 0.8,
+    },
+    {
+      id: 'C02', t: [4.0, 8.2], ozne: 'kerem',
+      konum: [[0.0, 0.86, 0.2], [0.45, 0.86, -0.25]],
+      bak: [[-0.2, 0.86, -1.5], [0.55, 0.86, -1.72]],
+      lens: 55,
+    },
+    {
+      id: 'C03', t: [8.2, 13.4], ozne: 'kerem',
+      konum: [[0.45, 0.86, -0.25], [0.25, 1.54, -0.15]],
+      bak: [[0.55, 0.88, -1.72], [0.15, 1.44, -2.5]],
+      lens: 35,
+    },
+    {
+      id: 'C04', t: [13.4, 18.0], ozne: 'kerem',
+      konum: [[1.35, 1.50, -0.35], [1.55, 1.54, -0.50]],
+      bak: [[0.25, 1.35, -2.3], [0.15, 1.35, -2.5]],
+      lens: 32, kapanis: 1.4,
+    },
+  ],
+
+  olcutler: [
+    { id: 'S01-K08-1', t: 2.0, olcut: 'Pencere odanın içinden görünür; dışarıdaki göl, orman ve dağ manzarası seçilir, karakter henüz kadrajda değildir.' },
+    { id: 'S02-K08-1', t: 6.2, olcut: 'Kamera el hizasında; Kerem arkadan yürüyerek kadraja girmiş, sağ elinde kahve fincanı görünür.' },
+    { id: 'S03-K08-1', t: 11.5, olcut: 'Kamera omuz hizasına yükselmiş; Kerem camın kenarında durmuş dışarıdaki manzaraya bakar.' },
+    { id: 'S04-K08-1', t: 15.5, olcut: 'Sağ-arka açıdan Kerem sağda elinde kahve fincanıyla, solda camdan vadi ve göl manzarası görünür.' },
+  ],
+
+  ses: { muzik: MUZIK },
+
+  kur(api) {
+    const { THREE, M } = api;
+    const g = new THREE.Group();
+    const seramik = M('#f2ece1', 'seramik');
+    const kupa = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.105, 16), seramik);
+    kupa.position.y = 0.052;
+    kupa.castShadow = true;
+    g.add(kupa);
+    const kahve = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.01, 14), M('#2b170e', 'su'));
+    kahve.position.y = 0.095;
+    g.add(kahve);
+    const kulp = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 16, Math.PI), seramik);
+    kulp.rotation.z = -Math.PI / 2;
+    kulp.position.set(0.046, 0.052, 0);
+    g.add(kulp);
+    g.position.set(-2.2, 0.86, -0.3);
+    api.ekle('fincan', g);
+  },
+
+  her(t, api) {
+    const k = api.varlik.kerem?.grup;
+    const f = api.varlik.fincan?.grup;
+    if (!k || !f) return;
+    const a = k.rotation.y;
+    const salinim = (t >= 4.0 && t <= 7.6) ? Math.sin(t * 7.2) * 0.018 : 0;
+    const lx = -0.25;
+    const ly = 0.86 + Math.abs(salinim) * 0.4;
+    const lz = 0.16 + salinim;
+    f.position.set(
+      k.position.x + lx * Math.cos(a) + lz * Math.sin(a),
+      k.position.y + ly,
+      k.position.z - lx * Math.sin(a) + lz * Math.cos(a),
+    );
+    f.rotation.y = a;
+  },
+});
+</script>
+</body>
+</html>
