@@ -396,6 +396,18 @@ async function kur(S) {
   // ışık açma/kapama anları: görüntü bir karede değişir ama bu fiziksel olarak doğrudur (hat bunu kesme saymaz)
   const isikDegisim = [];
   for (const o of S.nesneler || []) if (Array.isArray(o.yanik)) for (const [t] of o.yanik) if (t > 0.01) isikDegisim.push(t, t + 0.35);
+  // tanı: kameranın görüş alanına 9×5 ışın; en yakın çarpmalar (nesne adı, mesh adı/türü, mesafe)
+  window.__TANI_YAKIN = () => {
+    const ray = new THREE.Raycaster(), sonuc = [];
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) {
+      ray.setFromCamera(new THREE.Vector2(-0.95 + i * 0.2375, -0.9 + j * 0.45), kamera);
+      const h = ray.intersectObjects(sahne.children, true).find(x => x.object.visible && x.object !== gok);
+      if (!h) continue;
+      let ust = h.object; while (ust.parent && ust.parent !== sahne) ust = ust.parent;
+      sonuc.push({ d: +h.distance.toFixed(2), ad: ust.name || '?', mesh: h.object.name || h.object.type, mat: h.object.material && h.object.material.type, ekran: [i, j] });
+    }
+    return sonuc.sort((x, y) => x.d - y.d).slice(0, 8);
+  };
   window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length, karanlik, isikDegisim };
   // ısıtma: gölge/malzeme türevleri ilk çizimde tembelce yaratılır (three.js içinde Math.random); hepsini kurulumda üret
   const anlar = new Set([0, ...C.map(c => c.t0 + 0.01), ...[0.2, 0.4, 0.6, 0.8, 1].map(k => S.sure * k)]);

@@ -105,6 +105,7 @@ if (process.env.TANI) {
       await ciz(r3(Math.max(0, t - 1 / 12))); await ciz(t);
       await page.screenshot({ path: path.join(OUT, 'kareler', `tani_${t.toFixed(2)}_${tur || 'tam'}.jpg`), type: 'jpeg', quality: 85 });
     }
+    (rapor.tani ||= []).push({ t, an: await page.evaluate(() => window.__MOTOR_AN), yakin: await page.evaluate(() => window.__TANI_YAKIN ? window.__TANI_YAKIN() : null) });
   }
   await page.evaluate(() => { window.__TANI_GIZLE = []; });
 }
