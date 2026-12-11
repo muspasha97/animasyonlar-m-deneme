@@ -1,0 +1,46 @@
+name: blender-deneme
+
+# Deney: Blender (Cycles / EEVEE) ile Poly Haven varlıklı oda; kare süresi ve görüntü. Elle çalıştırılır.
+on:
+  workflow_dispatch:
+    inputs:
+      ornek:
+        description: "Cycles örnek sayısı"
+        required: false
+        default: "96"
+
+permissions:
+  contents: read
+
+jobs:
+  deneme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BLENDER_URL: https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/blender
+            ~/.cache/polyhaven
+          key: blender-4.2.3-ph-v1
+      - name: Blender kur
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            mkdir -p ~/blender && curl -fsSL "$BLENDER_URL" | tar -xJ --strip-components=1 -C ~/blender
+          fi
+          sudo apt-get install -y -q xvfb libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null || true
+          ~/blender/blender --version | head -1
+          nproc
+      - name: Cycles
+        run: ~/blender/blender -b -P scripts/blender_deneme.py -- cikti cycles "${{ inputs.ornek }}" 2>&1 | grep -vE "^Fra:|Sample" | tail -30
+      - name: EEVEE
+        continue-on-error: true
+        run: xvfb-run -a -s "-screen 0 1280x720x24" ~/blender/blender -b -P scripts/blender_deneme.py -- cikti eevee 2>&1 | grep -vE "^Fra:" | tail -30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-deneme
+          path: cikti/
