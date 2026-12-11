@@ -401,12 +401,12 @@ async function kur(S) {
     const ray = new THREE.Raycaster(), sonuc = [];
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) {
       ray.setFromCamera(new THREE.Vector2(-0.95 + i * 0.2375, -0.9 + j * 0.45), kamera);
-      const h = ray.intersectObjects(sahne.children, true).find(x => x.object.visible && x.object !== gok);
+      const h = ray.intersectObjects(sahne.children, true).find(x => x.object.visible && x.object !== gok && x.object.isMesh && !(x.object.material && x.object.material.transparent));
       if (!h) continue;
       let ust = h.object; while (ust.parent && ust.parent !== sahne) ust = ust.parent;
       sonuc.push({ d: +h.distance.toFixed(2), ad: ust.name || '?', mesh: h.object.name || h.object.type, mat: h.object.material && h.object.material.type, ekran: [i, j] });
     }
-    return sonuc.sort((x, y) => x.d - y.d).slice(0, 8);
+    return sonuc.sort((x, y) => x.d - y.d);
   };
   window.MOTOR = { surum: MOTOR_SURUM, mod: S.mod, uyarilar, nesneler: Object.keys(varlik), lamba: b.lambalar.length, karanlik, isikDegisim };
   // ısıtma: gölge/malzeme türevleri ilk çizimde tembelce yaratılır (three.js içinde Math.random); hepsini kurulumda üret
