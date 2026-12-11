@@ -97,6 +97,18 @@ for (const s of anlar) {
 }
 rapor.timing = { ort_ms: Math.round(toplam / Math.max(1, n)), kare: n, w: tw, h: th };
 
+// 5b) Tanı (TANI="13.92,14.0"): her anda önceki kare + o kare; sonra tür tür gizleyerek (kareler/tani_<t>_<tür>.jpg)
+if (process.env.TANI) {
+  for (const t of process.env.TANI.split(',').map(Number).filter(x => x >= 0)) {
+    for (const tur of ['', 'huzme', 'parilti', 'ampul', 'nokta', 'cizgi']) {
+      await page.evaluate(g => { window.__TANI_GIZLE = g; }, tur ? [tur] : []);
+      await ciz(r3(Math.max(0, t - 1 / 12))); await ciz(t);
+      await page.screenshot({ path: path.join(OUT, 'kareler', `tani_${t.toFixed(2)}_${tur || 'tam'}.jpg`), type: 'jpeg', quality: 85 });
+    }
+  }
+  await page.evaluate(() => { window.__TANI_GIZLE = []; });
+}
+
 // 6) Determinizm: aynı t, araya başka bir t girdikten sonra tekrar çizilir → piksel piksel aynı olmalı.
 //    Önceki hatalar (ör. E20) bu denetimi ENGELLEMEZ: tüm sorunlar tek turda raporlanır. Yalnızca render
 //    çöktüyse (E02) ya da WebGL kaybolduysa (E13) atlanır.

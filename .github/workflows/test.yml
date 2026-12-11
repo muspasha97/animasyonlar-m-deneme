@@ -14,6 +14,10 @@ on:
         description: "Boşluklu liste (ör. 'ornekler/gece-tekne filmler/ilk-deneme'); boş = hepsi"
         required: false
         default: ""
+      tani:
+        description: "Tanı anları, virgüllü (ör. '13.92,14.0'): kontrol bu anları tür tür gizleyerek çeker"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -49,6 +53,7 @@ jobs:
     env:
       ISLEM: prova
       LEMO_ANGLE: swiftshader
+      TANI: ${{ github.event.inputs.tani }}
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}   # yalnız fon görseli anahtarı için (gorsel.py)
       PYTHONUNBUFFERED: "1"
     steps:

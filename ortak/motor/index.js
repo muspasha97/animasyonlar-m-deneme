@@ -369,7 +369,18 @@ async function kur(S) {
     ortamRenk.copy(L.r.hemiUst).multiplyScalar(0.18 + L.hemiGuc * 0.35);
     havaS.guncelle(t, camP, ortamRenk);
     if (typeof S.her === 'function') S.her(t, api);
+    // tanı (yalnız hat kullanır): window.__TANI_GIZLE = ['huzme','parilti','ampul','nokta','cizgi'] → bu karede gizle
+    const taniGizli = [];
+    if (window.__TANI_GIZLE && window.__TANI_GIZLE.length) {
+      const G = new Set(window.__TANI_GIZLE);
+      sahne.traverse(o => {
+        if (!o.visible) return;
+        const tur = o.isPoints ? 'nokta' : o.isLine ? 'cizgi' : o.isSprite ? 'parilti' : (o.isMesh && o.material && o.material.isShaderMaterial && o.material.blending === THREE.AdditiveBlending) ? 'huzme' : (o.isMesh && o.material && o.material.userData && o.material.userData.tur === 'isik') ? 'ampul' : null;
+        if (tur && G.has(tur)) { o.visible = false; taniGizli.push(o); }
+      });
+    }
     cek.ciz({ t, odak: k.odak, karartma: k.karartma, karartmaRenk: k.karartmaRenk, alanDerinligi: k.cekim.odak === 'yok' ? 0 : (k.cekim.alanDerinligi ?? ayar.alanDerinligi) });
+    for (const o of taniGizli) o.visible = true;
     yazilariCiz(t);
     const yv = v => v.toArray().map(x => +x.toFixed(2));
     const oz = k.cekim.ozne && varlik[k.cekim.ozne];
