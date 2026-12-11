@@ -4,6 +4,27 @@ Her oturumda yapılan geliştirmeler; en yenisi en üstte. Durum işaretleri: �
 
 ---
 
+## 2026-12-10 / 12 — Film motoru, bulut yönetmeni, görselden animasyon
+
+**Büyük değişiklik:** Filmler artık hazır bir film motoruyla (`ortak/motor/`) yapılıyor; yapay zekâ yalnızca "ne olacak"ı yazıyor (sahne, nesneler, karakterler, çekimler). Işık, gölge, fizik, kamera ve ses motorda.
+
+| Ne | Durum |
+|---|---|
+| Film motoru: ışık hazırları, gök, su (yansıma, yağmur halkası), hava, lamba (ışık + koni + havuz tek noktada), karakter (yürüme, oturma, yatağa oturup uzanma, bakış, ifade), kamera planı | ✅ 4 örnek filmde |
+| Bulut yönetmeni: fikir → Gemini (ücretsiz) senaryo + kod yazar → hat dener → hata ya da kare sayfası geri gider → en çok 3 düzeltme → prova | ✅ sonbahar-parki |
+| Aynı karenin her seferinde farklı çizilmesi (alan derinliği efekti yaprakları rastgele boyutta çiziyordu) | ✅ düzeldi |
+| Kamera bir engele takılınca özneye yapışıp karakterin içine giriyordu; artık önce açık bir açı arıyor | ✅ |
+| Videoda ara ara ekranı kaplayan beyaz leke (tek bozuk pikselin parlamayla yayılması) | ✅ düzeldi |
+| Kamera ışık konisinin içine girince koni ekranı dolduruyordu | ✅ |
+| Saç alnı ve kaşları örtüyordu | ✅ |
+| Arka plan dağı tek koniydi → sırtlı sıradağ | ✅ |
+| Ağır sahnede render takılırsa daha az paralel sayfayla kendiliğinden yeniden dener | ✅ |
+| **Görselden animasyon:** resim + derinlik haritası (Depth Anything) → sahneyi saran 2.5B panorama; önünde motorun karakterleri ve nesneleri | ✅ geçici resimle |
+| Resmi yapay zekânın üretmesi (Cloudflare FLUX, ücretsiz kota) | ⏳ köprü yayınlanınca |
+| Telegram: düz mesajla fikir + görünüm düğmeleri, fotoğrafla tarz, `/duzelt` | ⏳ köprü yayınlanınca |
+
+---
+
 ## 2026-12-01 (akşam) — İlk gerçek film ve kurallar sürüm 3
 
 ### 1. Telegram köprüsü

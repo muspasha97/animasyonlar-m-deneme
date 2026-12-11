@@ -93,6 +93,9 @@ Kullanıcı kaliteden memnun değildi ("hiç istediğim kalitede ve mantıkta ge
 5. Saç çizgisi alnın üstüne alındı (kaşları örtmüyor); dağ sırtlı yükseklik alanı; altın saat sisi hafif.
 6. **Faz C (görsel → animasyon):** motor `fon` nesnesi (resim + derinlik haritası → kabartmalı düzlem, paralaks), `scripts/gorsel.py` (`uret` = köprü `/gorsel` → Workers AI FLUX schnell, `derinlik` = Depth Anything V2 Small ONNX CPU, `film` = index.html'deki `fon` nesneleri), `uret.sh` filmde `fon` varsa önce bunu çalıştırır (`gorsel.log`). Köprüde `/gorsel` + wrangler `[ai]` hazır ama YAYINLANMADI. Demo film taslağı `docs/taslak/fon-deneme/`: yayından sonra `filmler/fon-deneme/` olarak eklenecek.
 
+7. **Sonraki düzeltmeler (2026-12-12):** son işlemlerden önce NaN/Inf temizleme geçişi (`cekirdek.js`; E23 beyaz leke kökü: tek bozuk pikselin bloom ile yayılması), ışık konisi kameraya yakınken söner, render başarısızsa 2 sayfayla yeniden (`uret.sh`), `fon` silindir panorama (ayna genişletme), yönetmen talimatı Y4 hikâye denetimi + Y7 fon. Tanı aracı: `test.yml` `tani` girişi (`kareler/tani_<t>_<tür>.jpg`, `kontrol.json` `tani[]`: kamera ve en yakın opak nesneler). Son test: 4 film + fon-deneme temiz (yalnız E24 uyarıları: gece-tekne 10,75, parkta-top 6,5).
+8. **Köprü yayını otomatik izin sisteminde engellendi:** kullanıcı Actions › kopru › Run workflow ile yayınlayacak. Sonra: Telegram'dan fikir dene; bir filmde `fon` ile FLUX'u doğrula (`gorsel.log`).
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
