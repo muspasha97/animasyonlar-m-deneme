@@ -31,14 +31,17 @@ jobs:
           if [ ! -x ~/blender/blender ]; then
             mkdir -p ~/blender && curl -fsSL "$BLENDER_URL" | tar -xJ --strip-components=1 -C ~/blender
           fi
-          sudo apt-get install -y -q xvfb libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null || true
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q xvfb libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 >/dev/null
           ~/blender/blender --version | head -1
           nproc
       - name: Cycles
         run: ~/blender/blender -b -P scripts/blender_deneme.py -- cikti cycles "${{ inputs.ornek }}" 2>&1 | grep -vE "^Fra:|Sample" | tail -30
+      - name: Cycles 32 örnek
+        run: ~/blender/blender -b -P scripts/blender_deneme.py -- cikti/c32 cycles 32 2>&1 | grep -vE "^Fra:|Sample" | tail -5
       - name: EEVEE
         continue-on-error: true
-        run: xvfb-run -a -s "-screen 0 1280x720x24" ~/blender/blender -b -P scripts/blender_deneme.py -- cikti eevee 2>&1 | grep -vE "^Fra:" | tail -30
+        run: xvfb-run -a -s "-screen 0 1280x720x24" ~/blender/blender -b -P scripts/blender_deneme.py -- cikti/eevee eevee 2>&1 | grep -vE "^Fra:" | tail -30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
