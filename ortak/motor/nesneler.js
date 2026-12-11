@@ -410,18 +410,31 @@ export const NESNELER = {
   // fon: yapay zekâ görseli ya da fotoğraf → 2.5B kabartmalı arka plan. Derinlik haritası (beyaz = yakın) düzlemi kameraya
   // doğru kabartır; kamera hareket edince paralaks oluşur. Ön plandaki 3B nesneler, ışık ve hava fonun önünde oynar.
   fon(o, b) {
+    // Sahneyi saran silindir yüzeyi (panorama): yarıçap = fonun sahne merkezine uzaklığı. Resim kenarlarda ayna yansımasıyla
+    // üç kat genişletilir → kamera yana kaysa da dönse de fonun kenarı görünmez. Derinlik silindirin içine doğru kabartır.
     const im = o._resim, asp = im.width / im.height, H = o.yukseklik || 18, W = H * asp, kab = o.kabartma ?? H * 0.45;
-    const sx = 200, sy = Math.max(2, Math.round(200 / asp));
-    const geo = new THREE.PlaneGeometry(W, H, sx, sy);
+    const R = o.yaricap ?? Math.max(8, Math.hypot(o.konum ? o.konum[0] : 0, o.konum ? o.konum[o.konum.length - 1] : 20));
+    const sx = 200, sy = Math.max(2, Math.round(200 / asp)), KAT = 3;
+    const geo = new THREE.PlaneGeometry(W * KAT, H, sx * KAT, sy);
+    let px = null;
     if (o._derinlik) {
       const cv = document.createElement('canvas'); cv.width = sx + 1; cv.height = sy + 1;
       const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(o._derinlik, 0, 0, sx + 1, sy + 1);
-      const px = cx.getImageData(0, 0, sx + 1, sy + 1).data, p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setZ(i, Math.pow(px[i * 4] / 255, o.egri ?? 1.6) * kab);   // PlaneGeometry köşe sırası = satır satır, üstten
-      geo.computeVertexNormals();
+      px = cx.getImageData(0, 0, sx + 1, sy + 1).data;
     }
-    const tex = new THREE.Texture(im); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, fog: !!o.sis, color: new THREE.Color(1, 1, 1).multiplyScalar(o.parlaklik ?? 1) });
+    const p = geo.attributes.position, uv = geo.attributes.uv, n = sx * KAT + 1;
+    for (let k = 0; k < p.count; k++) {
+      const sut = k % n, sat = Math.floor(k / n);   // PlaneGeometry: satır satır, üstten
+      const u = uv.getX(k) * KAT - (KAT - 1) / 2;   // -1…2
+      uv.setX(k, u);
+      const m = u < 0 ? -u : u > 1 ? 2 - u : u;      // ayna
+      const d = px ? Math.pow(px[(sat * (sx + 1) + Math.round(m * sx)) * 4] / 255, o.egri ?? 1.6) * kab : 0;
+      const th = p.getX(k) / R, r = R - d;
+      p.setX(k, r * Math.sin(th)); p.setZ(k, R - r * Math.cos(th));
+    }
+    geo.computeVertexNormals();
+    const tex = new THREE.Texture(im); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.MirroredRepeatWrapping; tex.anisotropy = 4; tex.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, fog: !!o.sis, side: THREE.DoubleSide, color: new THREE.Color(1, 1, 1).multiplyScalar(o.parlaklik ?? 1) });
     const m = new THREE.Mesh(geo, mat); m.position.y = H / 2 + (o.taban ?? -0.5); m.castShadow = false; m.receiveShadow = false; m.userData.konturYok = true;
     const g = G(); g.add(m); return { grup: g, asili: true };
   },
