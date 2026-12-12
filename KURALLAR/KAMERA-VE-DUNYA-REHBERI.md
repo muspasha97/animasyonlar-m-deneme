@@ -123,3 +123,9 @@ Mekân başına asgari donanım (Poly Haven seçkisinden kimlikle):
 - [ ] Duvar renkleri nötr gri/boz mu, görüntü soluk mu? (G9)
 - [ ] Çekim boyları ve açılar çeşitli mi, ilk çekim mekânı tanıtıyor mu? (G1)
 - [ ] Ana karakter arka plandan renk/değerle ayrışıyor mu? (G9)
+
+## G12. Hikâye kümeleri (dekor rastgele doldurulmaz)
+Kaynak fikir: `arjun988/blender-skills` set-dressing (MIT).
+- Dekoru küçük **kümeler** halinde kur: önce küçük bir olay seç ("yarım kalmış kahve", "yeni okunmuş kitap"), o olayı anlatan 3–7 nesneyi birlikte koy, 1–2 kullanılmışlık izi ekle ve dur.
+- Yoğunluk: ana eylem bölgesi az ama anlamlı nesne; orta plan destekleyen kümeler; arka plan seyrek ve okunur siluet.
+- Yürüme yolu ve kamera görüşü açık kalır. Her yüzeyi aynı yoğunlukta doldurma; kapı ve pencereyi sebepsiz kapatma.
