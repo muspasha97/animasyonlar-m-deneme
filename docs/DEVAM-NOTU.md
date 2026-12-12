@@ -96,6 +96,17 @@ Kullanıcı kaliteden memnun değildi ("hiç istediğim kalitede ve mantıkta ge
 7. **Sonraki düzeltmeler (2026-12-12):** son işlemlerden önce NaN/Inf temizleme geçişi (`cekirdek.js`; E23 beyaz leke kökü: tek bozuk pikselin bloom ile yayılması), ışık konisi kameraya yakınken söner, render başarısızsa 2 sayfayla yeniden (`uret.sh`), `fon` silindir panorama (ayna genişletme), yönetmen talimatı Y4 hikâye denetimi + Y7 fon. Tanı aracı: `test.yml` `tani` girişi (`kareler/tani_<t>_<tür>.jpg`, `kontrol.json` `tani[]`: kamera ve en yakın opak nesneler). Son test: 4 film + fon-deneme temiz (yalnız E24 uyarıları: gece-tekne 10,75, parkta-top 6,5).
 8. **Köprü yayını otomatik izin sisteminde engellendi:** kullanıcı Actions › kopru › Run workflow ile yayınlayacak. Sonra: Telegram'dan fikir dene; bir filmde `fon` ile FLUX'u doğrula (`gorsel.log`).
 
+## 3e. 2026-12-12 oturumu: gerçekçi yol (hazır varlık + iskeletli insan)
+
+Kullanıcı geri bildirimi: karakterler tuhaf, fincan elde değil, pencere kötü. Araştırma sonucu: ücretli araçlar ya GPU'lu video difüzyonu (bizde yok) ya da **hazır varlık kütüphanesi + sahne grafiği** kullanıyor. Biz ikincisini kurduk:
+1. **Quaternius CC0** (`ortak/varlik/insan/`, 16 MB, `varlik.yml` + `scripts/varlik_quaternius.py` itch.io'dan indirir; `source=view_game` akışı, 429'da bekler): erkek/kadın gövde, 6 saç + sakal, 2 kıyafet (köylü/gezgin, `Size` şekil anahtarı kaslı gövdeye uydurur), 85 animasyon klibi (aynı 65 kemikli iskelet). `katalog.json` klip süresi + RM dosyasından adım ilerlemesi.
+2. **`ortak/motor/insan.js`:** `model: 'erkek'|'kadin'` → klip tabanlı eylemler (§19.5 tablosu), yürüyüş fazı mesafeden, oturma/yatma kalça ölçümüyle, kol pozları ve bakış iskelet yönlendirmesiyle, içmede iki kemikli IK, kıyafet altı/taşan deri gizleme, ten/saç rengi. Klipler dinlenme farkıyla taşınır (q·manken⁻¹·gövde), konum izleri atılır.
+3. **Poly Haven CC0:** `tur:'model', kaynak:'polyhaven:<id>'`, `gok:{hdri}` (ortam ışığı + gerçek manzara arka planı), `oda` `zeminDoku/duvarDoku/tavanDoku`. `scripts/polyhaven.py` render öncesi indirir (`varlik` aşaması, önbellek `~/.cache/polyhaven`). Katalog `ortak/varlik/polyhaven.json`, yönetmen seçkisi `POLYHAVEN-SECKI.md` (`polyhaven_katalog.py`).
+4. Elde tutma: nesneye `tutan:{karakter,t,el}`; `al`/`ic` klipleri **sol** eli kullanır.
+5. Kılavuz §19 (M19.1–M19.7), yönetmen Y8 (insanlı filmlerde varsayılan gerçekçi yol), `rapor.py`/`yonetmen.py` `varlik` aşaması.
+6. Örnek `ornekler/dag-evi/` (16 sn): render 348 sn, hatasız. Gerçekçi sahnede SwiftShader karesi ~10 sn (tam boy) → `uret.sh` video.mjs ekran görüntüsü sınırını 180 sn'ye yamalar.
+7. **Blender deneyi** (`blender-deneme.yml`): aynı oda Cycles 32 örnek + OIDN kare 52 sn (96 örnek 115 sn), EEVEE (Mesa llvmpipe) 80–110 sn. Görüntü three.js'ten belirgin gerçekçi. 20 sn film ≈ 7 CPU saati → 20 paralel matris işiyle ~25 dk. Gelecek seçenek: aynı `film({...})` tanımını Blender'a çeviren arka uç.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
