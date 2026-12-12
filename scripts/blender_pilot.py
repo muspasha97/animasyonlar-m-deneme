@@ -370,7 +370,7 @@ def bakis(t):
         return None, 0.0
     if t < 9.6:
         return PENCERE_HEDEF, rampa(t, 5.6, 6.6)
-    return K04 + Vector((0.0, 0.0, -0.06)), rampa(t, 9.9, 10.8)
+    return K04 + Vector((-0.3, 0.12, -0.08)), rampa(t, 9.9, 10.8)   # objektifin hemen yanı
 
 
 def yuz_agirliklari(t):
@@ -458,7 +458,8 @@ goz_adaylari = [b.name for b in kemikler if re.search('eye', b.name, re.I)
                 and not b.name.startswith(('DEF', 'ORG', 'MCH', 'STR', 'P-', 'TGT-', 'SKP', 'SKH'))]
 LOG['goz_adaylari'] = goz_adaylari
 log('göz adayları', goz_adaylari)
-GOZLER = [n for n in ('AIM-Eye.L', 'AIM-Eye.R') if n in kemikler]
+# AIM-Eye taşınınca Snow'un göz gölgelendiricisi bebekleri kaybediyor: göz hedefi kullanılmaz
+GOZLER = []
 GOZ_ORTA = None
 if GOZLER:
     _g = [kemikler[n].head_local for n in GOZLER]
