@@ -1,0 +1,147 @@
+name: blender-pilot
+
+# Deney: Snow (Blender Studio, CC-BY) + Quaternius animasyon + Poly Haven oda; Cycles, 20 makineye bölünmüş çizim.
+on:
+  workflow_dispatch:
+    inputs:
+      kareler:
+        description: "Yalnız bu kareler (ör. 50,140,200,300). Boş: bütün film"
+        required: false
+        default: "50,140,200,300"
+      ornek:
+        description: "Cycles örnek sayısı (boş: sahnedeki)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  BLENDER_URL: https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz
+  SNOW_URL: https://studio.blender.org/download-source/files/ba/0f/ba0fe6d810333b1d73c1c359e4dc03cb-6.zip
+
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-5.2.5
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/polyhaven-blend
+            ~/.cache/snow
+          key: pilot-varlik-${{ github.run_id }}
+          restore-keys: pilot-varlik-
+      - name: Blender kur
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            mkdir -p ~/blender && curl -fsSL "$BLENDER_URL" | tar -xJ --strip-components=1 -C ~/blender
+          fi
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null
+      - name: Snow indir
+        run: |
+          mkdir -p ~/.cache/snow && cd ~/.cache/snow
+          [ -f snow.zip ] || curl -fsSL -A "Mozilla/5.0" "$SNOW_URL" -o snow.zip
+          rm -rf acik && unzip -q snow.zip -d acik
+          echo "SNOW=$(find ~/.cache/snow/acik -name '*.blend' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)" >> $GITHUB_ENV
+      - name: Sahneyi kur
+        run: |
+          ~/blender/blender -b --enable-autoexec "$SNOW" -P scripts/blender_pilot.py -- sahne . 2>&1 \
+            | grep -E "PILOT|Error|error|Traceback|File \"|line [0-9]" | grep -v "^Fra:" | tail -150
+          test -f sahne/sahne.blend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sahne
+          path: sahne/
+          retention-days: 3
+
+  ciz:
+    needs: kur
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kareleri seç
+        id: sec
+        env:
+          KARELER: ${{ inputs.kareler }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, math
+          i, n, toplam = ${{ matrix.parca }}, 20, 360
+          k = [x.strip() for x in os.environ.get('KARELER', '').split(',') if x.strip()]
+          if k:
+              benim = k[i::n]
+              print('liste=' + ','.join(benim))
+          else:
+              boy = math.ceil(toplam / n); a = 1 + i * boy; b = min(toplam, a + boy - 1)
+              print('liste=' + (f'{a}..{b}' if a <= b else ''))
+          PY
+      - uses: actions/cache/restore@v4
+        if: steps.sec.outputs.liste != ''
+        with:
+          path: ~/blender
+          key: blender-5.2.5
+      - name: Blender kur
+        if: steps.sec.outputs.liste != ''
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            mkdir -p ~/blender && curl -fsSL "$BLENDER_URL" | tar -xJ --strip-components=1 -C ~/blender
+          fi
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null
+      - uses: actions/download-artifact@v4
+        if: steps.sec.outputs.liste != ''
+        with:
+          name: sahne
+          path: sahne
+      - name: Çiz
+        if: steps.sec.outputs.liste != ''
+        run: |
+          mkdir -p kareler
+          ORNEK="${{ inputs.ornek }}"
+          EK=()
+          [ -n "$ORNEK" ] && EK=(--python-expr "import bpy;bpy.context.scene.cycles.samples=$ORNEK")
+          /usr/bin/time -v ~/blender/blender -b --enable-autoexec sahne/sahne.blend "${EK[@]}" -o "$PWD/kareler/k_####" -f "${{ steps.sec.outputs.liste }}" 2>&1 \
+            | grep -E "Saved|Time:|Error|Elapsed|Maximum resident" | tail -40
+      - uses: actions/upload-artifact@v4
+        if: steps.sec.outputs.liste != ''
+        with:
+          name: kareler-${{ matrix.parca }}
+          path: kareler/
+          retention-days: 3
+
+  birlestir:
+    needs: ciz
+    if: always() && needs.kur.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kareler-*
+          path: parcalar
+          merge-multiple: true
+      - name: Video
+        run: |
+          ls parcalar | head; ls parcalar | wc -l
+          mkdir -p sonuc
+          if [ "$(ls parcalar | wc -l)" -gt 30 ]; then
+            ffmpeg -loglevel error -framerate 24 -start_number 1 -i parcalar/k_%04d.jpg -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -movflags +faststart sonuc/pilot.mp4
+            ls -la sonuc
+          fi
+          cp parcalar/*.jpg sonuc/ 2>/dev/null || true
+          if [ "$(ls parcalar | wc -l)" -gt 30 ]; then rm -f sonuc/k_*.jpg; for f in 30 90 150 200 260 330; do cp "parcalar/k_$(printf %04d $f).jpg" sonuc/ 2>/dev/null || true; done; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-sonuc
+          path: sonuc/
