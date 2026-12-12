@@ -1,7 +1,7 @@
 # Blender pilotu: Blender Studio "Snow" karakteri (CC-BY) + Quaternius UAL animasyonları (CC0)
 # + Poly Haven oda (CC0). Sahneyi kurar, animasyonu pişirir, sahne.blend olarak kaydeder.
 # Kullanım: blender -b --enable-autoexec snow.blend -P scripts/blender_pilot.py -- <cikti_klasoru> <repo_koku>
-import bpy, sys, os, json, math, re, time, urllib.request
+import bpy, bmesh, random, sys, os, json, math, re, time, urllib.request
 from mathutils import Vector, Quaternion, Matrix, Euler
 
 arg = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -338,7 +338,7 @@ Y0, Y1 = 1.0, 5.2                       # yürüyüş zamanı
 yol_uz = (VAR - BASLA).length
 YON = math.atan2((VAR - BASLA).x, -(VAR - BASLA).y)
 PENCERE_YON = math.pi
-K04 = Vector((1.32, 2.28, 1.6))         # yakın plan kamerası
+K04 = Vector((1.85, 2.35, 1.6))         # yakın plan kamerası (40 mm, yüze ~1,5 m)
 PENCERE_HEDEF = Vector((0.2, 6.0, 2.4))
 
 
@@ -561,7 +561,7 @@ log('pişirme bitti')
 # ---------------------------------------------------------------- 4. oda
 EN, DER, YUK = 6.0, 5.0, 2.8
 PX, PG, PY, PA = 0.4, 2.8, 1.7, 0.7     # pencere merkez x, genişlik, yükseklik, alt
-duvar_m = dokulu_malzeme('duvar', 'painted_plaster_wall', (1, 1), renk_carp=(0.97, 0.95, 0.92))
+duvar_m = dokulu_malzeme('duvar', 'painted_plaster_wall', (1, 1), renk_carp=(0.40, 0.72, 0.76))
 zemin_m = dokulu_malzeme('zemin', 'laminate_floor_02', (1, 1))
 tavan_m = malzeme('tavan', (0.85, 0.82, 0.78), 0.8)
 ahsap_m = malzeme('cerceve', (0.42, 0.27, 0.16), 0.45)
@@ -610,21 +610,224 @@ try:
 except Exception:
     pass
 
-# eşyalar (Poly Haven)
-for kimlik, yer, donus in (
-    ('sofa_02', (-2.35, -0.3), 90),
-    ('modern_coffee_table_01', (-1.25, -0.3), 90),
-    ('wooden_bookshelf_worn', (2.7, -1.0), -90),
-    ('ArmChair_01', (1.9, 0.2), -120),
-    ('ceramic_vase_01', (-1.25, -0.3, 0.42), 0),
-):
+# eşyalar (Poly Haven) — "yaşayan dünya" (G7): duvar, raf, sehpa, kanepe, pencere donatılır
+def esya(kimlik, yer, donus=0.0, olcek=1.0):
     try:
-        model_yukle(kimlik, yer, donus)
+        return model_yukle(kimlik, yer, donus, olcek)
     except Exception as e:
         log('model yüklenemedi', kimlik, e)
-# halı: düz kumaş görünümlü ince kutu
-hali_m = malzeme('hali', (0.55, 0.22, 0.16), 0.9)
-kutu('hali', (-0.9, -0.3, 0.006), (2.6, 1.9, 0.012), hali_m)
+        return None, Vector((0, 0, 0))
+
+
+sofa, _ = esya('sofa_02', (-2.35, -0.3), 90)
+esya('throw_pillows_01', (-2.55, -0.3, 0.42), 90)                 # kanepede yastıklar
+tbl, tboy = esya('modern_coffee_table_01', (-1.25, -0.3), 90)
+raf, _ = esya('wooden_bookshelf_worn', (2.7, -1.0), -90)
+esya('ArmChair_01', (1.9, 0.2), -120)
+# sehpa: vazo, yatık kitap yığını, kâse
+esya('ceramic_vase_01', (-0.8, -0.3, 0.39), 0)
+esya('book_encyclopedia_set_01', (-1.45, -0.42, 0.39), 12)
+esya('wooden_bowl_01', (-1.25, -0.12, 0.39), 0)
+# sol duvar (x=-3): kanepenin üstünde üç çerçeve (galeri düzeni, farklı boy)
+esya('hanging_picture_frame_01', (-2.98, -1.0, 1.15), 90)
+esya('hanging_picture_frame_02', (-2.98, -0.25, 1.32), 90)
+esya('hanging_picture_frame_03', (-2.98, 0.45, 1.2), 90)
+# arka duvar (y=2.5): pencerenin solu
+esya('fancy_picture_frame_02', (-2.4, 2.46, 1.3), 0)
+esya('fancy_picture_frame_01', (-1.8, 2.47, 1.45), 0)
+# sağ duvar (x=3): koltuğun üstünde ayna ve saat
+esya('ornate_mirror_01', (2.97, 0.3, 1.25), -90)
+esya('wall_clock', (2.97, 1.4, 1.95), -90)
+# arka duvar sağ köşe: saat, bitki
+esya('wall_clock', (2.72, 2.47, 2.1), 0)
+esya('potted_plant_01', (2.55, 2.05), 0)
+esya('potted_plant_02', (-2.65, 2.1), 0)
+# yan sehpa + lamba + sepet
+yt, ytboy = esya('round_wooden_table_02', (-2.45, 1.4), 0)
+if yt is not None:
+    esya('desk_lamp_arm_01', (-2.45, 1.4, ytboy.z), 0)
+    ll2 = bpy.data.lights.new('masa_lambasi', 'POINT'); ll2.energy = 45; ll2.color = (1.0, 0.6, 0.3); ll2.shadow_soft_size = 0.08
+    lo2 = bpy.data.objects.new('masa_lambasi', ll2); sahne.collection.objects.link(lo2); lo2.location = (-2.35, 1.4, ytboy.z + 0.62)
+esya('wicker_basket_01', (-2.6, 0.95), 0)
+esya('potted_plant_04', (PX + 0.95, 2.4, PA + 0.02), 0)            # pencere pervazında küçük bitki
+esya('modern_ceiling_lamp_01', (-0.3, -0.4, YUK - 0.95), 0)         # tavan lambası
+
+
+# kitaplık: her rafa farklı renk, boy ve eğimde kitap (G7: boş raf yasak)
+KITAP_RENK = [(0.62, 0.09, 0.10), (0.08, 0.24, 0.52), (0.86, 0.62, 0.14), (0.10, 0.42, 0.26),
+              (0.38, 0.14, 0.44), (0.88, 0.86, 0.80), (0.85, 0.36, 0.10), (0.13, 0.13, 0.17), (0.30, 0.52, 0.62)]
+
+
+def kitaplar(kok, donus_der, tohum=11):
+    rnd = random.Random(tohum)
+    bpy.context.view_layer.update()
+    gruplar = {}
+    for o in [kok] + list(kok.children_recursive):
+        if o.type != 'MESH':
+            continue
+        M = o.matrix_world
+        N = M.to_3x3()
+        for pl in o.data.polygons:
+            n = (N @ pl.normal).normalized()
+            if n.z < 0.95:
+                continue
+            ws = [M @ o.data.vertices[v].co for v in pl.vertices]
+            z = sum(w.z for w in ws) / len(ws)
+            anahtar = round(z / 0.02)
+            g = gruplar.setdefault(anahtar, {'z': z, 'alan': 0.0, 'xn': 1e9, 'xx': -1e9, 'yn': 1e9, 'yx': -1e9})
+            g['alan'] += pl.area * abs(N.determinant()) ** (2 / 3)
+            for w in ws:
+                g['xn'] = min(g['xn'], w.x); g['xx'] = max(g['xx'], w.x)
+                g['yn'] = min(g['yn'], w.y); g['yx'] = max(g['yx'], w.y)
+    tahta = sorted([g for g in gruplar.values() if g['alan'] > 0.15], key=lambda g: g['z'])
+    # bitişik anahtarları birleştir
+    birles = []
+    for g in tahta:
+        if birles and abs(g['z'] - birles[-1]['z']) < 0.05:
+            b = birles[-1]
+            b['alan'] += g['alan']
+            b['xn'] = min(b['xn'], g['xn']); b['xx'] = max(b['xx'], g['xx'])
+            b['yn'] = min(b['yn'], g['yn']); b['yx'] = max(b['yx'], g['yx'])
+        else:
+            birles.append(dict(g))
+    log('raf tahtaları', [(round(g['z'], 2), round(g['xx'] - g['xn'], 2), round(g['yx'] - g['yn'], 2)) for g in birles])
+    on = Vector((math.sin(donus_der), -math.cos(donus_der), 0))      # rafın önü (dünya)
+    kutular = {i: [] for i in range(len(KITAP_RENK))}
+    toplam = 0
+    for k, g in enumerate(birles):
+        sonraki = birles[k + 1]['z'] if k + 1 < len(birles) else g['z'] + 0.30
+        hmax = min(0.34, sonraki - g['z'] - 0.07)
+        if hmax < 0.16 or k + 1 == len(birles) and len(birles) > 2:
+            continue
+        ex, ey = g['xx'] - g['xn'], g['yx'] - g['yn']
+        uzun_x = ex > ey
+        uz, derin = (ex, ey) if uzun_x else (ey, ex)
+        pos = 0.035
+        while pos < uz - 0.06:
+            seri = rnd.randint(5, 13)
+            for _ in range(seri):
+                w = rnd.uniform(0.022, 0.058)
+                if pos + w > uz - 0.03:
+                    break
+                h = rnd.uniform(0.62, 1.0) * hmax
+                d = min(rnd.uniform(0.14, 0.23), derin - 0.06)
+                ren = rnd.randrange(len(KITAP_RENK))
+                a_orta = pos + w / 2
+                # rafın uzun ekseni boyunca konum; derinlikte ön kenardan 2.5 cm içeride
+                if uzun_x:
+                    cx = g['xn'] + a_orta
+                    cy = (g['yn'] + 0.025 + d / 2) if on.y < 0 else (g['yx'] - 0.025 - d / 2)
+                    boyut = (w, d, h)
+                else:
+                    cy = g['yn'] + a_orta
+                    cx = (g['xn'] + 0.025 + d / 2) if on.x < 0 else (g['xx'] - 0.025 - d / 2)
+                    boyut = (d, w, h)
+                egim = 0.0
+                if rnd.random() < 0.05:
+                    egim = rnd.uniform(0.12, 0.3) * rnd.choice((-1, 1))
+                rot = Euler((egim if uzun_x else 0, 0 if uzun_x else egim, 0))
+                kutular[ren].append(Matrix.LocRotScale(Vector((cx, cy, g['z'] + h / 2)), rot.to_quaternion(), Vector(boyut)))
+                toplam += 1
+                pos += w + rnd.uniform(0.0, 0.004)
+            # seri sonu: yatık kitap yığını ya da boşluk
+            if rnd.random() < 0.7 and pos < uz - 0.3:
+                for yi in range(rnd.randint(2, 4)):
+                    w2 = rnd.uniform(0.17, 0.24); h2 = rnd.uniform(0.025, 0.045); d2 = rnd.uniform(0.14, 0.2)
+                    ren = rnd.randrange(len(KITAP_RENK))
+                    a_orta = pos + 0.04 + w2 / 2
+                    if uzun_x:
+                        cx = g['xn'] + a_orta; cy = (g['yn'] + 0.03 + d2 / 2) if on.y < 0 else (g['yx'] - 0.03 - d2 / 2)
+                        boyut = (w2, d2, h2)
+                    else:
+                        cy = g['yn'] + a_orta; cx = (g['xn'] + 0.03 + d2 / 2) if on.x < 0 else (g['xx'] - 0.03 - d2 / 2)
+                        boyut = (d2, w2, h2)
+                    kutular[ren].append(Matrix.LocRotScale(Vector((cx, cy, g['z'] + h2 / 2 + yi * 0.042)),
+                                                           Euler((0, 0, rnd.uniform(-0.1, 0.1))).to_quaternion(), Vector(boyut)))
+                    toplam += 1
+                pos += 0.28
+            else:
+                pos += rnd.uniform(0.08, 0.2)
+    for ren, liste in kutular.items():
+        if not liste:
+            continue
+        bm = bmesh.new()
+        for m in liste:
+            bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+        me = bpy.data.meshes.new(f'kitap{ren}'); bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new(f'kitaplar{ren}', me); sahne.collection.objects.link(ob)
+        ob.data.materials.append(malzeme(f'kitap{ren}', KITAP_RENK[ren], 0.55))
+        bv = ob.modifiers.new('bevel', 'BEVEL'); bv.width = 0.002; bv.segments = 2
+    log('kitap sayısı', toplam)
+
+
+if raf is not None:
+    try:
+        kitaplar(raf, math.radians(-90))
+    except Exception as e:
+        log('kitaplar kurulamadı', repr(e))
+
+
+# perde: pile pile kumaş + korniş (G7)
+def perde(ad, x0, x1, ust, alt, y, mat, kat=7, derinlik=0.07):
+    n, m = 70, 2
+    bm = bmesh.new()
+    satirlar = []
+    for j in range(m + 1):
+        satir = []
+        for ii in range(n + 1):
+            u = ii / n
+            x = x0 + (x1 - x0) * u
+            z = ust + (alt - ust) * j / m
+            yy = y - derinlik * (0.5 + 0.5 * math.sin(u * kat * 2 * math.pi + 0.6)) * (0.7 + 0.3 * j / m)
+            satir.append(bm.verts.new((x, yy, z)))
+        satirlar.append(satir)
+    for j in range(m):
+        for ii in range(n):
+            bm.faces.new((satirlar[j][ii], satirlar[j][ii + 1], satirlar[j + 1][ii + 1], satirlar[j + 1][ii]))
+    me = bpy.data.meshes.new(ad); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(ad, me); sahne.collection.objects.link(ob)
+    for pl in me.polygons:
+        pl.use_smooth = True
+    ob.data.materials.append(mat)
+    sl = ob.modifiers.new('kalinlik', 'SOLIDIFY'); sl.thickness = 0.01
+    return ob
+
+
+perde_m = malzeme('perde', (0.78, 0.30, 0.12), 0.9)
+try:
+    perde_m.node_tree.nodes['Principled BSDF'].inputs['Sheen Weight'].default_value = 0.6
+except Exception:
+    pass
+perde('perde_sol', -1.6, -0.78, 2.66, 0.03, 2.26, perde_m)
+perde('perde_sag', 1.45, 2.3, 2.66, 0.03, 2.26, perde_m, kat=8)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.016, depth=4.1, location=(0.35, 2.2, 2.7), rotation=(0, math.pi / 2, 0))
+kornis = bpy.context.active_object; kornis.name = 'kornis'
+kornis.data.materials.append(malzeme('pirinc', (0.75, 0.52, 0.22), 0.3, Metallic=1.0))
+
+
+# halı: iki renkli şeritli desen (kumaş görünümlü)
+def hali_malzeme():
+    m = bpy.data.materials.new('hali')
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    n = m.node_tree.nodes; l = m.node_tree.links
+    p = n.get('Principled BSDF')
+    tc = n.new('ShaderNodeTexCoord'); w = n.new('ShaderNodeTexWave'); rmp = n.new('ShaderNodeValToRGB')
+    w.wave_type = 'BANDS'; w.bands_direction = 'X'
+    w.inputs['Scale'].default_value = 3.2; w.inputs['Distortion'].default_value = 1.4
+    l.new(tc.outputs['Object'], w.inputs['Vector'])
+    l.new(w.outputs['Color'], rmp.inputs['Fac'])
+    el = rmp.color_ramp.elements
+    el[0].position = 0.35; el[0].color = (0.62, 0.10, 0.07, 1)
+    el[1].position = 0.65; el[1].color = (0.92, 0.62, 0.12, 1)
+    l.new(rmp.outputs['Color'], p.inputs['Base Color'])
+    p.inputs['Roughness'].default_value = 0.95
+    return m
+
+
+kutu('hali', (-0.9, -0.3, 0.006), (2.6, 1.9, 0.012), hali_malzeme())
 
 # ---------------------------------------------------------------- 5. ışık
 hdri = ph_hdri('kiara_8_sunset', '4k')
@@ -698,6 +901,8 @@ def bos(ad, kemik, kuyruk=0.5, ofs=(0, 0, 0)):
 
 bas_bone = next((b for b in ('DEF-Head', 'Head') if b in kemikler), None)
 bas_hedef = bos('bas_hedef', bas_bone, 0.25)
+yuz_hedef = bos('yuz_hedef', bas_bone, 0.8)                          # yüzün ortası
+profil_hedef = bos('profil_hedef', bas_bone, 0.8, (0, 0.30, 0))     # baş kadrajın sol üçte çizgisinde (bakış boşluğu, G5)
 gogus_hedef = bos('gogus_hedef', ESLE.get('spine_03', bas_bone), 0.5)
 sabit = bpy.data.objects.new('pencere_hedef', None); sahne.collection.objects.link(sabit)
 sabit.location = (PX - 0.15, DER / 2, PA + PY * 0.55)
@@ -720,10 +925,10 @@ def fr(t):
     return int(round(t * FPS)) + 1
 
 
-kamera('C01', (-2.65, -2.25, 1.45), (-2.35, -1.95, 1.38), fr(0), fr(4.2), gogus_hedef, 22, 5.6)
-kamera('C02', (2.1, 0.85, 1.5), (1.75, 1.25, 1.48), fr(4.2), fr(6.9), bas_hedef, 42, 2.8)
-kamera('C03', (-0.25, 0.45, 1.78), (-0.12, 0.7, 1.74), fr(6.9), fr(9.6), sabit, 30, 4.0, odak=gogus_hedef)
-kamera('C04', (K04.x + 0.15, K04.y + 0.02, K04.z + 0.02), K04, fr(9.6), KARE, bas_hedef, 50, 2.4)
+kamera('C01', (-2.7, -2.2, 1.5), (-2.4, -1.9, 1.45), fr(0), fr(4.2), gogus_hedef, 24, 5.6)                 # G1: tanıtma, boy 2
+kamera('C02', (2.55, 1.0, 1.55), (2.4, 1.35, 1.52), fr(4.2), fr(6.9), profil_hedef, 50, 3.2, odak=yuz_hedef)  # profil, boy 3-4, 2.2 m
+kamera('C03', (-0.3, 0.3, 1.75), (-0.15, 0.6, 1.72), fr(6.9), fr(9.6), sabit, 30, 4.0, odak=gogus_hedef)    # omuz üstü, bilgi saklama
+kamera('C04', (K04.x + 0.2, K04.y + 0.03, K04.z), K04, fr(9.6), KARE, yuz_hedef, 40, 2.4)                 # yavaş yaklaşma, boy 5, 1.5 m
 sahne.camera = bpy.data.objects['C01']
 
 # ---------------------------------------------------------------- 7. çizim ayarları
@@ -753,7 +958,7 @@ for bak in ('AgX - Punchy', 'Punchy'):
 sahne.view_settings.exposure = 0.3
 
 
-def renk_ayari(doygunluk=1.06):
+def renk_ayari(doygunluk=1.14):
     try:
         try:
             sahne.use_nodes = True
