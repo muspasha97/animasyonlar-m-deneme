@@ -314,8 +314,9 @@ def hedef_yon(s):
     return None
 
 
-DUZELT = {'pelvis': Quaternion()}
-for s in [k for k in ESLE if k != 'pelvis']:
+GOVDE = ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head')
+DUZELT = {k: Quaternion() for k in GOVDE}
+for s in [k for k in ESLE if k not in GOVDE]:
     a, b = hedef_yon(s), kaynak_yon(s)
     DUZELT[s] = a.rotation_difference(b) if (a is not None and b is not None and a.length > 0 and b.length > 0) else Quaternion()
 k_bacak = kemikler[ESLE['thigh_l']].head_local.z / max(dinlenme['thigh_l'][1].z, 1e-3) if 'thigh_l' in ESLE else 1.0
@@ -337,7 +338,7 @@ Y0, Y1 = 1.0, 5.2                       # yürüyüş zamanı
 yol_uz = (VAR - BASLA).length
 YON = math.atan2((VAR - BASLA).x, -(VAR - BASLA).y)
 PENCERE_YON = math.pi
-K04 = Vector((1.05, 2.33, 1.66))        # yakın plan kamerası
+K04 = Vector((1.32, 2.28, 1.6))         # yakın plan kamerası
 PENCERE_HEDEF = Vector((0.2, 6.0, 2.4))
 
 
@@ -686,7 +687,7 @@ def fr(t):
 kamera('C01', (-2.65, -2.25, 1.45), (-2.35, -1.95, 1.38), fr(0), fr(4.2), gogus_hedef, 22, 5.6)
 kamera('C02', (2.1, 0.85, 1.5), (1.75, 1.25, 1.48), fr(4.2), fr(6.9), bas_hedef, 42, 2.8)
 kamera('C03', (-0.25, 0.45, 1.78), (-0.12, 0.7, 1.74), fr(6.9), fr(9.6), sabit, 30, 4.0, odak=gogus_hedef)
-kamera('C04', (K04.x + 0.12, K04.y + 0.03, K04.z), K04, fr(9.6), KARE, bas_hedef, 70, 2.2)
+kamera('C04', (K04.x + 0.15, K04.y + 0.02, K04.z + 0.02), K04, fr(9.6), KARE, bas_hedef, 50, 2.4)
 sahne.camera = bpy.data.objects['C01']
 
 # ---------------------------------------------------------------- 7. çizim ayarları
@@ -694,7 +695,7 @@ r = sahne.render
 r.engine = 'CYCLES'
 cy = sahne.cycles
 cy.device = 'CPU'
-cy.samples = 48
+cy.samples = 32
 cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.02
 cy.use_denoising = True
 try:
@@ -714,6 +715,58 @@ for bak in ('AgX - Punchy', 'Punchy'):
     except Exception:
         pass
 sahne.view_settings.exposure = 0.3
+
+
+def renk_ayari(doygunluk=1.2):
+    try:
+        try:
+            sahne.use_nodes = True
+            nt = sahne.node_tree
+        except Exception:
+            nt = None
+        if nt is None:
+            nt = bpy.data.node_groups.new('renk', 'CompositorNodeTree')
+            nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+            cikis = nt.nodes.new('NodeGroupOutput')
+            sahne.compositing_node_group = nt
+        else:
+            cikis = next((x for x in nt.nodes if x.bl_idname == 'CompositorNodeComposite'), None) or nt.nodes.new('CompositorNodeComposite')
+        rl = next((x for x in nt.nodes if x.bl_idname == 'CompositorNodeRLayers'), None) or nt.nodes.new('CompositorNodeRLayers')
+        hs = nt.nodes.new('CompositorNodeHueSat')
+        if 'Saturation' in hs.inputs:
+            hs.inputs['Saturation'].default_value = doygunluk
+        else:
+            hs.color_saturation = doygunluk
+        nt.links.new(rl.outputs['Image'], hs.inputs['Image'])
+        nt.links.new(hs.outputs['Image'], cikis.inputs[0])
+        log('renk ayarı tamam', nt.bl_idname)
+    except Exception as e:
+        log('renk ayarı kurulamadı', e)
+        try:
+            sahne.compositing_node_group = None
+        except Exception:
+            pass
+
+
+renk_ayari()
+
+# hata ayıklama: 140. karede karakterin 1.5 m yakınındaki görünür nesneler
+sahne.frame_set(140)
+dg = bpy.context.evaluated_depsgraph_get()
+merkez = rig.matrix_world.translation
+for o in sahne.objects:
+    if o.type != 'MESH' or o.hide_render:
+        continue
+    oe = o.evaluated_get(dg)
+    try:
+        pts = [oe.matrix_world @ Vector(c) for c in oe.bound_box]
+    except Exception:
+        continue
+    mn = Vector(map(min, *pts)); mx = Vector(map(max, *pts))
+    orta = (mn + mx) / 2
+    if (orta.xy - merkez.xy).length < 1.5:
+        kols = [c.name for c in o.users_collection]
+        log('yakın nesne', o.name, 'boyut', [round(v, 2) for v in (mx - mn)], 'orta', [round(v, 2) for v in orta], kols, 'ebeveyn', o.parent and o.parent.name)
 sahne.frame_set(1)
 
 bpy.ops.file.pack_all()

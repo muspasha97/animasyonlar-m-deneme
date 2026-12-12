@@ -7,7 +7,7 @@ on:
       kareler:
         description: "Yalnız bu kareler (ör. 50,140,200,300). Boş: bütün film"
         required: false
-        default: "50,140,200,300"
+        default: "50,140,200,260,320"
       ornek:
         description: "Cycles örnek sayısı (boş: sahnedeki)"
         required: false
