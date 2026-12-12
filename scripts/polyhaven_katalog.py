@@ -65,7 +65,7 @@ def secki(kat, yol):
                 break
     st = ['# Poly Haven seçkisi (CC0) — üretildi: scripts/polyhaven_katalog.py', '',
           'Kullanım: KURALLAR/MOTOR-KILAVUZU.md §19. Model: `kaynak: "polyhaven:<id>"` (parantezde yükseklik, m).',
-          'HDRI: `gok: { hdri: "<id>" }`. Doku: `oda` → `zeminDoku` / `duvarDoku` / `tavanDoku`. Listede olmayan kimlik kullanma.', '',
+          'HDRI: `gok: { hdri: "<id>" }` (köşeli parantez: hava ve etiket; `_puresky` = yalnız gökyüzü, yer ve manzara yok). Doku: `oda` → `zeminDoku` / `duvarDoku` / `tavanDoku`. Listede olmayan kimlik kullanma.', '',
           '## Modeller', '']
     for b, l in gr.items():
         if l:
@@ -75,7 +75,9 @@ def secki(kat, yol):
     zaman = {}
     for k, (ad, gz, hv, ort, et) in kat['hdri'].items():
         if ort == 'outdoor':
-            zaman.setdefault(gz or 'diğer', []).append(k + (f' [{hv}]' if hv and hv != 'clear' else ''))
+            ek = [hv] if hv and hv != 'clear' else []
+            ek += [x for x in et.split() if x not in k][:2]
+            zaman.setdefault(gz or 'diğer', []).append(k + (f" [{' '.join(ek)}]" if ek else ''))
     for z in ['sunrise', 'morning', 'midday', 'afternoon', 'sunset', 'dusk', 'night', 'diğer']:
         if z in zaman:
             st.append(f'**{z}:** ' + ', '.join(sorted(zaman[z])))

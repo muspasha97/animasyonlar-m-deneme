@@ -78,3 +78,4 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 - İnsan eylemlerini §19.5 tablosundan seç. Elde nesne için `tutan` kullan; `al` ile alınan nesnede `t[0]` = `al` başlangıcı + 0,4.
 - Yüz ifadesi yok: duyguyu eylem (`kollar-bagla`, `evet`, `hayir`, `konus`), bakış (`bakis`) ve kamera ile anlat.
 - Sevimli karakter ile iskeletli insanı aynı filmde karıştırma.
+- HDRI'ı isteğin manzarasına göre seç: seçkideki köşeli parantez etiketlerine bak (ör. dağ → `mountain`, kar → `snow`, deniz → `beach`/`sea`). Kimliği `_puresky` ile biten HDRI'lar yalnız gökyüzüdür; pencereden manzara görünecekse kullanma.
