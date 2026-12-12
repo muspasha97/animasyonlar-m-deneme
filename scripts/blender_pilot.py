@@ -798,6 +798,35 @@ for o in sahne.objects:
     if (orta.xy - merkez.xy).length < 1.5 and o.type != 'MESH':
         kols = [c.name for c in o.users_collection]
         log('yakın nesne', o.name, 'boyut', [round(v, 2) for v in (mx - mn)], 'orta', [round(v, 2) for v in orta], kols, 'ebeveyn', o.parent and o.parent.name)
+# tanı: karakterden uzağa düşen köşeler hangi kemik gruplarına bağlı?
+sahne.frame_set(50)
+dg = bpy.context.evaluated_depsgraph_get()
+kalca = rig.matrix_world @ pb[ESLE['pelvis']].matrix.translation
+from collections import Counter
+for o in sahne.objects:
+    if o.type != 'MESH' or o.hide_render or not any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers):
+        continue
+    oe = o.evaluated_get(dg)
+    me = oe.to_mesh()
+    uzak = [v.index for v in me.vertices if ((oe.matrix_world @ v.co) - kalca).length > 1.3]
+    if uzak and len(me.vertices) == len(o.data.vertices):
+        sayac = Counter()
+        for i in uzak[:4000]:
+            for g in o.data.vertices[i].groups:
+                if g.weight > 0.05:
+                    sayac[o.vertex_groups[g.group].name] += 1
+        ust = sayac.most_common(12)
+        mods = [(m.type, m.name) for m in o.modifiers]
+        log('UZAK', o.name, len(uzak), '/', len(me.vertices), ust, mods[:8])
+    elif uzak:
+        log('UZAK (topoloji farklı)', o.name, len(uzak), [(m.type, m.name) for m in o.modifiers][:8])
+    oe.to_mesh_clear()
+for kb in rig.pose.bones:
+    if kb.name.startswith('DEF-'):
+        h = rig.matrix_world @ kb.head
+        if (h - kalca).length > 1.3:
+            log('UZAK KEMİK', kb.name, [round(x, 2) for x in h], 'ebeveyn', kb.parent and kb.parent.name,
+                [c.type + ':' + getattr(c, 'subtarget', '') for c in kb.constraints][:6])
 sahne.frame_set(1)
 
 bpy.ops.file.pack_all()
