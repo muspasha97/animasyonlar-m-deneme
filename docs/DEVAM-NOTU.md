@@ -116,6 +116,9 @@ Kullanıcı: "daha iyi ama profesyonel değil" + referans "Dino Ailesi" (sinema 
 - Aktarım: dünya uzayı `q_hedef = D·C·dinlenme_hedef`, D = kaynak poz·kaynak dinlenme⁻¹; C yalnız kol/bacakta (çocuk kemik yönü hizalama), gövde/boyun/başta birim. Kemikler derinlik sırasıyla `pb.matrix` + her derinlikte `view_layer.update()`. IK→FK: `Properties` kemiğindeki `ik_*` = 0. 360 kare pişirme ~100 sn.
 - **Tuzak:** CloudRig `FK-Toes` ebeveynsiz + Armature kısıtı → `pb.matrix` atanınca çift dönüşüm, ayakkabı ucu 20 m uzar ("tahta"). Ayak parmakları aktarılmaz. Benzer kısıtlı kontrollerde `matrix` yerine yerel dönüş yaz.
 - Ölçüm: 1080p, 32 örnek, kare 50–200 sn (yakın plan + DOF en pahalı); 15 sn ≈ 40–50 dk duvar saati.
+- **Tuzak:** `AIM-Eye.L/R` taşınınca Snow'un göz bebekleri kayboluyor (gölgelendirici); göz hedefi kapalı, bakış baş/boyun/göğüs dönüşüyle (objektifin hemen yanına).
+- Koşucuda ffmpeg yok: `birlestir` apt ile kurar. `blender-birlestir.yml` (girdi: pilot run id) kareleri yeniden çizmeden videoya çevirip Telegram'a yollar. Girdi `kareler` için boş değer gönderilemiyor (gh varsayılanı kullanır): tam film için `kareler=","`.
+- İlk tam pilot: run 48920153272 (20×~50 dk), video `blender-birlestir` 48925540158 → Telegram. Sıradaki: kullanıcı geri bildirimi; sonra `film({...})` → Blender çevirici, dudak senkronu (Mouth Ff/Oo/… pozları + edge-tts), daha fazla karakter (Victoria, Jay).
 
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
