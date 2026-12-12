@@ -630,7 +630,7 @@ esya('book_encyclopedia_set_01', (-1.45, -0.42, 0.39), 12)
 esya('wooden_bowl_01', (-1.25, -0.12, 0.39), 0)
 # sol duvar (x=-3): kanepenin üstünde üç çerçeve (galeri düzeni, farklı boy)
 esya('hanging_picture_frame_01', (-2.98, -1.0, 1.15), 90)
-esya('hanging_picture_frame_02', (-2.98, -0.25, 1.32), 90)
+esya('fancy_picture_frame_02', (-2.96, -0.2, 1.25), 90)   # hanging_02 siyah ekran gibi görünüyordu
 esya('hanging_picture_frame_03', (-2.98, 0.45, 1.2), 90)
 # arka duvar (y=2.5): pencerenin solu
 esya('fancy_picture_frame_02', (-2.4, 2.46, 1.3), 0)
@@ -650,7 +650,7 @@ if yt is not None:
     lo2 = bpy.data.objects.new('masa_lambasi', ll2); sahne.collection.objects.link(lo2); lo2.location = (-2.35, 1.4, ytboy.z + 0.62)
 esya('wicker_basket_01', (-2.6, 0.95), 0)
 esya('potted_plant_04', (PX + 0.95, 2.4, PA + 0.02), 0)            # pencere pervazında küçük bitki
-esya('modern_ceiling_lamp_01', (1.3, 0.0, YUK - 0.95), 0)         # tavan lambası
+esya('modern_ceiling_lamp_01', (1.95, 0.35, YUK - 0.95), 0)         # tavan lambası
 
 
 # kitaplık: her rafa farklı renk, boy ve eğimde kitap (G7: boş raf yasak)
@@ -902,6 +902,7 @@ def bos(ad, kemik, kuyruk=0.5, ofs=(0, 0, 0)):
 bas_bone = next((b for b in ('DEF-Head', 'Head') if b in kemikler), None)
 bas_hedef = bos('bas_hedef', bas_bone, 0.25)
 yuz_hedef = bos('yuz_hedef', bas_bone, 0.8)                          # yüzün ortası
+yuz_bosluk = bos('yuz_bosluk', bas_bone, 0.8, (0, 0.15, 0))          # yakın planda bakış boşluğu (G5)
 profil_hedef = bos('profil_hedef', bas_bone, 0.8, (0, 0.30, 0))     # baş kadrajın sol üçte çizgisinde (bakış boşluğu, G5)
 gogus_hedef = bos('gogus_hedef', ESLE.get('spine_03', bas_bone), 0.5)
 sabit = bpy.data.objects.new('pencere_hedef', None); sahne.collection.objects.link(sabit)
@@ -928,7 +929,7 @@ def fr(t):
 kamera('C01', (-2.7, -2.2, 1.5), (-2.4, -1.9, 1.45), fr(0), fr(4.2), gogus_hedef, 24, 5.6)                 # G1: tanıtma, boy 2
 kamera('C02', (2.55, 1.0, 1.55), (2.4, 1.35, 1.52), fr(4.2), fr(6.9), profil_hedef, 50, 3.2, odak=yuz_hedef)  # profil, boy 3-4, 2.2 m
 kamera('C03', (-0.3, 0.3, 1.75), (-0.15, 0.6, 1.72), fr(6.9), fr(9.6), sabit, 30, 4.0, odak=gogus_hedef)    # omuz üstü, bilgi saklama
-kamera('C04', (K04.x + 0.22, K04.y + 0.02, K04.z), K04, fr(9.6), KARE, yuz_hedef, 40, 2.4)                 # yavaş yaklaşma, boy 5, 1.5 m
+kamera('C04', (K04.x + 0.22, K04.y + 0.02, K04.z), K04, fr(9.6), KARE, yuz_bosluk, 40, 2.4, odak=yuz_hedef)                 # yavaş yaklaşma, boy 5, 1.5 m
 sahne.camera = bpy.data.objects['C01']
 
 # ---------------------------------------------------------------- 7. çizim ayarları
