@@ -120,6 +120,13 @@ Kullanıcı: "daha iyi ama profesyonel değil" + referans "Dino Ailesi" (sinema 
 - Koşucuda ffmpeg yok: `birlestir` apt ile kurar. `blender-birlestir.yml` (girdi: pilot run id) kareleri yeniden çizmeden videoya çevirip Telegram'a yollar. Girdi `kareler` için boş değer gönderilemiyor (gh varsayılanı kullanır): tam film için `kareler=","`.
 - İlk tam pilot: run 48920153272 (20×~50 dk), video `blender-birlestir` 48925540158 → Telegram. Sıradaki: kullanıcı geri bildirimi; sonra `film({...})` → Blender çevirici, dudak senkronu (Mouth Ff/Oo/… pozları + edge-tts), daha fazla karakter (Victoria, Jay).
 
+## 3g. 2026-12-13: rehber + pilot v2
+
+- `KURALLAR/KAMERA-VE-DUNYA-REHBERI.md` (G1–G12; DirectorSKILL + blender-skills'ten, MIT), YONETMEN Y9, motor uyarısı M19.8 (< 8 model).
+- Pilot v2 (run 49022647650): dolu kitaplık, perde, çerçeve, halı, petrol yeşili duvar, yeni kamera planı; video Telegram'a gitti. Kullanıcı geri bildirimi bekleniyor.
+- Incelenip alınmayanlar: Open-Higgsfield (ücretli API arayüzü / GPU ister), blender-skills'in MCP akışı.
+- Sıradaki öneri: yönetmeni Blender'a bağlamak; dudak senkronu, ses.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
