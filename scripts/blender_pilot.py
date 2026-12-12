@@ -827,6 +827,13 @@ for kb in rig.pose.bones:
         if (h - kalca).length > 1.3:
             log('UZAK KEMİK', kb.name, [round(x, 2) for x in h], 'ebeveyn', kb.parent and kb.parent.name,
                 [c.type + ':' + getattr(c, 'subtarget', '') for c in kb.constraints][:6])
+log('PROPS', LOG.get('properties'))
+for n in ('FK-Foot.L', 'FK-Toes.L', 'STR-Toes1.L', 'DEF-Foot.L', 'DEF-Toes.L', 'IK-Foot.L', 'ROLL-Foot.L', 'FK-Knee.L'):
+    kb = pb.get(n)
+    if kb:
+        log('ZINCIR', n, 'baş', [round(x, 2) for x in (rig.matrix_world @ kb.head)], 'ebeveyn', kb.parent and kb.parent.name,
+            'ölçek', [round(x, 2) for x in kb.matrix.to_scale()],
+            [(c.type, getattr(c, 'subtarget', ''), round(c.influence, 2), c.mute) for c in kb.constraints][:8])
 sahne.frame_set(1)
 
 bpy.ops.file.pack_all()
