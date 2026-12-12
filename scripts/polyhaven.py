@@ -95,7 +95,7 @@ def doku(kimlik, ortak):
 
 
 def tara(metin):
-    modeller = set(re.findall(r"""['"]polyhaven:([a-z0-9_]+)['"]""", metin))
+    modeller = set(re.findall(r"""['"]polyhaven:([A-Za-z0-9_]+)['"]""", metin))
     hdriler = set(re.findall(r"""\bhdri\s*:\s*['"]([a-z0-9_]+)['"]""", metin))
     dokular = set(re.findall(r"""\b[a-zA-Z]*[dD]oku\s*:\s*['"]([a-z0-9_]+)['"]""", metin))
     return modeller, hdriler, dokular

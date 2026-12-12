@@ -13,7 +13,7 @@ import { film } from '/ortak/motor/index.js';
 // Gerçekçi örnek: Poly Haven (CC0) mobilya, zemin/duvar dokusu ve gün batımı HDRI'ı; Quaternius (CC0) iskeletli insan.
 film({
   id: 'dag-evi', revizyon: 'r01', mod: 'sinematik', sure: 16, kadraj: '16:9',
-  isik: { temel: 'ic-aksam', gunes: [195, 9], gunesGuc: 2.4, hemiGuc: 0.3 },
+  isik: { temel: 'ic-aksam', gunes: [195, 9], gunesGuc: 1.7, hemiGuc: 0.3 },
   gok: { hdri: 'kiara_8_sunset', donus: 147 },
   sahneler: [
     { id: 'S01', t: [0, 6.6], ad: 'Fincan' },
@@ -25,7 +25,7 @@ film({
     { ad: 'kanepe', tur: 'model', kaynak: 'polyhaven:sofa_02', konum: [-1.4, 0, 1.0], yon: 165 },
     { ad: 'sehpa', tur: 'model', kaynak: 'polyhaven:modern_coffee_table_01', konum: [-1.2, 0, -0.1], yon: 165 },
     { ad: 'masa', tur: 'model', kaynak: 'polyhaven:round_wooden_table_02', konum: [1.25, 0, -0.45] },
-    { ad: 'fincan', tur: 'silindir', ustunde: 'masa', konum: [-0.05, 0, 0.18], yaricap: 0.042, yukseklik: 0.095, renk: '#efe9df', malzeme: 'seramik',
+    { ad: 'fincan', tur: 'silindir', ustunde: 'masa', konum: [-0.05, 0, 0.18], yaricap: 0.042, yukseklik: 0.095, renk: '#cfc8bc', malzeme: 'seramik',
       tutan: { karakter: 'adam', t: [4.82, 16], el: 'sag' } },
     { ad: 'bitki', tur: 'model', kaynak: 'polyhaven:potted_plant_01', konum: [2.45, 0, -1.95] },
     { ad: 'kitaplik', tur: 'model', kaynak: 'polyhaven:wooden_bookshelf_worn', konum: [-2.68, 0, -1.0], yon: 90 },

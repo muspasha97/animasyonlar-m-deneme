@@ -103,18 +103,31 @@ function tenAl(o) {
 }
 
 // ---------- paylaşılan önbellekler ----------
-let KLIPLER = null;   // ad → { klip (yalnız dönüşler + kalça konumu), sure, ilerleme }
-function klipler() {
-  if (KLIPLER) return KLIPLER;
-  const kat = hazir(KATALOG).klipler;
-  KLIPLER = {};
-  for (const u of ANIM) for (const k of hazir(u).animations) {
-    // mankenin kemik boyları gövdeden farklı: konum ve ölçek izleri atılır (oranlar bozulmasın); kalça konumu kalır
-    const izler = k.tracks.filter(tr => tr.name.endsWith('.quaternion') || tr.name === 'pelvis.position');
-    const klip = new THREE.AnimationClip(k.name, k.duration, izler);
-    KLIPLER[k.name] = { klip, sure: k.duration, ilerleme: (kat[k.name] && kat[k.name].ilerleme) || 0 };
+const KLIPLER = {};   // cins → ad → { klip (yalnız dönüşler + kalça konumu), sure, ilerleme }
+// Mankenin kemik boyları ve dinlenme yönelimleri gövdeden biraz farklı (omurga, köprücük, boyun 5–17°):
+// konum/ölçek izleri atılır; dönüşler dinlenme farkıyla taşınır: q' = q · dinlenme_manken⁻¹ · dinlenme_gövde
+function klipler(cins, govdeKemik) {
+  if (KLIPLER[cins]) return KLIPLER[cins];
+  const kat = hazir(KATALOG).klipler, K = {};
+  const qa = new THREE.Quaternion(), qd = new THREE.Quaternion();
+  for (const u of ANIM) {
+    const mk = kemikHaritasi(hazir(u).scene);
+    for (const k of hazir(u).animations) {
+      const izler = [];
+      for (const tr of k.tracks) {
+        if (tr.name === 'pelvis.position') { izler.push(tr); continue; }
+        if (!tr.name.endsWith('.quaternion')) continue;
+        const ad = tr.name.slice(0, -11), a = mk[ad], g = govdeKemik[ad];
+        if (!a || !g) { izler.push(tr); continue; }
+        qd.copy(a.quaternion).invert().multiply(g.quaternion);   // dinlenme_manken⁻¹ · dinlenme_gövde
+        const v = tr.values.slice();
+        for (let i = 0; i < v.length; i += 4) { qa.fromArray(v, i).multiply(qd).normalize(); qa.toArray(v, i); }
+        izler.push(new THREE.QuaternionKeyframeTrack(tr.name, tr.times, v));
+      }
+      K[k.name] = { klip: new THREE.AnimationClip(k.name, k.duration, izler), sure: k.duration, ilerleme: (kat[k.name] && kat[k.name].ilerleme) || 0 };
+    }
   }
-  return KLIPLER;
+  return (KLIPLER[cins] = K);
 }
 const gizliOnb = new Map();      // "cins/giysi" → gövde üçgen indeksi (giysi altında kalanlar atılmış)
 const griOnb = new Map();        // saç dokusu → gri tonlu kopya
@@ -158,8 +171,11 @@ function govdeGizle(govde, giysiler) {
   for (const m of giysiler) {
     const p = m.geometry.attributes.position, nr = m.geometry.attributes.normal;
     nm.getNormalMatrix(m.matrixWorld);
+    const mt = m.geometry.morphAttributes.position || [], etki = m.morphTargetInfluences || [];
     for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+      v.fromBufferAttribute(p, i);
+      for (let j = 0; j < mt.length; j++) if (etki[j]) { v.x += mt[j].getX(i) * etki[j]; v.y += mt[j].getY(i) * etki[j]; v.z += mt[j].getZ(i) * etki[j]; }
+      m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
       n.fromBufferAttribute(nr, i).applyMatrix3(nm).normalize();
       const k = anahtar(v.x, v.y, v.z); let l = izgara.get(k); if (!l) izgara.set(k, l = []);
       l.push(v.x, v.y, v.z, n.x, n.y, n.z);
@@ -174,9 +190,10 @@ function govdeGizle(govde, giysiler) {
       const l = izgara.get(`${cx + a},${cy + b},${cz + c}`); if (!l) continue;
       for (let j = 0; j < l.length; j += 6) {
         const dx = v.x - l[j], dy = v.y - l[j + 1], dz = v.z - l[j + 2];
-        if (Math.abs(dy) > 0.035) continue;
+        if (Math.abs(dy) > 0.03) continue;
         const d = dx * dx + dz * dz; if (d > 0.07 * 0.07 || d >= enIyi) continue;
-        enIyi = d; ic = dx * l[j + 3] + dy * l[j + 4] + dz * l[j + 5] < 0.004;
+        // içte kalan deri ya da kumaştan dışarı taşan (3,5 cm'ye kadar) deri gizlenir
+        enIyi = d; ic = dx * l[j + 3] + dy * l[j + 4] + dz * l[j + 5] < 0.004 || d < 0.035 * 0.035;
       }
     }
     gizli[i] = ic ? 1 : 0;
@@ -205,11 +222,12 @@ function griDoku(t) {
 }
 
 export function insanYap(o, b) {
-  const C = cinsAl(o), K = klipler();
+  const C = cinsAl(o);
   const kok = new THREE.Group(); kok.name = o.ad;
   const govdeS = sahneKopyala(hazir(`${TABAN}govde_${C.ad}.glb`).scene);
   kok.add(govdeS);
   const kemik = kemikHaritasi(govdeS);
+  const K = klipler(C.ad, kemikHaritasi(hazir(`${TABAN}govde_${C.ad}.glb`).scene));   // dinlenme pozu: paylaşılan kaynaktan
   // klipler mankenin kalça yüksekliğiyle kaydedilmiş: gövdeninkine ölçekle (ayak zemine otursun)
   const pelvisOran = kemik.pelvis.position.length() / kemikHaritasi(hazir(ANIM[0]).scene).pelvis.position.length();
   const govdeMeshler = []; govdeS.traverse(m => { if (m.isSkinnedMesh) { govdeMeshler.push(m); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
@@ -238,6 +256,8 @@ export function insanYap(o, b) {
   const gTur = giysiAl(o);
   if (gTur) {
     const giysiler = parcaBagla(hazir(`${TABAN}kiyafet_${C.en}_${gTur}.glb`).scene, kemik, govdeS);
+    // "Size" şekil anahtarı kıyafeti kaslı (Superhero) gövdeye göre genişletir
+    for (const m of giysiler) if (m.morphTargetDictionary && 'Size' in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary.Size] = o.giysi?.bol ?? 1;
     if (o.giysi && o.giysi.renk) for (const m of giysiler) { m.material = m.material.clone(); m.material.color.set(o.giysi.renk); }
     const an = `${C.ad}/${gTur}`;
     if (!gizliOnb.has(an)) { govdeS.updateMatrixWorld(true); gizliOnb.set(an, govdeGizle(govde, giysiler)); }

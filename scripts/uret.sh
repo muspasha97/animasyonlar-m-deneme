@@ -54,6 +54,8 @@ if [ "${SADECE_KONTROL:-0}" = "1" ]; then
 fi
 
 durum render
+# gerçekçi sahnelerde (PBR dokular, iskeletli insan) SwiftShader karesi 30 sn'yi aşabilir: ekran görüntüsü sınırı 180 sn
+sed -i "s/page.screenshot({ type: 'jpeg', quality: 95 })/page.screenshot({ type: 'jpeg', quality: 95, timeout: 180000 })/" "$LIB/core/render/video.mjs" 2>/dev/null || true
 WK=$(nproc); [ "$WK" -gt 6 ] && WK=6
 # yazılım GPU'su (SwiftShader) paralel sayfalarla tıkanabilir (kare başına 30 sn sınırı): başarısızsa 2 sayfayla bir kez daha
 if ! ( cd "$LIB" && node core/render/video.mjs "$D" --fps "$FPS" --workers "$WK" --size "${W}x${H}" --out "$OUT/video.mp4" ) > "$OUT/render.log" 2>&1; then

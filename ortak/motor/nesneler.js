@@ -284,7 +284,7 @@ export const NESNELER = {
       g.add(yer(kutu(P.genislik + 0.1, 0.06, k + 0.04, cer), P.x, py1, -der / 2 - k / 2));
       for (const x of [px0, px1, P.x]) g.add(yer(kutu(0.05, P.yukseklik, k + 0.04, cer), x, (py0 + py1) / 2, -der / 2 - k / 2));
       g.add(yer(kutu(P.genislik, 0.04, k + 0.04, cer), P.x, (py0 + py1) / 2, -der / 2 - k / 2));
-      const camM = M('#9fb8d0', 'cam', { saydam: 0.12 }); const cm = new THREE.Mesh(new THREE.PlaneGeometry(P.genislik, P.yukseklik), camM); cm.position.set(P.x, (py0 + py1) / 2, -der / 2 - k / 2); cm.castShadow = false; cm.userData.konturYok = true; g.add(cm);
+      const camM = M('#9fb8d0', 'cam', { saydam: 0.12 }).clone(); camM.envMapIntensity = 0.12; const cm = new THREE.Mesh(new THREE.PlaneGeometry(P.genislik, P.yukseklik), camM);   // yansıma zayıf: HDRI'daki güneş camda ikinci güneş olmasın cm.position.set(P.x, (py0 + py1) / 2, -der / 2 - k / 2); cm.castShadow = false; cm.userData.konturYok = true; g.add(cm);
       if (o.perde !== false) for (const s of [-1, 1]) { const p = mesh(boz(new THREE.BoxGeometry(0.32, P.yukseklik + 0.5, 0.06, 6, 12, 1), 0.04, s + 9), M(o.perdeRenk || '#7c8fb8', 'kumas', { iki_yuz: true })); p.position.set(P.x + s * (P.genislik / 2 + 0.12), (py0 + py1) / 2 + 0.1, -der / 2 + 0.1); g.add(p); }
     } else arka(-en / 2, en / 2, 0, h);
     if (o.solDuvar !== false) g.add(yer(kutu(k, h, der, duvar), -en / 2 - k / 2, h / 2, 0));

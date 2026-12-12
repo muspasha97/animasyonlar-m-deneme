@@ -38,6 +38,57 @@ def main():
         json.dump(kat, f, ensure_ascii=False, separators=(',', ':'))
         f.write('\n')
     print(len(kat['modeller']), 'model,', len(kat['hdri']), 'hdri,', len(kat['doku']), 'doku →', os.path.getsize(yol), 'bayt')
+    secki(kat, os.path.join(os.path.dirname(yol), 'POLYHAVEN-SECKI.md'))
+
+
+GRUPLAR = [  # (başlık, kategori sözcükleri) — model ilk eşleşen gruba girer
+    ('Oturma, yatak', ['seating', 'bed']), ('Masa', ['table']), ('Raf, dolap', ['shelves', 'cabinet']),
+    ('Aydınlatma', ['lighting']), ('Bitki, saksı', ['plants', 'potted plants', 'flowers']),
+    ('Süs, duvar, vazo, kitap', ['decorative', 'wall decoration', 'vases', 'books']),
+    ('Mutfak, yemek', ['dishes', 'food', 'appliances']), ('Elektronik, ofis', ['electronics', 'office']),
+    ('Ağaç, kaya, doğa', ['trees', 'rocks', 'nature', 'ground cover', 'grass']),
+    ('Yapı, sokak', ['structures', 'buildings']), ('Alet, endüstri', ['tools', 'industrial']),
+    ('Kap, eşya', ['containers', 'props']), ('Diğer', []),
+]
+
+
+def secki(kat, yol):
+    """Yönetmen (LLM) bağlamı için kısa liste: model kimliği (yükseklik m), HDRI'lar gün zamanına göre, dokular."""
+    gr = {b: [] for b, _ in GRUPLAR}
+    for k, (ad, kt, bo, ucgen) in kat['modeller'].items():
+        if ucgen > 300000:
+            continue
+        ks = kt.split('/')
+        for b, s in GRUPLAR:
+            if not s or any(x in ks for x in s):
+                gr[b].append(f'{k} ({bo[2]:.2f})' + (' ⚠ağır' if ucgen > 150000 else ''))
+                break
+    st = ['# Poly Haven seçkisi (CC0) — üretildi: scripts/polyhaven_katalog.py', '',
+          'Kullanım: KURALLAR/MOTOR-KILAVUZU.md §19. Model: `kaynak: "polyhaven:<id>"` (parantezde yükseklik, m).',
+          'HDRI: `gok: { hdri: "<id>" }`. Doku: `oda` → `zeminDoku` / `duvarDoku` / `tavanDoku`. Listede olmayan kimlik kullanma.', '',
+          '## Modeller', '']
+    for b, l in gr.items():
+        if l:
+            st.append(f'**{b}:** ' + ', '.join(sorted(l)))
+            st.append('')
+    st += ['## HDRI (dış mekân; gün zamanına göre)', '']
+    zaman = {}
+    for k, (ad, gz, hv, ort, et) in kat['hdri'].items():
+        if ort == 'outdoor':
+            zaman.setdefault(gz or 'diğer', []).append(k + (f' [{hv}]' if hv and hv != 'clear' else ''))
+    for z in ['sunrise', 'morning', 'midday', 'afternoon', 'sunset', 'dusk', 'night', 'diğer']:
+        if z in zaman:
+            st.append(f'**{z}:** ' + ', '.join(sorted(zaman[z])))
+            st.append('')
+    ic = sorted(k for k, v in kat['hdri'].items() if v[3] == 'indoor')
+    st += ['**iç mekân (pencere dışı için uygun değil; yalnız ışık):** ' + ', '.join(ic[:80]), '', '## Dokular (zemin, duvar, arazi)', '']
+    for b, s in [('Zemin', ['floor']), ('Duvar', ['wall']), ('Arazi', ['terrain', 'ground', 'sand', 'grass', 'soil', 'rock'])]:
+        l = sorted(k for k, (ad, kt) in kat['doku'].items() if any(x in kt.split('/') for x in s))
+        st.append(f'**{b}:** ' + ', '.join(l))
+        st.append('')
+    with open(yol, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(st))
+    print('seçki →', yol, os.path.getsize(yol), 'bayt')
 
 
 if __name__ == '__main__':

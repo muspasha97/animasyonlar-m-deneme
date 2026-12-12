@@ -596,3 +596,60 @@ Motor hatası şu biçimde gelir: `E02 … [motor] <açıklama>. Seçenekler: �
 - [ ] Hiçbir şey bir anda belirmiyor (M1.7). Hiçbir çekim 2,5 sn'den uzun durağan değil (M1.8).
 - [ ] Yazı yüzü ve özneyi örtmüyor. Okuma süresi yetiyor.
 - [ ] `Math.random`, `Date`, `setTimeout` yok. `her(t)` içinde `new` yok.
+
+## 19. Gerçekçi yol: hazır modeller, HDRI gök, iskeletli insan (sürüm 1.1)
+
+Bu bölüm sona eklendi; önceki kurallar geçerli. Gerçekçi bir film istendiğinde (`mod: 'sinematik'`) ilkel nesneler ve sevimli karakter yerine bunları kullan.
+
+**M19.1 Hazır model.** `{ ad, tur: 'model', kaynak: 'polyhaven:<id>', konum, yon, olcek?, boy?, renk?, ust? }`
+- `<id>` yalnızca `ortak/varlik/polyhaven.json` → `modeller` listesinden seçilir (CC0, 522 model). Uydurma kimlik render'ı durdurur (`varlik` aşaması).
+- Model zemine oturur ve ortalanır, ön yüzü yerel +z'dir. `yon` ile çevir.
+- `ust`, yani oturak ya da tabla yüksekliği, modelden ölçülür. `ustunde: '<model adı>'` ile üstüne nesne koyulur, `otur` eylemi `yer: '<model adı>'` ile oturur.
+- Katalogdaki boyut `[en, derinlik, yükseklik]` metredir. Odaya sığdır, mobilya duvara ve birbirine girmesin.
+- Üçgen sayısı 150 000'i geçen modelleri az kullan (render yavaşlar).
+
+**M19.2 Gerçek yüzey dokusu.** `oda` nesnesinde `zeminDoku`, `duvarDoku`, `tavanDoku` alanlarına `polyhaven.json` → `doku` kimliği verilir (ör. `laminate_floor_02`, `herringbone_parquet`, `painted_plaster_wall`, `white_plaster_02`).
+
+**M19.3 HDRI gök.** `gok: { hdri: '<id>', donus?: derece, guc?, parlaklik?, arkaplan?: true }`
+- `<id>` `polyhaven.json` → `hdri` listesinden seçilir. Alanlar: gün zamanı, hava, ortam, etiketler.
+- Ortam ışığı ve yansımalar HDRI'dan gelir. Arka plan aynı yerin fotoğrafıdır, pencereden bakınca gerçek manzara görünür ve kamera hareket edince doğru perspektifle kayar.
+- `donus` manzarayı döndürür. Güneşi pencereye getirmek için kullan.
+- `isik` hazırının `gunes` yönü HDRI'daki güneşle aynı tarafta olmalı (M1 ışık mantığı). Örnek: `isik: { temel: 'ic-aksam', gunes: [195, 9] }`.
+- Gün zamanı ışık hazırıyla tutarlı olmalı: gün batımı HDRI'ı + `ic-aksam` ya da `altin-saat`.
+
+**M19.4 İskeletli insan.** Karakter tanımına `model: 'erkek' | 'kadin'` eklenir. Gerisi §9 gibidir: `konum`, `yon`, `eylemler`, `bakis`.
+- `sac: { tur, renk }`. `tur`: `kisa`, `uzun`, `topuz`, `cok-kisa`, `kazinmis`, `kel`. `renk`: `siyah`, `kahve`, `kumral`, `sari`, `kizil`, `gri`, `beyaz` ya da `#rrggbb`.
+- `sakal: true`.
+- `ten`: `acik`, `bugday`, `esmer`, `koyu`.
+- `giysi`: `gunluk` (gömlek, pantolon, çizme), `gezgin` (kapüşonlu, kemerli), ya da `{ tur, renk }` ile renk tonu.
+- `boy` metre, `yas: 'cocuk' | 'genc'` ölçeği küçültür.
+- Yüz ifadesi ve göz kırpma yoktur. `ifade` yok sayılır; duyguyu beden diliyle (eylem) ve kamerayla anlat.
+
+**M19.5 İnsan eylemleri** (gerçek animasyon klipleri; klip süresi parantezde, sn):
+
+| Eylem | Klip | Not |
+| --- | --- | --- |
+| `dur`, `don` | bekleme | `don` + `yon` ile döner |
+| `konus` | konuşurken el hareketleri | |
+| `kollar-bagla`, `telefon`, `hayir` | döngü | |
+| `evet` (2,5) | baş sallama | sonra bekleme |
+| `yuru`, `yuru-resmi`, `tasi`, `kos`, `hizli-kos`, `comel-yuru`, `yuz` | döngü | `yol` ile; adım fazı mesafeden. Yürüme 0,8–1,4 m/sn, koşu 2,5–5 m/sn |
+| `otur`, `otur-konus` | oturma (1,3) + döngü | `yer: '<model ya da sandalye adı>'`. Kalça oturağa oturur. Önce oturağın önüne yürü |
+| `kalk` (1,0) | oturmadan kalkma | `otur`dan hemen sonra |
+| `yat`, `uyu` | sırtüstü yatış | `yer: '<yatak adı>'`, baş yastıkta |
+| `yataktan-kalk` (1,5) | yerden kalkma | |
+| `al`, `egil` (0,8) | masadan alma | kavrama ≈ başlangıç + 0,4 sn. Masa yüksekliği 0,7–0,8 m |
+| `ic` (1,3) | elindekinden içme | elde tutulan nesne ağza gider |
+| `etkiles` (2,0), `sandik-ac` (1,4), `firlat` (1,3), `tirman` (1 m), `zipla`, `yumruk`, `darbe-al`, `sasir`, `dus` | tek sefer | sonra bekleme (`dus` yerde kalır) |
+| `dans`, `tamir` (diz çökmüş), `comel`, `it`, `sula`, `ek`, `hasat`, `odun-kes`, `fener` | döngü | |
+| `el-salla`, `isaret`, `el-uzat`, `kollar-yukari`, `gerin`, `alkis` | bekleme + kol pozu | |
+
+**M19.6 Elde tutma.** Nesneye `tutan: { karakter: '<ad>', t: [baş, son], el: 'sag' | 'sol' }` eklenir (dizi de olabilir).
+- Nesne `t[0]`'da avuca gider (0,25 sn), `t[1]`'de kendi yerine döner.
+- `al` eyleminde `t[0]` = `al` başlangıcı + 0,4 sn.
+- Elde taşınan nesneye `hareketler` verme.
+- Fincan gibi küçük nesneler için ilkel `silindir` uygundur (`yaricap: 0.042, yukseklik: 0.095, malzeme: 'seramik'`).
+
+**M19.7 Tutarlılık.** Bir filmde sevimli karakter (§9) ile iskeletli insanı karıştırma. Gerçekçi filmde ilkel `kutu`/`kure` ile mobilya yapma; katalogda olan modeli seç.
+
+Örnek: `ornekler/dag-evi/` (oda, Poly Haven mobilya, gün batımı HDRI'ı, fincanı alıp pencerede içen adam).
