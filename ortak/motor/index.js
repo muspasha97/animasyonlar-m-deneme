@@ -6,6 +6,8 @@ import { modAyari, cekirdekKur, malzemeFabrikasi, konturMalzemesi, konturEkle } 
 import { isikZamani, gokKur, zeminKur, suKur, havaKur, ISIK_HAZIRLARI } from './dunya.js';
 import { nesneYap, NESNE_TURLERI } from './nesneler.js';
 import { karakterYap } from './karakter.js';
+import { insanYap, insanDosyalari, INSAN_EYLEMLERI } from './insan.js';
+import { onYukle, hazir, hdriYolu } from './varlik.js';
 import { kameraPlani } from './kamera.js';
 import { yuzen, duser, yolHareketi, sarkac } from './fizik.js';
 import * as T from './temel.js';
@@ -13,7 +15,7 @@ export { THREE };
 export * from './temel.js';
 export const MOTOR_SURUM = '1.0';
 
-const { clamp, lerp, rad, seg, ss, anahtarlar, egri, hata } = T;
+const { clamp, lerp, rad, seg, ss, anahtarlar, egri, hata, aciLerp } = T;
 const HAREKET_TURLERI = ['yuzer', 'duser', 'yol', 'anahtar', 'don', 'sallan', 'gorun', 'kaybol'];
 
 export async function film(S) {
@@ -81,6 +83,8 @@ async function kur(S) {
   b.konumBul = ad => { const v = varlik[ad]; if (!v) return null; const p = new THREE.Vector3(); v.grup.getWorldPosition(p); return [p.x, p.y + (v.r.boy ? v.r.boy * 0.9 : 0.3), p.z]; };
 
   // ---------- 6. Nesneler ----------
+  // modeller (Poly Haven / glTF), dokular, HDRI ve gerçekçi insan varlıkları önceden yüklenir
+  await onYukle(S, insanDosyalari(S.karakterler));
   // fon (yapay zekâ görseli ya da fotoğraf) resimleri önceden yüklenir: nesne kurucuları eşzamanlıdır
   const resimYukle = src => new Promise((ok, hayir) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => hayir(new Error(`[motor] resim yüklenemedi: "${src}" (film klasöründe mi? yol göreli olmalı)`)); im.src = src; });
   for (const o of S.nesneler || []) if (o.tur === 'fon') {
@@ -106,7 +110,7 @@ async function kur(S) {
   for (const o of S.karakterler || []) {
     if (!o.ad) hata('karakter: ad gerekli');
     if (varlik[o.ad]) hata(`"${o.ad}" adı iki kez kullanılmış`);
-    const r = karakterYap(o, b);
+    const r = o.model ? insanYap(o, b) : karakterYap(o, b);
     sahne.add(r.grup);
     varlik[o.ad] = { ad: o.ad, tur: 'karakter', grup: r.grup, r, karakter: true, hareketler: [] };
   }
@@ -178,7 +182,30 @@ async function kur(S) {
     if (v.karakter) return;
     if (v.hareketler.length) { const tb = v.taban; v.grup.position.copy(tb.p); v.grup.rotation.set(0, tb.r, 0); v.grup.scale.setScalar(tb.s); v.grup.visible = true; }
     for (const f of v.hareketler) f(t);
+    if (v.tutan) tutmaUygula(v, t);
   };
+  // elde tutma: nesne, tutan karakterin avucuna gider (geçiş 0,25 sn), bırakınca kendi yerine döner
+  function tutmaUygula(v, t) {
+    let enW = 0, hedef = null;
+    for (const tu of v.tutan) {
+      const w = Math.min(ss(seg(t, tu.t[0] - 0.25, tu.t[0])), 1 - ss(seg(t, tu.t[1], tu.t[1] + 0.25)));
+      if (w > enW) { enW = w; hedef = tu; }
+    }
+    if (!hedef || enW <= 0) return;
+    const k = varlik[hedef.karakter];
+    if (!k || !k.r.elKonum) hata(`nesne "${v.ad}": tutan karakter "${hedef.karakter}" yok ya da gerçekçi (model) karakter değil`);
+    const el = k.r.elKonum(hedef.el || 'sag');
+    const yuk = (v.r.yukseklik || 0.1) * (hedef.kavrama ?? 0.4);
+    const g = v.grup, p0 = g.position.clone();
+    g.position.set(lerp(p0.x, el.x, enW), lerp(p0.y, el.y - yuk, enW), lerp(p0.z, el.z, enW));
+    g.rotation.y = aciLerp(g.rotation.y, k.grup.rotation.y + rad(hedef.yon || 0), enW);
+  }
+  for (const o of S.nesneler || []) if (o.tutan) {
+    const tl = Array.isArray(o.tutan) ? o.tutan : [o.tutan];
+    for (const tu of tl) if (!tu.karakter || !Array.isArray(tu.t)) hata(`nesne "${o.ad}": tutan: { karakter: "<ad>", t: [baş, son], el: "sag"|"sol" } biçiminde olmalı`);
+    varlik[o.ad].tutan = tl;
+    if (!varlik[o.ad].hareketler.length) varlik[o.ad].hareketler.push(() => {});   // her karede kendi yerinden başlasın
+  }
 
   // ---------- 9. Özel kurulum kancası ----------
   const api = { THREE, sahne, M, kamera, varlik, zeminY: zem.zeminY, su, T, ayar,
@@ -276,6 +303,15 @@ async function kur(S) {
   const pmrem = new THREE.PMREMGenerator(cek.renderer);
   const gokSahne = new THREE.Scene(); gokSahne.add(new THREE.Mesh(gok.geometry, gokMat));
   sahne.environment = pmrem.fromScene(gokSahne, 0.03).texture;
+  // HDRI gök (Poly Haven): ışık/yansıma HDRI'dan; arka plan aynı yerin fotoğrafı (pencereden görünen gerçek manzara)
+  const hdri = S.gok && S.gok.hdri ? S.gok : null;
+  if (hdri) {
+    const y = hdriYolu(hdri.hdri), h = hazir(y.hdr);
+    h.mapping = THREE.EquirectangularReflectionMapping;
+    sahne.environment = pmrem.fromEquirectangular(h).texture;
+    if (hdri.arkaplan !== false) { const j = hazir(y.jpg); j.mapping = THREE.EquirectangularReflectionMapping; j.colorSpace = THREE.SRGBColorSpace; sahne.background = j; sahne.backgroundIntensity = hdri.parlaklik ?? 1; gok.visible = false; }
+    sahne.environmentRotation.y = sahne.backgroundRotation.y = rad(hdri.donus || 0);
+  }
   function gokGuncelle(L, t) {
     const u = gokMat.uniforms;
     u.ust.value.copy(L.r.ust); u.ufuk.value.copy(L.r.ufuk); u.alt.value.copy(L.r.alt);
@@ -331,7 +367,7 @@ async function kur(S) {
     const L = isikF(t);
     gokGuncelle(L, t);
     hemi.color.copy(L.r.hemiUst); hemi.groundColor.copy(L.r.hemiAlt); hemi.intensity = L.hemiGuc;
-    sahne.environmentIntensity = icMekan ? 0.25 : 0.25 + L.hemiGuc * 0.35;
+    sahne.environmentIntensity = hdri ? (hdri.guc ?? (icMekan ? 0.6 : 1)) : (icMekan ? 0.25 : 0.25 + L.hemiGuc * 0.35);
     sahne.fog.color.copy(L.r.sis); sahne.fog.density = icMekan ? 0 : L.sisYog * sisCarpan;
     cek.renderer.toneMappingExposure = ayar.pozlama * L.pozlama;
     zem.guncelle(t); if (su) su.guncelle(t);
@@ -416,4 +452,4 @@ async function kur(S) {
   window.READY = true;
 }
 
-export const KATALOG = { nesneler: NESNE_TURLERI, isiklar: Object.keys(ISIK_HAZIRLARI), hareketler: HAREKET_TURLERI };
+export const KATALOG = { nesneler: NESNE_TURLERI, isiklar: Object.keys(ISIK_HAZIRLARI), hareketler: HAREKET_TURLERI, insanEylemleri: Object.keys(INSAN_EYLEMLERI) };

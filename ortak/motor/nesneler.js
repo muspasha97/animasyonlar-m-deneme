@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mulberry, rad, clamp, lerp, anahtarlar, fbm, hata, gurultu2 } from './temel.js';
+import { hazir, modelYolu, dokuMalzeme } from './varlik.js';
 
 const G = () => new THREE.Group();
 const mesh = (geo, mat, golge = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = golge; m.receiveShadow = true; return m; };
@@ -268,7 +269,9 @@ export const NESNELER = {
   // oda: zemin + 3 duvar (arka, sol, sağ) + isteğe bağlı tavan; pencere arka duvarda delik olarak açılır (ay/güneş ışığı içeri girer)
   oda(o, b) {
     const g = G(), M = b.M, en = o.en || 5, der = o.derinlik || 4.5, h = o.yukseklik || 2.7, k = 0.12;
-    const duvar = M(o.duvarRenk || '#d9cbb5', 'siva', { doku_tekrar: 3 }), zeminM = M(o.zeminRenk || '#8a5f3c', o.zeminTur || 'ahsap', { doku_tekrar: 6 });
+    // Poly Haven yüzey dokusu verilirse (zeminDoku/duvarDoku/tavanDoku: "<id>") gerçek malzeme, yoksa motor malzemesi
+    const duvar = o.duvarDoku ? dokuMalzeme(o.duvarDoku, [en / 2.5, h / 2.5]) : M(o.duvarRenk || '#d9cbb5', 'siva', { doku_tekrar: 3 });
+    const zeminM = o.zeminDoku ? dokuMalzeme(o.zeminDoku, [en / 2, der / 2]) : M(o.zeminRenk || '#8a5f3c', o.zeminTur || 'ahsap', { doku_tekrar: 6 });
     const z = kutu(en, 0.05, der, zeminM); z.position.y = -0.025; g.add(z);
     const P = { genislik: 1.3, yukseklik: 1.4, x: 0.6, alt: 0.9, ...(o.pencere || {}) }, pv = o.pencere !== false;
     // arka duvar (z = -der/2), pencere deliği ile dört parçadan
@@ -286,7 +289,7 @@ export const NESNELER = {
     } else arka(-en / 2, en / 2, 0, h);
     if (o.solDuvar !== false) g.add(yer(kutu(k, h, der, duvar), -en / 2 - k / 2, h / 2, 0));
     if (o.sagDuvar !== false) g.add(yer(kutu(k, h, der, duvar), en / 2 + k / 2, h / 2, 0));
-    if (o.tavan !== false) { const tv = kutu(en, 0.05, der, M('#efe8dc', 'siva')); tv.position.y = h + 0.025; g.add(tv); }
+    if (o.tavan !== false) { const tv = kutu(en, 0.05, der, o.tavanDoku ? dokuMalzeme(o.tavanDoku, [en / 2.5, der / 2.5]) : M('#efe8dc', 'siva')); tv.position.y = h + 0.025; g.add(tv); }
     if (o.supurgelik !== false) for (const [w, x, zz, ry] of [[en, 0, -der / 2 + 0.01, 0], [der, -en / 2 + 0.01, 0, Math.PI / 2], [der, en / 2 - 0.01, 0, Math.PI / 2]]) { const s = kutu(w, 0.1, 0.02, M('#f1ece2', 'boya')); s.position.set(x, 0.05, zz); s.rotation.y = ry; g.add(s); }
     return { grup: g, ic: true };
   },
@@ -442,6 +445,27 @@ export const NESNELER = {
     const g = G(), r = mulberry(o.tohum || 6), s = o.boy || 3, mat = b.M(o.renk || '#ffffff', 'kumas');
     for (let i = 0; i < 6; i++) g.add(yer(mesh(new THREE.SphereGeometry(s * (0.25 + r() * 0.2), 16, 12), mat, false), (i - 2.5) * s * 0.22, r() * s * 0.15, (r() - 0.5) * s * 0.2));
     return { grup: g };
+  },
+  // ---- Hazır model (Poly Haven CC0 ya da film klasöründeki .glb) ----
+  // kaynak: "polyhaven:<id>" (katalog: ortak/varlik/polyhaven.json). Model zemine oturtulur ve ortalanır; ön yüz +z.
+  // ust (oturak/tabla yüksekliği) modelin ortasından aşağı ışınla ölçülür: koltukta oturak, masada tabla.
+  model(o, b) {
+    const m = hazir(modelYolu(o.kaynak)).scene.clone(true);
+    m.traverse(c => {
+      if (!c.isMesh) return;
+      c.castShadow = o.golge !== false; c.receiveShadow = true;
+      if (o.renk && c.material) { c.material = c.material.clone(); c.material.color.set(o.renk); }
+    });
+    const g = G(); g.add(m);
+    m.updateMatrixWorld(true);
+    let kt = new THREE.Box3().setFromObject(m), sz = kt.getSize(new THREE.Vector3());
+    if (o.boy) { m.scale.multiplyScalar(o.boy / Math.max(sz.y, 1e-3)); m.updateMatrixWorld(true); kt = new THREE.Box3().setFromObject(m); sz = kt.getSize(new THREE.Vector3()); }
+    const mr = kt.getCenter(new THREE.Vector3());
+    m.position.x -= mr.x; m.position.z -= mr.z; m.position.y -= kt.min.y;
+    g.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, sz.y + 1, sz.z * 0.12), new THREE.Vector3(0, -1, 0));
+    const vur = ray.intersectObject(m, true).find(h => h.object.visible);
+    return { grup: g, ust: o.ust ?? (vur ? vur.point.y : sz.y), yukseklik: sz.y, boyut: { boy: Math.max(sz.x, sz.z), en: Math.min(sz.x, sz.z) } };
   },
   // ---- İlkel şekiller (kaçış kapısı) ----
   kutu(o, b) { const [w, h, d] = o.olcu || [1, 1, 1]; const m = kutu(w, h, d, b.M(o.renk || '#bbbbbb', o.malzeme || 'boya'), o.yuvarlak || 0); m.position.y = h / 2; const g = G(); g.add(m); return { grup: g }; },

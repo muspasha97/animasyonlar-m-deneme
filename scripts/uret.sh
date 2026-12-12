@@ -25,6 +25,11 @@ cp -r "$KOK/$KAYNAK/$FILM" "$LIB/$D" || bitir "kopyala"
 rm -f "$LIB/$D/LLM-PAKETI.md"
 # ortak kütüphane (film motoru): sayfalar /ortak/... ile içe aktarır
 rm -rf "${LIB:?}/ortak"; [ -d "$KOK/ortak" ] && cp -r "$KOK/ortak" "$LIB/ortak"
+# Poly Haven (CC0) modelleri / HDRI / dokular: filmde başvuru varsa indir (önbellek ~/.cache/polyhaven)
+if grep -qE "polyhaven:|hdri[[:space:]]*:|[dD]oku[[:space:]]*:[[:space:]]*['\"]" "$KOK/$KAYNAK/$FILM/index.html" 2>/dev/null; then
+  durum varlik
+  python3 "$KOK/scripts/polyhaven.py" "$LIB/$D" "$LIB/ortak" > "$OUT/varlik.log" 2>&1 || { cat "$OUT/varlik.log"; bitir "varlik"; }
+fi
 
 durum fontlar
 "$PY" "$KOK/scripts/fontlar.py" "$LIB/$D" > "$OUT/fontlar.log" 2>&1 || echo "fontlar.py hata verdi" >> "$OUT/fontlar.log"

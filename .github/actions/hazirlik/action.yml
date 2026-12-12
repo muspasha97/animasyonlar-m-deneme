@@ -31,6 +31,13 @@ runs:
         key: enstruman-v1-${{ github.run_id }}
         restore-keys: enstruman-v1-
 
+    - name: Önbellek (Poly Haven CC0 varlıkları)
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/polyhaven
+        key: polyhaven-v1-${{ github.run_id }}
+        restore-keys: polyhaven-v1-
+
     - name: ffmpeg 8 (statik) ve fontlar
       shell: bash
       run: |

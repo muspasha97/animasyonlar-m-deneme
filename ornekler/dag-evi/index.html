@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Dağ Evi</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+// Gerçekçi örnek: Poly Haven (CC0) mobilya, zemin/duvar dokusu ve gün batımı HDRI'ı; Quaternius (CC0) iskeletli insan.
+film({
+  id: 'dag-evi', revizyon: 'r01', mod: 'sinematik', sure: 16, kadraj: '16:9',
+  isik: { temel: 'ic-aksam', gunes: [195, 9], gunesGuc: 2.4, hemiGuc: 0.3 },
+  gok: { hdri: 'kiara_8_sunset', donus: 147 },
+  sahneler: [
+    { id: 'S01', t: [0, 6.6], ad: 'Fincan' },
+    { id: 'S02', t: [6.6, 16], ad: 'Pencere' },
+  ],
+  nesneler: [
+    { ad: 'oda', tur: 'oda', en: 6, derinlik: 5, yukseklik: 2.8, zeminDoku: 'laminate_floor_02', duvarDoku: 'painted_plaster_wall',
+      pencere: { x: 0.4, genislik: 2.8, yukseklik: 1.7, alt: 0.7 }, perdeRenk: '#d8cdb8' },
+    { ad: 'kanepe', tur: 'model', kaynak: 'polyhaven:sofa_02', konum: [-1.4, 0, 1.0], yon: 165 },
+    { ad: 'sehpa', tur: 'model', kaynak: 'polyhaven:modern_coffee_table_01', konum: [-1.2, 0, -0.1], yon: 165 },
+    { ad: 'masa', tur: 'model', kaynak: 'polyhaven:round_wooden_table_02', konum: [1.25, 0, -0.45] },
+    { ad: 'fincan', tur: 'silindir', ustunde: 'masa', konum: [-0.05, 0, 0.18], yaricap: 0.042, yukseklik: 0.095, renk: '#efe9df', malzeme: 'seramik',
+      tutan: { karakter: 'adam', t: [4.82, 16], el: 'sag' } },
+    { ad: 'bitki', tur: 'model', kaynak: 'polyhaven:potted_plant_01', konum: [2.45, 0, -1.95] },
+    { ad: 'kitaplik', tur: 'model', kaynak: 'polyhaven:wooden_bookshelf_worn', konum: [-2.68, 0, -1.0], yon: 90 },
+    { ad: 'tablo', tur: 'model', kaynak: 'polyhaven:hanging_picture_frame_01', konum: [2.97, 1.25, 0.6], yon: -90 },
+    { ad: 'hali', tur: 'hali', konum: [-1.1, 0, 0.3], en: 2.4, derinlik: 1.7, renk: '#8a6f5a' },
+  ],
+  karakterler: [
+    {
+      ad: 'adam', model: 'erkek', sac: { tur: 'kisa', renk: 'kahve' }, sakal: true, giysi: 'gunluk',
+      konum: [2.3, 0, 1.8], yon: -120,
+      eylemler: [
+        { t: [0, 0.6], ad: 'dur' },
+        { t: [0.6, 4.4], ad: 'yuru', yol: [[2.3, 1.8], [1.75, 0.95], [1.25, 0.28]] },
+        { t: [4.4, 6.6], ad: 'al', yon: 180 },
+        { t: [6.6, 9.4], ad: 'yuru', yol: [[1.25, 0.28], [0.95, -0.8], [0.55, -1.75]] },
+        { t: [9.4, 12.6], ad: 'ic', yon: 180 },
+        { t: [12.6, 16], ad: 'dur', yon: 180 },
+      ],
+      bakis: [[0, null], [1.0, 'masa'], [6.8, null], [12.8, [0.6, 1.3, -8]]],
+    },
+  ],
+  cekimler: [
+    { id: 'C01', t: [0, 4.4], konum: [[-2.3, 1.55, 2.2], [-1.9, 1.5, 2.0]], bak: [[0.8, 1.1, -0.6], [1.0, 1.1, -0.4]], lens: 24, acilis: 0.8 },
+    { id: 'C02', t: [4.4, 6.6], ozne: 'adam', boy: 'orta', aci: 'uc-ceyrek', lens: 40 },
+    { id: 'C03', t: [6.6, 9.4], ozne: 'adam', boy: 'tam', aci: { yatay: 120, dikey: 6 }, hareket: 'takip', lens: 30 },
+    { id: 'C04', t: [9.4, 12.6], ozne: 'adam', boy: 'orta', aci: 'yan', lens: 45 },
+    { id: 'C05', t: [12.6, 16], konum: [[0.9, 1.45, 1.6], [0.75, 1.5, 1.2]], bak: [[0.4, 1.25, -2.5], [0.4, 1.3, -2.5]], lens: 28, kapanis: 1.5 },
+  ],
+  olcutler: [
+    { id: 'S01-K08-1', t: 2.5, olcut: 'Adam odada masaya doğru yürüyor; pencereden gün batımında dağlar görünüyor.' },
+    { id: 'S01-K08-2', t: 5.5, olcut: 'Adam fincanı masadan aldı; fincan sağ elinde.' },
+    { id: 'S02-K08-1', t: 10.0, olcut: 'Adam pencerenin önünde fincandan içiyor; fincan ağzında.' },
+    { id: 'S02-K08-2', t: 14.0, olcut: 'Adam arkadan, pencerenin önünde; dışarıda gün batımı ve dağlar.' },
+  ],
+});
+</script>
+</body>
+</html>
