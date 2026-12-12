@@ -107,6 +107,16 @@ Kullanıcı geri bildirimi: karakterler tuhaf, fincan elde değil, pencere köt�
 6. Örnek `ornekler/dag-evi/` (16 sn): render 348 sn, hatasız. Gerçekçi sahnede SwiftShader karesi ~10 sn (tam boy) → `uret.sh` video.mjs ekran görüntüsü sınırını 180 sn'ye yamalar.
 7. **Blender deneyi** (`blender-deneme.yml`): aynı oda Cycles 32 örnek + OIDN kare 52 sn (96 örnek 115 sn), EEVEE (Mesa llvmpipe) 80–110 sn. Görüntü three.js'ten belirgin gerçekçi. 20 sn film ≈ 7 CPU saati → 20 paralel matris işiyle ~25 dk. Gelecek seçenek: aynı `film({...})` tanımını Blender'a çeviren arka uç.
 
+## 3f. 2026-12-12 (devam): Blender pilotu, Pixar tarzı karakter
+
+Kullanıcı: "daha iyi ama profesyonel değil" + referans "Dino Ailesi" (sinema filmi, 90 dk). Sonuç: birebir yapılamaz (yüz animasyonu elle), ama ışık/renk/alan derinliği/kurgu yapılabilir; en büyük kazanç **ifadeli çizgi film karakteri**.
+- **Lisans kararı (kullanıcı, 2026-12-12):** CC-BY varlık serbest; videoya isim YAZILMAZ, yalnız Telegram/rapor mesajına "herkese açık paylaşırsan şu ismi yaz" notu.
+- **Blender Studio karakterleri** girişsiz indirilir (`/download-source/...`, 302 → imzalı S3). `blender-kesif.yml` + `scripts/blender_kesif.py`: Snow (genç erkek, CloudRig, 1494 kemik, poz kütüphanesi: Eyemask Angry/Sad/Closed/Relaxed…, Mouth Ff/Oo/Teethsmile… (dudak senkronu için), Hand …), Victoria, Jay, Gabby, Phil çalışıyor; Rain v4 ve Ellie açılmadı. Blender 5.2.5.
+- **`blender-pilot.yml` + `scripts/blender_pilot.py`:** kur işi (Snow + UAL klipleri aktarılır, yüz pozları ağırlıkla karıştırılıp anahtarlanır, AIM-Eye göz hedefi, Poly Haven oda 2k doku, kiara_8_sunset HDRI'ın güneşi otomatik döndürülür, güneş + portal + dolgu, 4 kamera TRACK_TO + DOF, AgX Punchy + doygunluk) → `sahne.blend` (paketli ~185 MB) → 20 parçalı `ciz` matrisi (`-f a..b`) → `birlestir` (ffmpeg crf 16, Telegram'a CC-BY notuyla). Girdi `kareler` boşsa tam film.
+- Aktarım: dünya uzayı `q_hedef = D·C·dinlenme_hedef`, D = kaynak poz·kaynak dinlenme⁻¹; C yalnız kol/bacakta (çocuk kemik yönü hizalama), gövde/boyun/başta birim. Kemikler derinlik sırasıyla `pb.matrix` + her derinlikte `view_layer.update()`. IK→FK: `Properties` kemiğindeki `ik_*` = 0. 360 kare pişirme ~100 sn.
+- **Tuzak:** CloudRig `FK-Toes` ebeveynsiz + Armature kısıtı → `pb.matrix` atanınca çift dönüşüm, ayakkabı ucu 20 m uzar ("tahta"). Ayak parmakları aktarılmaz. Benzer kısıtlı kontrollerde `matrix` yerine yerel dönüş yaz.
+- Ölçüm: 1080p, 32 örnek, kare 50–200 sn (yakın plan + DOF en pahalı); 15 sn ≈ 40–50 dk duvar saati.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
