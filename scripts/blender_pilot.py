@@ -225,7 +225,7 @@ for yan, ay in (('l', 'L'), ('r', 'R')):
         f'thigh_{yan}': [f'FK-Thigh.{ay}', f'FK-UpperLeg.{ay}', f'FK-Leg.{ay}'],
         f'calf_{yan}': [f'FK-Shin.{ay}', f'FK-Knee.{ay}', f'FK-Calf.{ay}', f'FK-LowerLeg.{ay}'],
         f'foot_{yan}': [f'FK-Foot.{ay}', f'FK-Ankle.{ay}'],
-        f'ball_{yan}': [f'FK-Toes.{ay}', f'FK-Toe.{ay}', f'FK-Ball.{ay}'],
+        # ayak parmakları aktarılmaz: FK-Toes ebeveynsiz, Armature kısıtıyla ayağı izliyor
     })
 COCUK = {'pelvis': 'spine_01', 'spine_01': 'spine_02', 'spine_02': 'spine_03', 'spine_03': 'neck_01', 'neck_01': 'Head'}
 for yan in 'lr':
