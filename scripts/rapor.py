@@ -40,6 +40,7 @@ for u in js('hareket_uyari.json', []):
 # aşama hataları (doğrulamadan sonra)
 ASAMA = {
     'kopyala': ('E03', '§1', 'Film klasörü kopyalanamadı (filmler/<id>/ yok mu?).'),
+    'varlik': ('—', 'M19', 'Poly Haven varlığı indirilemedi (kimlik ortak/varlik/POLYHAVEN-SECKI.md listesinde mi?). Günlüğün sonu:\n' + '\n'.join(oku('varlik.log').strip().splitlines()[-6:])),
     'render': ('E02', '§1', 'Render durdu. Günlüğün sonu:\n' + '\n'.join(oku('render.log').strip().splitlines()[-8:])),
     'ses': ('E11', '§15', 'Ses üretilemedi. Günlüğün sonu:\n' + '\n'.join(oku('ses.log').strip().splitlines()[-8:])),
     'birlestir': ('—', '§1', 'Video ve ses birleştirilemedi. Günlüğün sonu:\n' + '\n'.join(oku('mux.log').strip().splitlines()[-6:])),

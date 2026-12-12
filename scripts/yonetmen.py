@@ -230,6 +230,7 @@ def sistem_metni():
     senaryo = oku(os.path.join(KOK, 'KURALLAR', 'SENARYO-KURALLARI.md'))
     fizik = bolum(senaryo, r'^## 18\. ')
     parca = [talimat, '\n\n---\n\n# MOTOR-KILAVUZU.md (tam metin)\n\n', kilavuz,
+             '\n\n---\n\n', oku(os.path.join(KOK, 'ortak', 'varlik', 'POLYHAVEN-SECKI.md')),
              '\n\n---\n\n# KOD-KURALLARI §15 — ses sözleşmesi (EV türleri, MUSIC enstrümanları)\n\n', ses,
              '\n\n---\n\n# SENARYO-KURALLARI §18 — fizik ve mantık ilkeleri (P1–P12)\n\n', fizik,
              '\n\n---\n\n# ÖRNEK FİLMLER (hattan geçmiş, çalışan; biçimi aynen izle)\n']
@@ -270,6 +271,10 @@ def dene(film):
         log = '\n'.join(oku(os.path.join(OUT, 'gorsel.log')).strip().splitlines()[-6:])
         hatalar.append({'kod': '—', 'kural': 'fon', 'mesaj': 'Fon görseli üretilemedi (görsel kotası dolmuş ya da servis kapalı olabilir). '
                         f'`fon` nesnesini kaldır, sahneyi motorun kendi nesneleriyle kur.\n{log}'})
+    elif durum == 'varlik':
+        log = '\n'.join(oku(os.path.join(OUT, 'varlik.log')).strip().splitlines()[-6:])
+        hatalar.append({'kod': '—', 'kural': 'M19', 'mesaj': 'Poly Haven varlığı indirilemedi: kimlik seçkide yok ya da türü yanlış '
+                        f'(model kimliği HDRI yerine vb.). Yalnız "Poly Haven seçkisi" listesindeki kimlikleri kullan.\n{log}'})
     elif durum not in ('kontrol-tamam', 'dogrulama') and not hatalar:
         log ='\n'.join((oku(os.path.join(OUT, 'kontrol.log')) or oku(os.path.join(OUT, 'dogrulama.log'))).strip().splitlines()[-12:])
         hatalar.append({'kod': '—', 'kural': '—', 'mesaj': f'Deneme "{durum}" aşamasında durdu. Günlük sonu:\n{log}'})

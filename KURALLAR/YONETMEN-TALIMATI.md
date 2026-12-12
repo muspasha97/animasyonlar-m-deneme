@@ -70,3 +70,11 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 - `resim: 'fon-<ad>.jpg'`, `derinlik: 'fon-<ad>-d.png'`, `tohum` ver; `konum: [0, 0, -26]`, `yukseklik: 26`, `taban: -10` iyi bir başlangıçtır (kılavuzdaki `fon` satırı).
 - `isik` hazırını resmin saatine uydur (altın saat resmi → `altin-saat`). Kamerayı fonun önünde tut; `kaydir` ve `yaklas` paralaksı en iyi gösterir.
 - Hata raporunda "Fon görseli üretilemedi" görürsen `fon`'u kaldır ve sahneyi motorla kur.
+
+## Y8. Gerçekçi yol (varsayılan: insanlı ve iç mekân filmleri)
+- Kullanıcı açıkça çizgi film, masal ya da sevimli üslup istemediyse insanlı filmleri **gerçekçi yolla** kur (MOTOR-KILAVUZU §19, örnek `dag-evi`): `mod: 'sinematik'`, karakterlerde `model: 'erkek' | 'kadin'`, mobilyada `tur: 'model'` + Poly Haven seçkisi, odada `zeminDoku`/`duvarDoku`, gökte `gok: { hdri }`.
+- Kimlikleri yalnızca "Poly Haven seçkisi" listesinden al; listede yoksa en yakınını seç. Uydurma kimlik render'ı durdurur.
+- Pencereli sahnede manzarayı HDRI verir: gün zamanına uygun bir dış mekân HDRI'ı seç (gün batımı → `sunset` listesi). `isik`'in güneş yönünü pencereden içeri gelecek şekilde ver (`gunes: [180–200, 5–15]`, arka duvardaki pencere için).
+- İnsan eylemlerini §19.5 tablosundan seç. Elde nesne için `tutan` kullan; `al` ile alınan nesnede `t[0]` = `al` başlangıcı + 0,4.
+- Yüz ifadesi yok: duyguyu eylem (`kollar-bagla`, `evet`, `hayir`, `konus`), bakış (`bakis`) ve kamera ile anlat.
+- Sevimli karakter ile iskeletli insanı aynı filmde karıştırma.
