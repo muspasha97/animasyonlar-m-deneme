@@ -338,7 +338,7 @@ Y0, Y1 = 1.0, 5.2                       # yürüyüş zamanı
 yol_uz = (VAR - BASLA).length
 YON = math.atan2((VAR - BASLA).x, -(VAR - BASLA).y)
 PENCERE_YON = math.pi
-K04 = Vector((1.85, 2.35, 1.6))         # yakın plan kamerası (40 mm, yüze ~1,5 m)
+K04 = Vector((1.72, 2.02, 1.6))         # yakın plan kamerası (40 mm, yüze ~1,3 m; perdenin ÖNÜNDE, perde y≥2,19)
 PENCERE_HEDEF = Vector((0.2, 6.0, 2.4))
 
 
@@ -650,7 +650,7 @@ if yt is not None:
     lo2 = bpy.data.objects.new('masa_lambasi', ll2); sahne.collection.objects.link(lo2); lo2.location = (-2.35, 1.4, ytboy.z + 0.62)
 esya('wicker_basket_01', (-2.6, 0.95), 0)
 esya('potted_plant_04', (PX + 0.95, 2.4, PA + 0.02), 0)            # pencere pervazında küçük bitki
-esya('modern_ceiling_lamp_01', (-0.3, -0.4, YUK - 0.95), 0)         # tavan lambası
+esya('modern_ceiling_lamp_01', (1.3, 0.0, YUK - 0.95), 0)         # tavan lambası
 
 
 # kitaplık: her rafa farklı renk, boy ve eğimde kitap (G7: boş raf yasak)
@@ -928,7 +928,7 @@ def fr(t):
 kamera('C01', (-2.7, -2.2, 1.5), (-2.4, -1.9, 1.45), fr(0), fr(4.2), gogus_hedef, 24, 5.6)                 # G1: tanıtma, boy 2
 kamera('C02', (2.55, 1.0, 1.55), (2.4, 1.35, 1.52), fr(4.2), fr(6.9), profil_hedef, 50, 3.2, odak=yuz_hedef)  # profil, boy 3-4, 2.2 m
 kamera('C03', (-0.3, 0.3, 1.75), (-0.15, 0.6, 1.72), fr(6.9), fr(9.6), sabit, 30, 4.0, odak=gogus_hedef)    # omuz üstü, bilgi saklama
-kamera('C04', (K04.x + 0.2, K04.y + 0.03, K04.z), K04, fr(9.6), KARE, yuz_hedef, 40, 2.4)                 # yavaş yaklaşma, boy 5, 1.5 m
+kamera('C04', (K04.x + 0.22, K04.y + 0.02, K04.z), K04, fr(9.6), KARE, yuz_hedef, 40, 2.4)                 # yavaş yaklaşma, boy 5, 1.5 m
 sahne.camera = bpy.data.objects['C01']
 
 # ---------------------------------------------------------------- 7. çizim ayarları
@@ -955,7 +955,7 @@ for bak in ('AgX - Punchy', 'Punchy'):
         sahne.view_settings.look = bak; break
     except Exception:
         pass
-sahne.view_settings.exposure = 0.3
+sahne.view_settings.exposure = 0.55
 
 
 def renk_ayari(doygunluk=1.14):
