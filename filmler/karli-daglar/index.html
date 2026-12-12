@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Karlı Dağlar</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+import { film } from '/ortak/motor/index.js';
+
+const AKOR = [['D4', 'F#4', 'A4'], ['B3', 'D4', 'F#4'], ['G3', 'B3', 'D4'], ['A3', 'C#4', 'E4']];
+const MUZIK = [];
+AKOR.forEach((n, i) => n.forEach((p) => {
+  MUZIK.push({ t: 1.0 + i * 3.5, inst: 'synth:pad', pitch: p, dur: 3.4, vel: 0.36, pan: 0 });
+}));
+
+film({
+  id: 'karli-daglar', revizyon: 'r03', mod: 'sinematik', sure: 15, kadraj: '16:9',
+  isik: { temel: 'ic-aksam', gunes: [190, 12], gunesGuc: 1.15, hemiUst: '#c6d2e0', hemiAlt: '#5c4e44', hemiGuc: 0.7 },
+  gok: { hdri: 'qwantani_late_afternoon_puresky', donus: 160 },
+  gorunum: { pozlama: 1.15, golgeTon: [0, 0.01, 0.03] },
+  sahneler: [
+    { id: 'S01', t: [0, 6.8], ad: 'Kanepede' },
+    { id: 'S02', t: [6.8, 15], ad: 'Pencereye' },
+  ],
+  nesneler: [
+    { ad: 'oda', tur: 'oda', en: 6.2, derinlik: 5.0, yukseklik: 2.8,
+      zeminDoku: 'herringbone_parquet', duvarDoku: 'painted_plaster_wall', tavanDoku: 'white_plaster_02',
+      pencere: { x: 0.4, genislik: 3.0, yukseklik: 1.75, alt: 0.65 }, perdeRenk: '#d9d2c5' },
+    { ad: 'kanepe', tur: 'model', kaynak: 'polyhaven:sofa_02', konum: [-1.1, 0, 0.85], yon: 155 },
+    { ad: 'hali', tur: 'hali', konum: [-0.8, 0, 0.0], en: 2.6, derinlik: 2.0, renk: '#7c6d63' },
+    { ad: 'sehpa', tur: 'model', kaynak: 'polyhaven:side_table_01', konum: [-2.35, 0, 0.75] },
+    { ad: 'lamba', tur: 'masa-lambasi', ustunde: 'sehpa', konum: [0, 0, 0], guc: 1.35 },
+    { ad: 'kitaplik', tur: 'model', kaynak: 'polyhaven:wooden_bookshelf_worn', konum: [-2.75, 0, -1.2], yon: 90 },
+    { ad: 'bitki', tur: 'model', kaynak: 'polyhaven:potted_plant_01', konum: [2.45, 0, -1.95] },
+    { ad: 'koltuk', tur: 'model', kaynak: 'polyhaven:ArmChair_01', konum: [1.9, 0, 0.6], yon: -135 },
+    { ad: 'sehpa2', tur: 'model', kaynak: 'polyhaven:round_wooden_table_02', konum: [2.2, 0, -0.4] },
+    { ad: 'vazo', tur: 'model', kaynak: 'polyhaven:ceramic_vase_01', ustunde: 'sehpa2', konum: [0, 0, 0] },
+    { ad: 'tepe-on', tur: 'dag', konum: [5, 0, -32], boy: 6, genislik: 6.5, kar: 0.95, renk: '#cfd8e3', etekRenk: '#e4eaf0' },
+    { ad: 'dag1', tur: 'dag', konum: [-14, 0, -52], boy: 22, genislik: 3.0, kar: 0.75, renk: '#556578', etekRenk: '#d8e1eb' },
+    { ad: 'dag2', tur: 'dag', konum: [12, 0, -58], boy: 26, genislik: 3.2, kar: 0.8, renk: '#4b5b6e', etekRenk: '#dce4ed' },
+    { ad: 'dag3', tur: 'dag', konum: [36, 0, -70], boy: 30, genislik: 3.4, kar: 0.85, renk: '#5a6a7d', etekRenk: '#e0e7ef' },
+    { ad: 'cam1', tur: 'agac', cesit: 'cam', konum: [-5.5, 0, -16], boy: 6.5, tohum: 4 },
+    { ad: 'cam2', tur: 'agac', cesit: 'cam', konum: [8.5, 0, -20], boy: 7.2, tohum: 9 },
+  ],
+  karakterler: [
+    {
+      ad: 'selin', model: 'kadin', sac: { tur: 'uzun', renk: 'kahve' },
+      giysi: { tur: 'gunluk', renk: '#d4c0a5' },
+      konum: [-0.1, 0, -0.6], yon: -135,
+      eylemler: [
+        { t: [0, 1.4], ad: 'yuru', yol: [[-0.1, -0.6], [-0.85, 0.25]] },
+        { t: [1.4, 7.4], ad: 'otur', yer: 'kanepe', gecis: 0.7 },
+        { t: [7.4, 8.6], ad: 'kalk' },
+        { t: [8.6, 11.4], ad: 'yuru', yol: [[-0.85, 0.25], [-0.2, -0.7], [0.35, -1.75]] },
+        { t: [11.4, 15.0], ad: 'dur', yon: 180 },
+      ],
+      bakis: [[0, 'kanepe'], [1.8, [0.4, 1.5, -10]], [7.4, null], [11.4, [0.4, 1.45, -10]]],
+    },
+  ],
+  cekimler: [
+    { id: 'C01', t: [0, 3.5], konum: [[2.1, 1.5, 2.1], [1.75, 1.45, 1.9]], bak: [[-0.2, 1.05, -0.8], [-0.1, 1.1, -1.1]], lens: 24, acilis: 0.8 },
+    { id: 'C02', t: [3.5, 6.8], konum: [[-2.05, 1.35, 1.35], [-1.85, 1.32, 1.15]], bak: [[-0.2, 1.05, -1.2], [0.0, 1.1, -1.5]], lens: 35 },
+    { id: 'C03', t: [6.8, 9.0], ozne: 'selin', boy: 'tam', aci: { yatay: -45, dikey: 8 }, dunyaAcisi: true, hareket: 'uzaklas', miktar: 0.15, referans: 8.4, lens: 35 },
+    { id: 'C04', t: [9.0, 11.8], ozne: 'selin', boy: 'orta', aci: { yatay: -25, dikey: 6 }, dunyaAcisi: true, hareket: 'takip', lens: 42 },
+    { id: 'C05', t: [11.8, 15.0], konum: [[1.05, 1.45, 0.25], [0.85, 1.48, -0.35]], bak: [[0.35, 1.3, -2.5], [0.35, 1.35, -2.5]], lens: 28, kapanis: 1.2 },
+  ],
+  olcutler: [
+    { id: 'S01-K08-1', t: 2.5, olcut: 'Selin kanepeye oturuyor; pencereden dışarıda karlı dağlar görünüyor.' },
+    { id: 'S01-K08-2', t: 5.0, olcut: 'Selin kanepede oturmuş pencereden karlı dağları izliyor.' },
+    { id: 'S02-K08-1', t: 8.2, olcut: 'Selin kanepeden kalkıyor.' },
+    { id: 'S02-K08-2', t: 10.5, olcut: 'Selin pencereye doğru yürüyor; adımları zeminde.' },
+    { id: 'S02-K08-3', t: 13.5, olcut: 'Selin pencerenin önünde arkadan; dışarıda karlı dağlar görünüyor.' },
+  ],
+  ses: { muzik: MUZIK },
+});
+</script>
+</body>
+</html>
