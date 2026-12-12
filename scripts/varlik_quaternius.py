@@ -15,6 +15,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -36,12 +38,24 @@ def indir(oyun):
     cj = http.cookiejar.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
     op.addheaders = [('User-Agent', 'Mozilla/5.0'), ('X-Requested-With', 'XMLHttpRequest')]
+    def ac(istek):
+        for bekle in (0, 20, 45, 90, 150):
+            time.sleep(bekle)
+            try:
+                return op.open(istek)
+            except urllib.error.HTTPError as e:
+                if e.code != 429:
+                    raise
+                print('  429, bekleniyor', bekle)
+        raise SystemExit('itch.io sürekli 429 döndürüyor')
+
+    time.sleep(3)
     taban = f'https://quaternius.itch.io/{oyun}'
-    sayfa = op.open(taban).read().decode()
+    sayfa = ac(taban).read().decode()
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', sayfa).group(1)
     veri = urllib.parse.urlencode({'csrf_token': csrf}).encode()
-    url = json.loads(op.open(urllib.request.Request(taban + '/download_url', data=veri, method='POST')).read())['url']
-    d = op.open(url).read().decode()
+    url = json.loads(ac(urllib.request.Request(taban + '/download_url', data=veri, method='POST')).read())['url']
+    d = ac(url).read().decode()
     yollar = []
     for uid, ad in re.findall(r'data-upload_id="(\d+)".*?title="([^"]+)"', d, re.S):
         if not ad.endswith('.zip'):
@@ -49,8 +63,8 @@ def indir(oyun):
         yol = os.path.join(GECICI, ad.replace('/', '_'))
         if not os.path.exists(yol):
             q = urllib.parse.urlencode({'source': 'view_game', 'as_props': 1, 'after_download_lightbox': 1})
-            r = json.loads(op.open(urllib.request.Request(f'{taban}/file/{uid}?{q}', data=veri, method='POST')).read())
-            with op.open(r['url']) as y, open(yol + '.part', 'wb') as f:
+            r = json.loads(ac(urllib.request.Request(f'{taban}/file/{uid}?{q}', data=veri, method='POST')).read())
+            with ac(r['url']) as y, open(yol + '.part', 'wb') as f:
                 shutil.copyfileobj(y, f, 1 << 20)
             os.replace(yol + '.part', yol)
         print('paket', oyun, ad, os.path.getsize(yol))
@@ -118,6 +132,36 @@ def klipler(yol):
     return out
 
 
+def ilerlemeler(yol):
+    """Kök hareketli (RM) GLB: her klipte 'root' (yoksa 'pelvis') düğümünün yatay yer değiştirmesi (m / döngü)."""
+    b = open(yol, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    bin0 = 20 + n + 8
+
+    def oku(ai):
+        a = j['accessors'][ai]
+        bv = j['bufferViews'][a['bufferView']]
+        k = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        bas = bin0 + bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+        adim = bv.get('byteStride', 4 * k)
+        return [struct.unpack_from(f'<{k}f', b, bas + i * adim) for i in range(a['count'])]
+
+    dugum = {i: d.get('name') for i, d in enumerate(j['nodes'])}
+    out = {}
+    for an in j.get('animations', []):
+        en = 0.0
+        for hedef in ('root', 'pelvis'):
+            for c in an['channels']:
+                if c['target'].get('path') == 'translation' and dugum.get(c['target'].get('node')) == hedef:
+                    v = oku(an['samplers'][c['sampler']]['output'])
+                    en = max(en, ((v[-1][0] - v[0][0]) ** 2 + (v[-1][2] - v[0][2]) ** 2) ** 0.5)
+            if en > 0.01:
+                break
+        out[an['name']] = round(en, 3)
+    return out
+
+
 zipler = {}
 for p in PAKETLER:
     for z in indir(p):
@@ -174,9 +218,13 @@ for no, zad, ic in (
     hedef = os.path.join(CIKTI, f'anim_{no}.glb')
     with zipfile.ZipFile(zipler[zad]) as z:
         open(hedef, 'wb').write(z.read(ic))
+    rm = os.path.join(GECICI, f'rm_{no}.glb')
+    with zipfile.ZipFile(zipler[zad]) as z:
+        open(rm, 'wb').write(z.read(ic.replace('_Standard.glb', '_Standard_RM.glb')))
+    ilr = ilerlemeler(rm)
     gt('resample', hedef, hedef)
     for ad, sure in klipler(hedef).items():
-        katalog['klipler'][ad] = {'dosya': f'anim_{no}.glb', 'sure': sure}
+        katalog['klipler'][ad] = {'dosya': f'anim_{no}.glb', 'sure': sure, 'ilerleme': ilr.get(ad, 0)}
     print('anim', hedef, os.path.getsize(hedef))
 
 for z in zipler.values():
