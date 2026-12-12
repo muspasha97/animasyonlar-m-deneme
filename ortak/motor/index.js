@@ -106,6 +106,11 @@ async function kur(S) {
     sahne.add(g);
     varlik[o.ad] = { ad: o.ad, tur: o.tur, grup: g, r, taban: { p: g.position.clone(), r: g.rotation.y, s: g.scale.x }, hareketler: [] };
   }
+  // gerçekçi yol (HDRI ya da iskeletli insan) ile stilize motor nesneleri karışmasın (M19.7)
+  if ((S.gok && S.gok.hdri) || (S.karakterler || []).some(k => k.model)) {
+    const stil = (S.nesneler || []).filter(o => ['dag', 'agac', 'cali', 'kaya', 'bulut', 'ev', 'cicekler', 'fon'].includes(o.tur)).map(o => `${o.ad} (${o.tur})`);
+    if (stil.length) uyarilar.push(`M19.7: gerçekçi filmde stilize nesne: ${stil.join(', ')}. Manzarayı HDRI verir; yakın nesneler için Poly Haven modeli seç`);
+  }
   // ---------- 7. Karakterler ----------
   for (const o of S.karakterler || []) {
     if (!o.ad) hata('karakter: ad gerekli');

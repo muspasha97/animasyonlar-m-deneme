@@ -79,3 +79,4 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 - Yüz ifadesi yok: duyguyu eylem (`kollar-bagla`, `evet`, `hayir`, `konus`), bakış (`bakis`) ve kamera ile anlat.
 - Sevimli karakter ile iskeletli insanı aynı filmde karıştırma.
 - HDRI'ı isteğin manzarasına göre seç: seçkideki köşeli parantez etiketlerine bak (ör. dağ → `mountain`, kar → `snow`, deniz → `beach`/`sea`). Kimliği `_puresky` ile biten HDRI'lar yalnız gökyüzüdür; pencereden manzara görünecekse kullanma.
+- Gerçekçi filmde motorun stilize nesnelerini (`dag`, `agac`, `cali`, `kaya`, `bulut`, `ev`, `cicekler`, `fon`) kullanma: pencere dışını HDRI doldurur; ağaç/kaya gerekiyorsa seçkideki Poly Haven modelini al. Motor bunu M19.7 uyarısıyla bildirir.
