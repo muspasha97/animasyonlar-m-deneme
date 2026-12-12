@@ -376,7 +376,7 @@ def bakis(t):
 def yuz_agirliklari(t):
     w = {'Hand Relaxed': 1.0}
     goz = 0.0
-    for an in (2.3, 7.4, 10.05, 13.3):
+    for an in (2.3, 7.4, 10.05, 13.9):
         goz = max(goz, nabiz(t, an - 0.06, an, an + 0.06, an + 0.16))
     w['Eyemask Closed'] = goz
     gulum = rampa(t, 10.6, 11.6)
@@ -453,6 +453,13 @@ def anahtar(pbone, f, konum_da=False):
         rig.keyframe_insert(yol + '.location', frame=f)
 
 
+goz_adaylari = [b.name for b in kemikler if re.search('eye', b.name, re.I)
+                and re.search('target|aim|look|mstr|master', b.name, re.I)
+                and not b.name.startswith(('DEF', 'ORG', 'MCH', 'STR', 'P-', 'TGT-', 'SKP', 'SKH'))]
+LOG['goz_adaylari'] = goz_adaylari
+log('göz adayları', goz_adaylari)
+GOZ = next((n for n in goz_adaylari if not n.endswith(('.L', '.R'))), None)
+log('göz hedefi', GOZ)
 bas_dinlenme_z = kemikler[ESLE['Head']].head_local.z if 'Head' in ESLE else 1.6
 pelvis_d = kemikler[ESLE['pelvis']].matrix_local.translation.copy() if 'pelvis' in ESLE else Vector()
 yuruyus_saat = 0.0
@@ -490,8 +497,10 @@ for f in range(1, KARE + 1):
         q = qa.slerp(qb, w)
         D = q @ dinlenme[s_ad][0].inverted()
         hq = D @ DUZELT[s_ad] @ kemikler[h_ad].matrix_local.to_quaternion()
-        if s_ad == 'neck_01':
-            hq = Quaternion().slerp(q_bak, 0.4) @ hq
+        if s_ad == 'spine_03':
+            hq = Quaternion().slerp(q_bak, 0.2) @ hq
+        elif s_ad == 'neck_01':
+            hq = Quaternion().slerp(q_bak, 0.5) @ hq
         elif s_ad == 'Head':
             hq = q_bak @ hq
         b = pb[h_ad]
@@ -502,6 +511,19 @@ for f in range(1, KARE + 1):
             loc = pelvis_d + ofs
         b.matrix = Matrix.LocRotScale(loc, hq, olc)
         anahtar(b, f, s_ad == 'pelvis')
+    # göz hedefi
+    if GOZ:
+        bpy.context.view_layer.update()
+        g = pb[GOZ]
+        g.location = (0, 0, 0)
+        bpy.context.view_layer.update()
+        p0 = g.matrix.translation.copy()
+        if hedef is not None and bw > 0:
+            dw = Matrix.Translation((p.x, p.y, 0)) @ Euler((0, 0, psi)).to_matrix().to_4x4()
+            p1 = dw.inverted() @ hedef
+            loc, rq, olc = g.matrix.decompose()
+            g.matrix = Matrix.LocRotScale(p0.lerp(p1, bw), rq, olc)
+        rig.keyframe_insert(f'pose.bones["{GOZ}"].location', frame=f)
     # yüz ve eller
     agir = yuz_agirliklari(t)
     for kanal in YUZ_KANAL:
@@ -524,7 +546,7 @@ log('pişirme bitti')
 # ---------------------------------------------------------------- 4. oda
 EN, DER, YUK = 6.0, 5.0, 2.8
 PX, PG, PY, PA = 0.4, 2.8, 1.7, 0.7     # pencere merkez x, genişlik, yükseklik, alt
-duvar_m = dokulu_malzeme('duvar', 'painted_plaster_wall', (1, 1), renk_carp=(1.0, 0.93, 0.84))
+duvar_m = dokulu_malzeme('duvar', 'painted_plaster_wall', (1, 1), renk_carp=(0.97, 0.95, 0.92))
 zemin_m = dokulu_malzeme('zemin', 'laminate_floor_02', (1, 1))
 tavan_m = malzeme('tavan', (0.85, 0.82, 0.78), 0.8)
 ahsap_m = malzeme('cerceve', (0.42, 0.27, 0.16), 0.45)
@@ -578,7 +600,6 @@ for kimlik, yer, donus in (
     ('sofa_02', (-2.35, -0.3), 90),
     ('modern_coffee_table_01', (-1.25, -0.3), 90),
     ('wooden_bookshelf_worn', (2.7, -1.0), -90),
-    ('potted_plant_01', (2.35, 2.05), 0),
     ('ArmChair_01', (1.9, 0.2), -120),
     ('ceramic_vase_01', (-1.25, -0.3, 0.42), 0),
 ):
@@ -626,7 +647,7 @@ except Exception as e:
     log('hdri döndürülemedi', e)
 
 gl = bpy.data.lights.new('gunes', 'SUN')
-gl.energy = 4.5; gl.color = (1.0, 0.72, 0.45); gl.angle = math.radians(1.2)
+gl.energy = 4.0; gl.color = (1.0, 0.66, 0.46); gl.angle = math.radians(1.2)
 go = bpy.data.objects.new('gunes', gl); sahne.collection.objects.link(go)
 go.rotation_euler = (-GUNES_YON).to_track_quat('-Z', 'Y').to_euler()
 # pencere portalı (iç mekân gürültüsünü azaltır)
@@ -645,7 +666,7 @@ po.rotation_euler = (math.radians(-90), 0, 0)     # -Z ekseni odaya (-Y) baksın
 # sıcak lamba (ortam dolgusu) ve tavan sekmesi
 ll = bpy.data.lights.new('lamba', 'POINT'); ll.energy = 60; ll.color = (1.0, 0.62, 0.32); ll.shadow_soft_size = 0.15
 lo = bpy.data.objects.new('lamba', ll); sahne.collection.objects.link(lo); lo.location = (-2.6, -2.0, 1.55)
-dl = bpy.data.lights.new('dolgu', 'AREA'); dl.energy = 120; dl.color = (0.65, 0.75, 1.0); dl.size = 3.0
+dl = bpy.data.lights.new('dolgu', 'AREA'); dl.energy = 260; dl.color = (0.5, 0.66, 1.0); dl.size = 3.0
 do = bpy.data.objects.new('dolgu', dl); sahne.collection.objects.link(do)
 do.location = (0.0, -2.2, 2.6); do.rotation_euler = (math.radians(35), 0, 0)
 
@@ -717,7 +738,7 @@ for bak in ('AgX - Punchy', 'Punchy'):
 sahne.view_settings.exposure = 0.3
 
 
-def renk_ayari(doygunluk=1.2):
+def renk_ayari(doygunluk=1.06):
     try:
         try:
             sahne.use_nodes = True
