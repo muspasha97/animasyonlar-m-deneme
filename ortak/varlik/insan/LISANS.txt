@@ -1,0 +1,4 @@
+Bu klasördeki modeller, dokular ve animasyonlar Quaternius tarafından CC0 1.0 (kamu malı) olarak yayımlanmıştır: https://quaternius.com
+https://creativecommons.org/publicdomain/zero/1.0/
+Kaynak paketler: Universal Base Characters [Standard], Universal Animation Library 1-2 [Standard], Modular Character Outfits - Fantasy [Standard] (itch.io/quaternius).
+Dönüştürme: scripts/varlik_quaternius.py (glTF → GLB, dokular 1024/512 px WebP).

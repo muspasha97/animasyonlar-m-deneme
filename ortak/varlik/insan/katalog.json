@@ -1,0 +1,451 @@
+{
+ "kaynak": "Quaternius (CC0 1.0): Universal Base Characters, Universal Animation Library 1-2, Modular Character Outfits - Fantasy",
+ "klipler": {
+  "A_TPose": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Crouch_Fwd_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2,
+   "ilerleme": 1.5
+  },
+  "Crouch_Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.933,
+   "ilerleme": 0.0
+  },
+  "Dance_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1,
+   "ilerleme": 0.0
+  },
+  "Death01": {
+   "dosya": "anim_1.glb",
+   "sure": 2.4,
+   "ilerleme": 0.65
+  },
+  "Driving_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.667,
+   "ilerleme": 0.0
+  },
+  "Fixing_Kneeling": {
+   "dosya": "anim_1.glb",
+   "sure": 5.2,
+   "ilerleme": 0.0
+  },
+  "Hit_Chest": {
+   "dosya": "anim_1.glb",
+   "sure": 0.333,
+   "ilerleme": 0.021
+  },
+  "Hit_Head": {
+   "dosya": "anim_1.glb",
+   "sure": 0.433,
+   "ilerleme": 0.0
+  },
+  "Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_Talking_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.933,
+   "ilerleme": 0.0
+  },
+  "Idle_Torch_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.267,
+   "ilerleme": 0.0
+  },
+  "Interact": {
+   "dosya": "anim_1.glb",
+   "sure": 2,
+   "ilerleme": 0.0
+  },
+  "Jog_Fwd_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 0.933,
+   "ilerleme": 5.0
+  },
+  "Jump_Land": {
+   "dosya": "anim_1.glb",
+   "sure": 1.267,
+   "ilerleme": 0.058
+  },
+  "Jump_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Jump_Start": {
+   "dosya": "anim_1.glb",
+   "sure": 1.333,
+   "ilerleme": 0.347
+  },
+  "PickUp_Table": {
+   "dosya": "anim_1.glb",
+   "sure": 0.833,
+   "ilerleme": 0.0
+  },
+  "Pistol_Aim_Down": {
+   "dosya": "anim_1.glb",
+   "sure": 0.167,
+   "ilerleme": 0.0
+  },
+  "Pistol_Aim_Neutral": {
+   "dosya": "anim_1.glb",
+   "sure": 0.167,
+   "ilerleme": 0.0
+  },
+  "Pistol_Aim_Up": {
+   "dosya": "anim_1.glb",
+   "sure": 0.167,
+   "ilerleme": 0.0
+  },
+  "Pistol_Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.667,
+   "ilerleme": 0.0
+  },
+  "Pistol_Reload": {
+   "dosya": "anim_1.glb",
+   "sure": 1.667,
+   "ilerleme": 0.0
+  },
+  "Pistol_Shoot": {
+   "dosya": "anim_1.glb",
+   "sure": 0.633,
+   "ilerleme": 0.0
+  },
+  "Punch_Cross": {
+   "dosya": "anim_1.glb",
+   "sure": 1,
+   "ilerleme": 0.0
+  },
+  "Punch_Jab": {
+   "dosya": "anim_1.glb",
+   "sure": 0.867,
+   "ilerleme": 0.0
+  },
+  "Push_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.667,
+   "ilerleme": 0.8
+  },
+  "Roll": {
+   "dosya": "anim_1.glb",
+   "sure": 1.467,
+   "ilerleme": 4.991
+  },
+  "Sitting_Enter": {
+   "dosya": "anim_1.glb",
+   "sure": 1.3,
+   "ilerleme": 0.336
+  },
+  "Sitting_Exit": {
+   "dosya": "anim_1.glb",
+   "sure": 1.033,
+   "ilerleme": 0.336
+  },
+  "Sitting_Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.667,
+   "ilerleme": 0.0
+  },
+  "Sitting_Talking_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.933,
+   "ilerleme": 0.0
+  },
+  "Spell_Simple_Enter": {
+   "dosya": "anim_1.glb",
+   "sure": 0.533,
+   "ilerleme": 0.025
+  },
+  "Spell_Simple_Exit": {
+   "dosya": "anim_1.glb",
+   "sure": 0.433,
+   "ilerleme": 0.025
+  },
+  "Spell_Simple_Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 2.1,
+   "ilerleme": 0.0
+  },
+  "Spell_Simple_Shoot": {
+   "dosya": "anim_1.glb",
+   "sure": 0.5,
+   "ilerleme": 0.0
+  },
+  "Sprint_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 0.667,
+   "ilerleme": 5.5
+  },
+  "Swim_Fwd_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.333,
+   "ilerleme": 2.9
+  },
+  "Swim_Idle_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 3.333,
+   "ilerleme": 0.0
+  },
+  "Sword_Attack": {
+   "dosya": "anim_1.glb",
+   "sure": 1.533,
+   "ilerleme": 1.501
+  },
+  "Sword_Idle": {
+   "dosya": "anim_1.glb",
+   "sure": 1.667,
+   "ilerleme": 0.0
+  },
+  "Walk_Formal_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.333,
+   "ilerleme": 1.3
+  },
+  "Walk_Loop": {
+   "dosya": "anim_1.glb",
+   "sure": 1.333,
+   "ilerleme": 1.3
+  },
+  "Chest_Open": {
+   "dosya": "anim_2.glb",
+   "sure": 1.367,
+   "ilerleme": 0.0
+  },
+  "ClimbUp_1m": {
+   "dosya": "anim_2.glb",
+   "sure": 0.667,
+   "ilerleme": 1.676
+  },
+  "Consume": {
+   "dosya": "anim_2.glb",
+   "sure": 1.333,
+   "ilerleme": 0.0
+  },
+  "Farm_Harvest": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Farm_PlantSeed": {
+   "dosya": "anim_2.glb",
+   "sure": 2.767,
+   "ilerleme": 0.0
+  },
+  "Farm_Watering": {
+   "dosya": "anim_2.glb",
+   "sure": 3.8,
+   "ilerleme": 0.0
+  },
+  "Hit_Knockback": {
+   "dosya": "anim_2.glb",
+   "sure": 0.833,
+   "ilerleme": 3.0
+  },
+  "Idle_FoldArms_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_Lantern_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_No_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_Rail_Call": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_Rail_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_Shield_Break": {
+   "dosya": "anim_2.glb",
+   "sure": 1.067,
+   "ilerleme": 0.0
+  },
+  "Idle_Shield_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Idle_TalkingPhone_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2.933,
+   "ilerleme": 0.0
+  },
+  "LayToIdle": {
+   "dosya": "anim_2.glb",
+   "sure": 1.533,
+   "ilerleme": 0.834
+  },
+  "Melee_Hook": {
+   "dosya": "anim_2.glb",
+   "sure": 0.467,
+   "ilerleme": 0.355
+  },
+  "Melee_Hook_Rec": {
+   "dosya": "anim_2.glb",
+   "sure": 0.6,
+   "ilerleme": 0.272
+  },
+  "NinjaJump_Idle_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2,
+   "ilerleme": 0.0
+  },
+  "NinjaJump_Land": {
+   "dosya": "anim_2.glb",
+   "sure": 1.267,
+   "ilerleme": 0.044
+  },
+  "NinjaJump_Start": {
+   "dosya": "anim_2.glb",
+   "sure": 0.967,
+   "ilerleme": 0.357
+  },
+  "OverhandThrow": {
+   "dosya": "anim_2.glb",
+   "sure": 1.333,
+   "ilerleme": 0.0
+  },
+  "Shield_Dash": {
+   "dosya": "anim_2.glb",
+   "sure": 1.1,
+   "ilerleme": 1.0
+  },
+  "Shield_OneShot": {
+   "dosya": "anim_2.glb",
+   "sure": 0.833,
+   "ilerleme": 0.0
+  },
+  "Slide_Exit": {
+   "dosya": "anim_2.glb",
+   "sure": 0.5,
+   "ilerleme": 2.0
+  },
+  "Slide_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2,
+   "ilerleme": 9.0
+  },
+  "Slide_Start": {
+   "dosya": "anim_2.glb",
+   "sure": 0.833,
+   "ilerleme": 4.0
+  },
+  "Sword_Block": {
+   "dosya": "anim_2.glb",
+   "sure": 1.233,
+   "ilerleme": 0.0
+  },
+  "Sword_Dash": {
+   "dosya": "anim_2.glb",
+   "sure": 1.567,
+   "ilerleme": 3.692
+  },
+  "Sword_Heavy_Combo": {
+   "dosya": "anim_2.glb",
+   "sure": 4.333,
+   "ilerleme": 5.324
+  },
+  "Sword_Regular_A": {
+   "dosya": "anim_2.glb",
+   "sure": 0.433,
+   "ilerleme": 0.825
+  },
+  "Sword_Regular_A_Rec": {
+   "dosya": "anim_2.glb",
+   "sure": 0.967,
+   "ilerleme": 0.309
+  },
+  "Sword_Regular_B": {
+   "dosya": "anim_2.glb",
+   "sure": 0.533,
+   "ilerleme": 0.053
+  },
+  "Sword_Regular_B_Rec": {
+   "dosya": "anim_2.glb",
+   "sure": 1.033,
+   "ilerleme": 0.37
+  },
+  "Sword_Regular_C": {
+   "dosya": "anim_2.glb",
+   "sure": 2,
+   "ilerleme": 1.556
+  },
+  "Sword_Regular_Combo": {
+   "dosya": "anim_2.glb",
+   "sure": 3,
+   "ilerleme": 2.343
+  },
+  "TreeChopping_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 0.967,
+   "ilerleme": 0.0
+  },
+  "Walk_Carry_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 2,
+   "ilerleme": 1.3
+  },
+  "Yes": {
+   "dosya": "anim_2.glb",
+   "sure": 2.5,
+   "ilerleme": 0.0
+  },
+  "Zombie_Idle_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 1.333,
+   "ilerleme": 0.0
+  },
+  "Zombie_Scratch": {
+   "dosya": "anim_2.glb",
+   "sure": 1.8,
+   "ilerleme": 0.0
+  },
+  "Zombie_Walk_Fwd_Loop": {
+   "dosya": "anim_2.glb",
+   "sure": 1.333,
+   "ilerleme": 1.4
+  }
+ },
+ "lisans": "This is the standard FREE version of the Universal Base Characters Kit, which only contains \r\na portion of the models . You can buy the SOURCE version which has all the models with rigged .blends,\r\nand Unity(URP), Unreal Engine and Godot projects\r\nwith custom shaders already set up.\r\n\r\nYou can get the other version from the website https://quaternius.com\r\n\r\n-------------------------------------------------------\r\nLicense:\r\nCC0 1.0 Universal (CC0 1.0) \r\nPublic Domain Dedication\r\nhttps://creativecommons.org/publicdomain/zero/1.0/\r\n\r\n------------------------------------------------------\r\nModels by @Quaternius\r\nConsider supporting me on Patreon!\r\n\r\nhttps://www.patreon.com/quaternius\r\n\r\n-------------------------------------------------------\r\nJoin the Discord Server:\r\nhttps://discord.gg/vJqnRUYRfT",
+ "dosyalar": [
+  "anim_1.glb",
+  "anim_2.glb",
+  "govde_erkek.glb",
+  "govde_kadin.glb",
+  "kas_female.glb",
+  "kas_regular.glb",
+  "kiyafet_female_peasant.glb",
+  "kiyafet_female_ranger.glb",
+  "kiyafet_male_peasant.glb",
+  "kiyafet_male_ranger.glb",
+  "sac_beard.glb",
+  "sac_buns.glb",
+  "sac_buzzed.glb",
+  "sac_buzzedfemale.glb",
+  "sac_long.glb",
+  "sac_simpleparted.glb",
+  "ten_erkek_acik.jpg",
+  "ten_kadin_acik.jpg"
+ ]
+}
