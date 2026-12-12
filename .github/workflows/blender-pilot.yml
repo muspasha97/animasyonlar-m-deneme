@@ -126,6 +126,7 @@ jobs:
     if: always() && needs.kur.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: kareler-*
@@ -145,3 +146,22 @@ jobs:
         with:
           name: pilot-sonuc
           path: sonuc/
+      - name: Telegram
+        if: hashFiles('sonuc/pilot.mp4') != ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FILM: Blender pilotu
+          ISLEM: deneme
+        run: |
+          mkdir -p cikti && cp sonuc/pilot.mp4 cikti/film.mp4
+          python3 - <<'PY'
+          import json
+          json.dump({'basarili': True, 'satirlar': [
+              'Snow karakteri + Poly Haven oda, Blender Cycles, 1920x1080, 20 makinede çizildi.',
+              'Not: Snow karakteri Blender Studio\'nun (CC-BY). Bir gün herkese açık paylaşırsan açıklamaya '
+              '"Snow Rig (CC-BY) Blender Foundation | studio.blender.org" yazman gerekir.'],
+              'ayar': {'width': 1920, 'height': 1080, 'duration': 15}},
+              open('cikti/telegram.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          PY
+          python3 scripts/telegram.py sonuc
