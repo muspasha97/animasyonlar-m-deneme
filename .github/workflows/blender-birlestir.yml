@@ -1,0 +1,60 @@
+name: blender-birlestir
+
+# blender-pilot çalışmasının karelerini videoya çevirir ve Telegram'a gönderir (yeniden çizmeden).
+on:
+  workflow_dispatch:
+    inputs:
+      calisma:
+        description: "blender-pilot çalışma kimliği (run id)"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  birlestir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.calisma }}
+          github-token: ${{ github.token }}
+          pattern: kareler-*
+          path: parcalar
+          merge-multiple: true
+      - name: Video
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
+          ls parcalar | head; ls parcalar | wc -l
+          mkdir -p sonuc
+          if [ "$(ls parcalar | wc -l)" -gt 30 ]; then
+            ffmpeg -loglevel error -framerate 24 -start_number 1 -i parcalar/k_%04d.jpg -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -movflags +faststart sonuc/pilot.mp4
+            ls -la sonuc
+          fi
+          cp parcalar/*.jpg sonuc/ 2>/dev/null || true
+          if [ "$(ls parcalar | wc -l)" -gt 30 ]; then rm -f sonuc/k_*.jpg; for f in 30 90 150 200 260 330; do cp "parcalar/k_$(printf %04d $f).jpg" sonuc/ 2>/dev/null || true; done; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-sonuc
+          path: sonuc/
+      - name: Telegram
+        if: hashFiles('sonuc/pilot.mp4') != ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FILM: Blender pilotu
+          ISLEM: deneme
+        run: |
+          mkdir -p cikti && cp sonuc/pilot.mp4 cikti/film.mp4
+          python3 - <<'PY'
+          import json
+          json.dump({'basarili': True, 'satirlar': [
+              'Snow karakteri + Poly Haven oda, Blender Cycles, 1920x1080, 20 makinede çizildi.',
+              'Not: Snow karakteri Blender Studio\'nun (CC-BY). Bir gün herkese açık paylaşırsan açıklamaya '
+              '"Snow Rig (CC-BY) Blender Foundation | studio.blender.org" yazman gerekir.'],
+              'ayar': {'width': 1920, 'height': 1080, 'duration': 15}},
+              open('cikti/telegram.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          PY
+          python3 scripts/telegram.py sonuc

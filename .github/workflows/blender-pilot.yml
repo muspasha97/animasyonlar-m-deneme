@@ -134,6 +134,7 @@ jobs:
           merge-multiple: true
       - name: Video
         run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null
           ls parcalar | head; ls parcalar | wc -l
           mkdir -p sonuc
           if [ "$(ls parcalar | wc -l)" -gt 30 ]; then
