@@ -644,7 +644,7 @@ Bu bölüm sona eklendi; önceki kurallar geçerli. Gerçekçi bir film istendi�
 | `dans`, `tamir` (diz çökmüş), `comel`, `it`, `sula`, `ek`, `hasat`, `odun-kes`, `fener` | döngü | |
 | `el-salla`, `isaret`, `el-uzat`, `kollar-yukari`, `gerin`, `alkis` | bekleme + kol pozu | |
 
-**M19.6 Elde tutma.** Nesneye `tutan: { karakter: '<ad>', t: [baş, son], el: 'sag' | 'sol' }` eklenir (dizi de olabilir).
+**M19.6 Elde tutma.** Nesneye `tutan: { karakter: '<ad>', t: [baş, son], el: 'sol' | 'sag' }` eklenir (dizi de olabilir). Varsayılan `sol`: `al` ve `ic` klipleri sol eli kullanır; `ic` eli ağza götürür.
 - Nesne `t[0]`'da avuca gider (0,25 sn), `t[1]`'de kendi yerine döner.
 - `al` eyleminde `t[0]` = `al` başlangıcı + 0,4 sn.
 - Elde taşınan nesneye `hareketler` verme.

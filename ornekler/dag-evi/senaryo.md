@@ -40,6 +40,6 @@ Mobilya, zemin ve duvar Poly Haven (CC0); pencere manzarası ve ışık aynı ye
 | Ölçüt | Zaman (sn) | Ölçüt |
 | --- | --- | --- |
 | S01-K08-1 | 2.5 | Adam masaya yürüyor; pencerede gün batımı ve dağlar. |
-| S01-K08-2 | 5.5 | Fincan adamın sağ elinde. |
+| S01-K08-2 | 5.5 | Fincan adamın sol elinde. |
 | S02-K08-1 | 10.0 | Adam pencerenin önünde fincandan içiyor. |
 | S02-K08-2 | 14.0 | Adam arkadan; dışarıda gün batımı ve dağlar. |

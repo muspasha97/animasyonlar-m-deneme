@@ -194,7 +194,7 @@ async function kur(S) {
     if (!hedef || enW <= 0) return;
     const k = varlik[hedef.karakter];
     if (!k || !k.r.elKonum) hata(`nesne "${v.ad}": tutan karakter "${hedef.karakter}" yok ya da gerçekçi (model) karakter değil`);
-    const el = k.r.elKonum(hedef.el || 'sag');
+    const el = k.r.elKonum(hedef.el || 'sol');   // al/ic klipleri sol eli kullanır
     const yuk = (v.r.yukseklik || 0.1) * (hedef.kavrama ?? 0.4);
     const g = v.grup, p0 = g.position.clone();
     g.position.set(lerp(p0.x, el.x, enW), lerp(p0.y, el.y - yuk, enW), lerp(p0.z, el.z, enW));

@@ -36,7 +36,7 @@ export const INSAN_EYLEMLERI = {
   kalk: { tek: 'Sitting_Exit', sonra: 'Idle_Loop', oturur: true, kalkar: true },
   yat: { sabit: ['LayToIdle', 0], yatar: true }, uyu: { sabit: ['LayToIdle', 0], yatar: true },
   'yataktan-kalk': { tek: 'LayToIdle', sonra: 'Idle_Loop', yatar: true, kalkar: true },
-  ic: { tek: 'Consume', sonra: 'Idle_Loop' },
+  ic: { tek: 'Consume', sonra: 'Idle_Loop', agiz: true },   // klip sol eli kaldırır; IK eli ağza götürür
   al: { tek: 'PickUp_Table', sonra: 'Idle_Loop' }, egil: { tek: 'PickUp_Table', sonra: 'Idle_Loop' },
   etkiles: { tek: 'Interact', sonra: 'Idle_Loop' },
   'sandik-ac': { tek: 'Chest_Open', sonra: 'Idle_Loop' },
@@ -410,6 +410,33 @@ export function insanYap(o, b) {
     km.quaternion.copy(_qe); km.updateWorldMatrix(false, true);
   }
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // iki kemikli IK (dünya uzayı): omuz–dirsek–el zinciri; el hedefe, dirsek mevcut yönünde (doğal bükülme) kalır
+  const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _p = new THREE.Vector3(), _u = new THREE.Vector3();
+  function dunyaYonlendir(km, cocuk, hedefDunya, w) {
+    km.updateWorldMatrix(true, true);
+    km.getWorldPosition(_a); cocuk.getWorldPosition(_c); _c.sub(_a).normalize();
+    _d.copy(hedefDunya).sub(_a).normalize();
+    _q.setFromUnitVectors(_c, _d);
+    km.getWorldQuaternion(_qb); km.parent.getWorldQuaternion(_qp);
+    _qe.copy(_q).multiply(_qb); _qe.premultiply(_qp.invert());
+    km.quaternion.slerp(_qe, w); km.updateWorldMatrix(false, true);
+  }
+  function elIK(y, hedef, w) {
+    if (w <= 0.001) return;
+    const ust = kemik['upperarm_' + y], alt = kemik['lowerarm_' + y], el = kemik['hand_' + y];
+    ust.updateWorldMatrix(true, true);
+    const A = ust.getWorldPosition(new THREE.Vector3()), B = alt.getWorldPosition(new THREE.Vector3()), C = el.getWorldPosition(new THREE.Vector3());
+    const L1 = A.distanceTo(B), L2 = B.distanceTo(C);
+    _t.copy(hedef).sub(A); const d = clamp(_t.length(), Math.abs(L1 - L2) + 1e-3, L1 + L2 - 1e-3); _t.normalize();
+    _p.copy(B).sub(A); _p.addScaledVector(_t, -_p.dot(_t));          // dirseğin bükülme yönü (mevcut)
+    if (_p.lengthSq() < 1e-6) _p.set(0, -1, 0).addScaledVector(_t, -_t.y);
+    _p.normalize();
+    const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+    _e.copy(A).addScaledVector(_t, L1 * cosA).addScaledVector(_p, L1 * sinA);   // istenen dirsek
+    _u.copy(A).addScaledVector(_t, d);                                          // ulaşılabilir hedef
+    dunyaYonlendir(ust, alt, _e, w);
+    dunyaYonlendir(alt, el, _u.clone(), w);
+  }
   function kolPozu(tur, g, u) {
     // karakter uzayı: +z ileri, +y yukarı, sağ kol −x tarafında
     if (tur === 'salla') {
@@ -487,6 +514,18 @@ export function insanYap(o, b) {
       const e = eylemler[i], onceki = eylemler[i - 1];
       if (e.P.el) kolPozu(e.P.el, ss(seg(t, e.t0, e.t0 + 0.35)) * (1 - ss(seg(t, e.t1 - 0.3, e.t1))), t - e.t0);
       else if (onceki && onceki.P.el && t < e.t0 + 0.35) kolPozu(onceki.P.el, 1 - ss(seg(t, e.t0, e.t0 + 0.35)), t - onceki.t0);
+      if (e.P.agiz) {   // içme: elin avucu ağza (baş kemiğinin 9 cm önü, 3 cm altı); klibin ortasında tam
+        const u = t - e.t0, w = ss(seg(u, 0.1, 0.45)) * (1 - ss(seg(u, 0.85, 1.25)));
+        if (w > 0) {
+          const y = (e.el || 'sol') === 'sag' ? 'r' : 'l';
+          kemik.Head.getWorldPosition(_hp);
+          const ag = _hp.clone().add(new THREE.Vector3(Math.sin(kokYon) * 0.12, -0.02, Math.cos(kokYon) * 0.12));
+          // hedef el kemiği değil avuç: avuç ile el kemiği arasındaki farkı düş
+          const av = kemik['hand_' + y].getWorldPosition(new THREE.Vector3()).lerp(kemik['middle_01_' + y].getWorldPosition(new THREE.Vector3()), 0.55);
+          ag.sub(av.sub(kemik['hand_' + y].getWorldPosition(new THREE.Vector3())));
+          elIK(y, ag, w);
+        }
+      }
     }
     // bakış: boyun %40, baş %60
     const hedef = bakisAl(t);
@@ -511,7 +550,7 @@ export function insanYap(o, b) {
   return {
     grup: kok, guncelle, adimlar, boy: BOY, karakter: true, insan: true, bas: kemik.Head,
     // elde tutma noktası (dünya): avuç ortası
-    elKonum(el = 'sag') {
+    elKonum(el = 'sol') {
       const y = el === 'sol' ? 'l' : 'r';
       kemik['hand_' + y].getWorldPosition(e1); kemik['middle_01_' + y].getWorldPosition(e2);
       return e1.lerp(e2, 0.55).clone();
