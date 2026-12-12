@@ -526,9 +526,16 @@ for f in range(1, KARE + 1):
             dw = Matrix.Translation((p.x, p.y, 0)) @ Euler((0, 0, psi)).to_matrix().to_4x4()
             p1 = dw.inverted() @ hedef
             orta0 = sum(p0.values(), Vector()) / len(p0)
-            for n in GOZLER:
-                loc, rq, olc = pb[n].matrix.decompose()
-                pb[n].matrix = Matrix.LocRotScale(p0[n].lerp(p1 + (p0[n] - orta0), bw), rq, olc)
+            istenen = {n: p0[n].lerp(p1 + (p0[n] - orta0), bw) for n in GOZLER}
+            # kısıtlı kontrollerde matrix ataması çift dönüşüm yapar: yerel konumu iki adımda düzelt
+            for _ in range(3):
+                for n in GOZLER:
+                    fark = istenen[n] - pb[n].matrix.translation
+                    yerel = pb[n].matrix.to_3x3().normalized().inverted() @ fark
+                    pb[n].location = pb[n].location + yerel
+                bpy.context.view_layer.update()
+            if f % 60 == 0:
+                log('göz hata', f, [round((istenen[n] - pb[n].matrix.translation).length, 3) for n in GOZLER])
         for n in GOZLER:
             rig.keyframe_insert(f'pose.bones["{n}"].location', frame=f)
     # yüz ve eller
