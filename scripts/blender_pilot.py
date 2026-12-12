@@ -458,8 +458,12 @@ goz_adaylari = [b.name for b in kemikler if re.search('eye', b.name, re.I)
                 and not b.name.startswith(('DEF', 'ORG', 'MCH', 'STR', 'P-', 'TGT-', 'SKP', 'SKH'))]
 LOG['goz_adaylari'] = goz_adaylari
 log('göz adayları', goz_adaylari)
-GOZ = next((n for n in goz_adaylari if not n.endswith(('.L', '.R'))), None)
-log('göz hedefi', GOZ)
+GOZLER = [n for n in ('AIM-Eye.L', 'AIM-Eye.R') if n in kemikler]
+GOZ_ORTA = None
+if GOZLER:
+    _g = [kemikler[n].head_local for n in GOZLER]
+    GOZ_ORTA = sum(_g, Vector()) / len(_g)
+log('göz hedefi', GOZLER)
 bas_dinlenme_z = kemikler[ESLE['Head']].head_local.z if 'Head' in ESLE else 1.6
 pelvis_d = kemikler[ESLE['pelvis']].matrix_local.translation.copy() if 'pelvis' in ESLE else Vector()
 yuruyus_saat = 0.0
@@ -512,18 +516,21 @@ for f in range(1, KARE + 1):
         b.matrix = Matrix.LocRotScale(loc, hq, olc)
         anahtar(b, f, s_ad == 'pelvis')
     # göz hedefi
-    if GOZ:
+    if GOZLER:
         bpy.context.view_layer.update()
-        g = pb[GOZ]
-        g.location = (0, 0, 0)
+        for n in GOZLER:
+            pb[n].location = (0, 0, 0)
         bpy.context.view_layer.update()
-        p0 = g.matrix.translation.copy()
+        p0 = {n: pb[n].matrix.translation.copy() for n in GOZLER}
         if hedef is not None and bw > 0:
             dw = Matrix.Translation((p.x, p.y, 0)) @ Euler((0, 0, psi)).to_matrix().to_4x4()
             p1 = dw.inverted() @ hedef
-            loc, rq, olc = g.matrix.decompose()
-            g.matrix = Matrix.LocRotScale(p0.lerp(p1, bw), rq, olc)
-        rig.keyframe_insert(f'pose.bones["{GOZ}"].location', frame=f)
+            orta0 = sum(p0.values(), Vector()) / len(p0)
+            for n in GOZLER:
+                loc, rq, olc = pb[n].matrix.decompose()
+                pb[n].matrix = Matrix.LocRotScale(p0[n].lerp(p1 + (p0[n] - orta0), bw), rq, olc)
+        for n in GOZLER:
+            rig.keyframe_insert(f'pose.bones["{n}"].location', frame=f)
     # yüz ve eller
     agir = yuz_agirliklari(t)
     for kanal in YUZ_KANAL:
@@ -647,7 +654,7 @@ except Exception as e:
     log('hdri döndürülemedi', e)
 
 gl = bpy.data.lights.new('gunes', 'SUN')
-gl.energy = 4.0; gl.color = (1.0, 0.66, 0.46); gl.angle = math.radians(1.2)
+gl.energy = 4.0; gl.color = (1.0, 0.62, 0.44); gl.angle = math.radians(1.2)
 go = bpy.data.objects.new('gunes', gl); sahne.collection.objects.link(go)
 go.rotation_euler = (-GUNES_YON).to_track_quat('-Z', 'Y').to_euler()
 # pencere portalı (iç mekân gürültüsünü azaltır)
@@ -776,7 +783,7 @@ sahne.frame_set(140)
 dg = bpy.context.evaluated_depsgraph_get()
 merkez = rig.matrix_world.translation
 for o in sahne.objects:
-    if o.type != 'MESH' or o.hide_render:
+    if o.type in ('ARMATURE', 'LIGHT', 'CAMERA') or o.hide_render:
         continue
     oe = o.evaluated_get(dg)
     try:
@@ -785,7 +792,10 @@ for o in sahne.objects:
         continue
     mn = Vector(map(min, *pts)); mx = Vector(map(max, *pts))
     orta = (mn + mx) / 2
-    if (orta.xy - merkez.xy).length < 1.5:
+    if o.type in ('CURVES', 'CURVE', 'POINTCLOUD', 'GREASEPENCIL', 'GPENCIL') and (mx - mn).length > 0.5:
+        o.hide_render = True
+        log('büyük eğri gizlendi', o.name, o.type, [round(v, 2) for v in (mx - mn)])
+    if (orta.xy - merkez.xy).length < 1.5 and o.type != 'MESH':
         kols = [c.name for c in o.users_collection]
         log('yakın nesne', o.name, 'boyut', [round(v, 2) for v in (mx - mn)], 'orta', [round(v, 2) for v in orta], kols, 'ebeveyn', o.parent and o.parent.name)
 sahne.frame_set(1)
