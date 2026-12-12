@@ -653,3 +653,5 @@ Bu bölüm sona eklendi; önceki kurallar geçerli. Gerçekçi bir film istendi�
 **M19.7 Tutarlılık.** Bir filmde sevimli karakter (§9) ile iskeletli insanı karıştırma. Gerçekçi filmde ilkel `kutu`/`kure` ile mobilya yapma; katalogda olan modeli seç.
 
 Örnek: `ornekler/dag-evi/` (oda, Poly Haven mobilya, gün batımı HDRI'ı, fincanı alıp pencerede içen adam).
+
+**M19.8 Yaşayan dünya.** Gerçekçi iç mekân filminde (`oda` + HDRI ya da iskeletli insan) en az 8 `tur:'model'` nesnesi bulunmalı; yoksa motor M19.8 uyarısı verir. Ayrıntı ve mekân başına asgari donanım: KAMERA-VE-DUNYA-REHBERI.md G7.

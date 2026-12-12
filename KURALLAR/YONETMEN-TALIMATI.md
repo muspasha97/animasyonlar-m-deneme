@@ -80,3 +80,11 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 - Sevimli karakter ile iskeletli insanı aynı filmde karıştırma.
 - HDRI'ı isteğin manzarasına göre seç: seçkideki köşeli parantez etiketlerine bak (ör. dağ → `mountain`, kar → `snow`, deniz → `beach`/`sea`). Kimliği `_puresky` ile biten HDRI'lar yalnız gökyüzüdür; pencereden manzara görünecekse kullanma.
 - Gerçekçi filmde motorun stilize nesnelerini (`dag`, `agac`, `cali`, `kaya`, `bulut`, `ev`, `cicekler`, `fon`) kullanma: pencere dışını HDRI doldurur; ağaç/kaya gerekiyorsa seçkideki Poly Haven modelini al. Motor bunu M19.7 uyarısıyla bildirir.
+
+## Y9. Kamera ve yaşayan dünya (KAMERA-VE-DUNYA-REHBERI.md, bağlayıcı)
+- Kurulumdan önce kafanda bir **Yaşam listesi** çıkar (G7): odadaki her duvar, raf, masa, kanepe ve pencere için ne konacağını belirle; senaryo.md'nin kısa açıklamasına tek satır "Yaşam: ..." olarak yaz (ör. "Yaşam: duvarda 4 çerçeve, dolu kitaplık, kanepede 2 yastık, sehpada vazo, perde, bitki").
+- İç mekân filminde **en az 8 Poly Haven modeli** kullan (mobilya + süs). Boş duvar, boş raf, boş masa bırakma; sokak/park sahnesinde arka plan insanı (`model: 'erkek'|'kadin'`, 3–8) ve yaşam izi ekle.
+- Her çekim için işlev (G1), yükseklik (G2), mercek ve mesafe hesabı (G3: kadraj = 36 ÷ mm × mesafe), odak noktası (G4), bakış boşluğu (G5) belirle. Yüze 0,9 m'den yakın kamera koyma.
+- Duvar rengi nötr gri/boz olmasın; ışığın tamamlayıcısı doygun bir renk seç (G9). Görüntü soluksa düzelt.
+- Kontak sayfasında G11 kontrol listesini kare kare uygula; tutmayanı bir sonraki turda düzelt.
+

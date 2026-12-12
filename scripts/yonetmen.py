@@ -229,7 +229,9 @@ def sistem_metni():
     ses = bolum(kod, r'^## 15\. ')
     senaryo = oku(os.path.join(KOK, 'KURALLAR', 'SENARYO-KURALLARI.md'))
     fizik = bolum(senaryo, r'^## 18\. ')
-    parca = [talimat, '\n\n---\n\n# MOTOR-KILAVUZU.md (tam metin)\n\n', kilavuz,
+    gorsel = oku(os.path.join(KOK, 'KURALLAR', 'KAMERA-VE-DUNYA-REHBERI.md'))
+    parca = [talimat, '\n\n---\n\n# KAMERA-VE-DUNYA-REHBERI.md (bağlayıcı: kamera, sahneleme, ışık, renk, yaşayan dünya)\n\n', gorsel,
+             '\n\n---\n\n# MOTOR-KILAVUZU.md (tam metin)\n\n', kilavuz,
              '\n\n---\n\n', oku(os.path.join(KOK, 'ortak', 'varlik', 'POLYHAVEN-SECKI.md')),
              '\n\n---\n\n# KOD-KURALLARI §15 — ses sözleşmesi (EV türleri, MUSIC enstrümanları)\n\n', ses,
              '\n\n---\n\n# SENARYO-KURALLARI §18 — fizik ve mantık ilkeleri (P1–P12)\n\n', fizik,

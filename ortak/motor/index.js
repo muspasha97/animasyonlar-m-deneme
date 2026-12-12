@@ -111,6 +111,11 @@ async function kur(S) {
     const stil = (S.nesneler || []).filter(o => ['dag', 'agac', 'cali', 'kaya', 'bulut', 'ev', 'cicekler', 'fon'].includes(o.tur)).map(o => `${o.ad} (${o.tur})`);
     if (stil.length) uyarilar.push(`M19.7: gerçekçi filmde stilize nesne: ${stil.join(', ')}. Manzarayı HDRI verir; yakın nesneler için Poly Haven modeli seç`);
   }
+  // yaşayan dünya (G7): gerçekçi iç mekân boş görünmesin
+  if (((S.gok && S.gok.hdri) || (S.karakterler || []).some(k => k.model)) && (S.nesneler || []).some(o => o.tur === 'oda')) {
+    const sayi = (S.nesneler || []).filter(o => o.tur === 'model').length;
+    if (sayi < 8) uyarilar.push(`M19.8: iç mekânda yalnız ${sayi} Poly Haven modeli var; oda boş görünür. Duvara çerçeve/ayna/saat, kitaplığa ve sehpaya süs, kanepeye yastık, lamba ve bitki ekle (KAMERA-VE-DUNYA-REHBERI G7, en az 8)`);
+  }
   // ---------- 7. Karakterler ----------
   for (const o of S.karakterler || []) {
     if (!o.ad) hata('karakter: ad gerekli');
