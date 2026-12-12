@@ -1,0 +1,61 @@
+name: blender-kesif
+
+# Deney: Blender Studio karakterlerini (CC-BY) açar, iskelet / yüz kontrolü bilgisini döker, portre çizer.
+on:
+  workflow_dispatch:
+    inputs:
+      ornek:
+        description: "Cycles örnek sayısı"
+        required: false
+        default: "48"
+
+permissions:
+  contents: read
+
+jobs:
+  kesif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: rain, yol: /download-source/files/ec/a3/eca33a5611bd4ac174e6e03c4e5f4c7d-4.blend }
+          - { ad: snow, yol: /download-source/files/ba/0f/ba0fe6d810333b1d73c1c359e4dc03cb-6.zip }
+          - { ad: ellie, yol: /download-source/files/01/01a02cb0fed8e700b38bdaf7b4ef75df/01a02cb0fed8e700b38bdaf7b4ef75df.blend }
+          - { ad: jay, yol: /download-source/files/5f/5fe2b56638e96ce325e47b916524ded5/5fe2b56638e96ce325e47b916524ded5.blend }
+          - { ad: victoria, yol: /download-source/files/f3/f399fb2523e10448b6d6e7b77d2eaa26/f399fb2523e10448b6d6e7b77d2eaa26.blend }
+          - { ad: phil, yol: /download-source/files/c1/c1a19179f6136a2f8c7b802d1201ea3b/c1a19179f6136a2f8c7b802d1201ea3b.blend }
+          - { ad: gabby, yol: /download-source/files/68/680933efa5276c8ebb20826df7726836/680933efa5276c8ebb20826df7726836.blend }
+    env:
+      BLENDER_URL: https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-5.2.5
+      - name: Blender kur
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            mkdir -p ~/blender && curl -fsSL "$BLENDER_URL" | tar -xJ --strip-components=1 -C ~/blender
+          fi
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null
+          ~/blender/blender --version | head -1
+      - name: Karakteri indir
+        run: |
+          mkdir -p ~/kar && cd ~/kar
+          curl -fsSL -A "Mozilla/5.0" "https://studio.blender.org${{ matrix.yol }}" -o dosya
+          if file dosya | grep -qi zip; then unzip -q dosya -d acik; else mkdir acik && mv dosya acik/karakter.blend; fi
+          find acik -name '*.blend' -printf '%s %p\n' | sort -rn | head -20
+          echo "BLEND=$(find acik -name '*.blend' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)" >> $GITHUB_ENV
+      - name: Keşif
+        run: |
+          ~/blender/blender -b --enable-autoexec "$HOME/kar/$BLEND" -P scripts/blender_kesif.py -- cikti ${{ matrix.ad }} "${{ inputs.ornek }}" 2>&1 \
+            | grep -vE "^Fra:|Sample|Remaining|Rendered|Denoising|Updating|Loading|Synchroniz" | tail -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kesif-${{ matrix.ad }}
+          path: cikti/
