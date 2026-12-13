@@ -31,16 +31,13 @@ STIL = ('hand-drawn urban sketch illustration, confident black ink line work and
         'rich colors, high detail, clean composition, no text, no watermark, no logos')
 ISLER = [
     ('stadyum', ['stad_pano', 'stad_mac'], f'Redraw this exact stadium seen from inside at night, keep its roof structure, stand shapes and floodlights recognizable, '
-     f'stands packed with fans waving black and white flags, green pitch, {STIL}', 1024, 576),
+     f'stands packed with fans all dressed in black and white, waving black and white flags and scarves, floodlights on, dark blue night sky, green pitch, {STIL}', 1024, 576),
     ('vlahovic', ['vlahovic'], f'Draw a portrait of the same man from the reference, keep his face shape, hair, beard and features faithful, '
      f'wearing a plain black football shirt, celebrating a goal, chest-up, night stadium behind, {STIL}', 768, 768),
     ('trossard', ['trossard'], f'Draw a portrait of the same man from the reference, keep his face shape, hair, beard and features faithful, '
      f'wearing a plain black football shirt, celebrating a goal, chest-up, night stadium behind, {STIL}', 768, 768),
     ('orkun', ['orkun'], f'Draw a portrait of the same man from the reference, keep his face shape, hair, beard and features faithful, '
      f'wearing a plain black football shirt, celebrating a goal, chest-up, night stadium behind, {STIL}', 768, 768),
-    ('ucu', ['vlahovic', 'trossard', 'orkun'], f'Three footballers in plain black shirts hugging and celebrating together: the man from image 0 on the left, '
-     f'the man from image 1 in the middle, the man from image 2 on the right, keep each face faithful to its reference, waist-up, '
-     f'crowded night stadium with red flares behind, {STIL}', 1024, 576),
 ]
 
 
@@ -88,7 +85,7 @@ def ciz(model, istem, resimler, gen, yuk):
 def main():
     fotolar = {k: fotograf(k) for k in FOTO}
     for ad, refler, istem, gen, yuk in ISLER:
-        modeller = ['flux-2-klein-4b'] + (['flux-2-klein-9b'] if ad in ('stadyum', 'ucu') else [])
+        modeller = ['flux-2-klein-4b'] + (['flux-2-klein-9b'] if ad == 'stadyum' else [])
         for model in modeller:
             t0 = time.time()
             try:

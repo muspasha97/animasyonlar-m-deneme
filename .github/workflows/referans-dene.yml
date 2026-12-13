@@ -19,6 +19,15 @@ jobs:
         run: |
           pip install -q pillow
           python3 scripts/referans_dene.py
+      - name: Telegram'a gönder
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          for f in cikti/stadyum_9b.jpg cikti/vlahovic_4b.jpg cikti/orkun_4b.jpg cikti/trossard_4b.jpg; do
+            [ -f "$f" ] && python3 scripts/telegram.py belge "$f" "Referans fotoğraftan çizim (deneme): $(basename "$f" .jpg | sed 's/_[0-9]b$//')"
+          done
+          python3 scripts/telegram.py belge cikti/atif.txt "Kaynak fotoğraflar (Wikimedia Commons, CC BY / BY-SA). Bir gün paylaşırsan bu isimleri belirt."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
