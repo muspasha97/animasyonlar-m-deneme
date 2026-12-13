@@ -127,6 +127,13 @@ Kullanıcı: "daha iyi ama profesyonel değil" + referans "Dino Ailesi" (sinema 
 - Incelenip alınmayanlar: Open-Higgsfield (ücretli API arayüzü / GPU ister), blender-skills'in MCP akışı.
 - Sıradaki öneri: yönetmeni Blender'a bağlamak; dudak senkronu, ses.
 
+## 3h. 2026-12-13: ses, konsept yolu, referans → çizim
+
+- Araç sesleri (amb:motor/yol, korna, fren, kapi, gecis, tren, kalabalik) ve C15.15–17. kontrol.mjs ekran görüntüsü sınırı 180 sn.
+- Bot: 3D/2D seçimi, /liste, galeri; fotoğraf → "çizime çevir" (worker `klein()`, FLUX.2 klein 4b, referans < 512 px). GitHub'daki Cloudflare anahtarı Workers AI'a yetkisiz: görsel işleri köprünün /gorsel ucundan.
+- Deney `referans-dene.yml`: Commons fotoğrafı → eskiz. Stadyum ve tekli portre iyi; çok referanslı grup karesi bozuk (tekli portrelerden kurgula).
+- Kullanıcı hedefi: istek + referanslar → yönetmen Commons'tan resim bulsun, çizdirsin, animasyona çevirsin. Henüz hatta bağlı değil. Yönetmenin internete erişimi yok; yapamadığını söylemeli.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
