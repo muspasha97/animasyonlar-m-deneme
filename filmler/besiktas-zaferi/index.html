@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Beşiktaş Zaferi - Dolmabahçe'de Kupa Gecesi</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #eae4d5; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: urban-sketch (Kentsel Eskiz · Kalem ve Suluboya)
+// Çekim Merdiveni (G1): Çok Geniş (Stadyum) -> Orta (Gol & Skorboard) -> Yakın Plan Portre (Vlahović, Trossard, Orkun)
+// Malzeme: Soğuk pres krem kâğıt (#f5f0e3), sepya fineliner (#231913), şeffaf suluboya
+import { clamp, lerp, seg, ss, eio, eo, mulberry, TAU } from '/core/lib.js';
+
+// ---------- 1. Film Bilgisi ----------
+window.FILM = {
+  id: 'besiktas-zaferi',
+  revizyon: 'r03',
+  konsept: 'urban-sketch',
+  fps: 24,
+  w: 1920,
+  h: 1080,
+  dil: 'tr'
+};
+window.DUR = 18;
+
+// ---------- 2. Zaman Çizelgesi ----------
+const SC = {
+  S01: [0.0, 6.0],
+  S02: [6.0, 10.0],
+  S03: [10.0, 18.0]
+};
+window.SCENES = [
+  { id: 'S01', t0: 0.0, t1: 6.0, ad: 'Dolmabahçe Mabedi' },
+  { id: 'S02', t0: 6.0, t1: 10.0, ad: 'Ceza Sahası ve 3. Gol' },
+  { id: 'S03', t0: 10.0, t1: 18.0, ad: 'Üç Yıldızın Kucaklaşması' }
+];
+
+const T = {
+  boyaAkisi: 2.8,
+  sutAni: 6.6,
+  golAni: 7.6,
+  skorDegisim: 8.0,
+  kesmeYakin: 10.0,
+  mesale: 10.8,
+  beste: 11.2,
+  notYazisi: 14.0
+};
+
+// ---------- 3. Kabul Ölçütleri ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 3.20, olcut: 'Tüpraş Stadyumu iç mimarisi (çatı gergi kabloları, çift katlı tribünler, Boğaz açıklığı) zengin sepya çizgilerle kadrajı doldurur' },
+  { id: 'S02-K08-1', t: 8.80, olcut: 'Orkun\'un şutu filelerdeyken skorboardda büyük "BJK 3 - 0 LEV" yazısı net okunur' },
+  { id: 'S03-K08-1', t: 13.50, olcut: 'Vlahovic, Trossard ve Orkun\'un yüzleri, saç stilleri ve siyah formaları yakın planda (kadrajın en az yarısı) belirgin olarak sarılırken görülür' },
+  { id: 'S03-K08-2', t: 17.20, olcut: 'Tribünlerde kırmızı meşale dumanları tüter, beste ritmi sürer, defter köşesinde el yazısı şampiyonluk notu yer alır' }
+];
+
+// ---------- 4. Tuval & Renk Paleti ----------
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+const PAL = {
+  kagit: '#f5f0e3',
+  murekkep: '#231913',
+  murekkepAcik: '#594539',
+  cim: '#367a39',
+  cimKoyu: '#225225',
+  formaSiyah: '#0f0f12',
+  formaDetay: '#ede9dc',
+  ten: '#dfb18b',
+  tenGolge: '#be8c68',
+  kirmizi: '#d32b20',
+  turuncu: '#e6651e',
+  deniz: '#4b7085',
+  gok: '#88a6bc',
+  isik: '#ffcb52',
+  koltukKoyu: '#3d3b40',
+  koltukAcik: '#dad5cb'
+};
+
+// Işık Odakları (FZ-01)
+const ISIK_SOL = { x: -580, y: -380, r: 760 };
+const ISIK_SAG = { x: 580, y: -380, r: 760 };
+
+// ---------- 5. Prosedürel Dokular & Çizim Yardımcıları ----------
+const kagitDokusu = (() => {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  const rng = mulberry(101);
+  g.fillStyle = PAL.kagit;
+  g.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 5000; i++) {
+    const x = rng() * 512, y = rng() * 512;
+    const a = rng() * TAU, l = 2 + rng() * 7;
+    const v = Math.floor(190 + rng() * 50);
+    g.strokeStyle = `rgba(${v - 20}, ${v - 25}, ${v - 35}, 0.18)`;
+    g.lineWidth = 0.5 + rng() * 0.9;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  return c;
+})();
+
+function fineliner(g, x1, y1, x2, y2, seed = 1, over = 5) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  const ang = Math.atan2(dy, dx);
+  const r = mulberry(seed);
+
+  const ox1 = x1 - Math.cos(ang) * (r() * over);
+  const oy1 = y1 - Math.sin(ang) * (r() * over);
+  const ox2 = x2 + Math.cos(ang) * (r() * over * 1.3);
+  const oy2 = y2 + Math.sin(ang) * (r() * over * 1.3);
+
+  g.beginPath();
+  g.moveTo(ox1, oy1);
+  const segs = Math.max(2, Math.floor(dist / 22));
+  for (let i = 1; i <= segs; i++) {
+    const fr = i / segs;
+    const px = lerp(ox1, ox2, fr);
+    const py = lerp(oy1, oy2, fr);
+    const wob = (r() - 0.5) * 2.0 * U;
+    const nA = ang + Math.PI / 2;
+    g.lineTo(px + Math.cos(nA) * wob, py + Math.sin(nA) * wob);
+  }
+  g.stroke();
+}
+
+function wash(g, cx, cy, rx, ry, col, alpha = 0.55, seed = 5) {
+  const r = mulberry(seed);
+  g.save();
+  g.fillStyle = col;
+  g.globalAlpha = alpha;
+  g.beginPath();
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const rX = rx * (0.8 + r() * 0.4);
+    const rY = ry * (0.8 + r() * 0.4);
+    const x = cx + Math.cos(a) * rX;
+    const y = cy + Math.sin(a) * rY;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+  g.fill();
+
+  g.strokeStyle = col;
+  g.lineWidth = 1.6 * U;
+  g.globalAlpha = alpha * 0.35;
+  g.stroke();
+  g.restore();
+}
+
+// ---------- 6. Kamera (G1 Merdiveni) ----------
+function cam(t) {
+  if (t < SC.S01[1]) {
+    // S01: Çok geniş stadyum planı
+    const k = eio(seg(t, 0.0, 5.0));
+    return { x: lerp(0, 40, k), y: lerp(-60, -20, k), z: lerp(0.95, 1.05, k) };
+  } else if (t < SC.S02[1]) {
+    // S02: Orta plan ceza sahası ve skorboard
+    const k = eio(seg(t, 6.0, 8.5));
+    return { x: lerp(160, 240, k), y: lerp(60, 20, k), z: lerp(1.35, 1.45, k) };
+  } else {
+    // S03: YAKIN PLAN PORTRE (Kesme!)
+    const k = eio(seg(t, 10.0, 15.0));
+    return { x: lerp(0, -20, k), y: lerp(40, 20, k), z: lerp(2.2, 2.3, k) };
+  }
+}
+
+function toScreen(p, c) {
+  const k = U * c.z;
+  return {
+    x: W / 2 + (p.x - c.x) * k,
+    y: H / 2 + (p.y - c.y) * k,
+    s: k
+  };
+}
+
+// ---------- 7. Fizik: Şut ve File Fiziği (FZ-02, FZ-03) ----------
+const topBenzetim = (t) => {
+  const p0 = { x: 80, y: 220 };
+  const pKale = { x: 420, y: 95 }; // 90 çatalı
+  if (t < T.sutAni) return { ...p0, z: 0 };
+  if (t > T.golAni) {
+    const dt = t - T.golAni;
+    return {
+      x: pKale.x + 10 * Math.exp(-dt * 3) * Math.sin(dt * 12),
+      y: pKale.y + 15 + Math.min(20, dt * 15),
+      z: 0
+    };
+  }
+  const prog = seg(t, T.sutAni, T.golAni);
+  const k = eo(prog);
+  const x = lerp(p0.x, pKale.x, k);
+  const parabol = Math.sin(prog * Math.PI) * -130;
+  const y = lerp(p0.y, pKale.y, k) + parabol;
+  return { x, y, z: parabol };
+};
+
+// ---------- 8. S01 & S02: Stadyum Mimarisi ve Çevre ----------
+function stadyumArkaplanCiz(t, c, boil) {
+  const p0 = toScreen({ x: 0, y: 0 }, c);
+  ctx.save();
+  ctx.translate(p0.x, p0.y);
+  ctx.scale(c.z * U, c.z * U);
+
+  const boya = ss(seg(t, T.boyaAkisi, T.boyaAkisi + 1.8));
+
+  if (boya > 0) {
+    // Boğaz ve gökyüzü açıklığı
+    wash(ctx, 360, -280, 520, 180, PAL.deniz, 0.42 * boya, 21);
+    wash(ctx, -200, -320, 560, 160, PAL.gok, 0.32 * boya, 22);
+
+    // Çim Saha (Geniş zümrüt zemin)
+    wash(ctx, 0, 210, 840, 280, PAL.cim, 0.70 * boya, 23);
+    wash(ctx, 0, 260, 720, 200, PAL.cimKoyu, 0.42 * boya, 24);
+
+    // Çift Katlı Tribünler
+    wash(ctx, -520, 20, 360, 260, PAL.koltukKoyu, 0.50 * boya, 25);
+    wash(ctx, 520, 20, 360, 260, PAL.koltukKoyu, 0.50 * boya, 26);
+    wash(ctx, 0, -40, 620, 120, PAL.koltukAcik, 0.38 * boya, 27);
+
+    // Projektör Işıkları (FZ-01)
+    const pSol = ISIK_SOL, pSag = ISIK_SAG;
+    const gL = ctx.createRadialGradient(pSol.x, pSol.y, 20, pSol.x + 200, pSol.y + 400, pSol.r);
+    gL.addColorStop(0, 'rgba(255, 215, 95, 0.55)');
+    gL.addColorStop(1, 'rgba(255, 215, 95, 0)');
+    ctx.fillStyle = gL;
+    ctx.fillRect(-750, -500, 750, 800);
+
+    const gR = ctx.createRadialGradient(pSag.x, pSag.y, 20, pSag.x - 200, pSag.y + 400, pSag.r);
+    gR.addColorStop(0, 'rgba(255, 215, 95, 0.55)');
+    gR.addColorStop(1, 'rgba(255, 215, 95, 0)');
+    ctx.fillStyle = gR;
+    ctx.fillRect(0, -500, 750, 800);
+  }
+
+  // Çatı Elips Membranı & Asma Gergi Kabloları
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const s = boil;
+  fineliner(ctx, -780, -330, 780, -330, s + 1, 9);
+  fineliner(ctx, -720, -260, 720, -260, s + 2, 8);
+  fineliner(ctx, -640, -200, 640, -200, s + 3, 7);
+
+  for (let x = -640; x <= 640; x += 45) {
+    fineliner(ctx, x, -330, x * 0.85, -200, s + x, 4);
+    fineliner(ctx, x * 1.05, -190, x * 1.05, -60, s + x * 2, 5);
+  }
+
+  // Çift Katlı Tribün Basamakları
+  fineliner(ctx, -750, 40, -240, 160, s + 10, 8);
+  fineliner(ctx, -700, 100, -200, 230, s + 11, 7);
+  fineliner(ctx, 750, 40, 240, 160, s + 12, 8);
+  fineliner(ctx, 700, 100, 200, 230, s + 13, 7);
+
+  // Tarihi Saat Kulesi
+  fineliner(ctx, 430, -220, 430, -330, s + 40, 4);
+  fineliner(ctx, 470, -220, 470, -330, s + 41, 4);
+  fineliner(ctx, 425, -330, 475, -330, s + 42, 5);
+  fineliner(ctx, 450, -330, 450, -370, s + 43, 6);
+
+  // Saha Çizgileri
+  fineliner(ctx, -660, 170, 660, 170, s + 50, 8);
+  fineliner(ctx, -780, 370, 780, 370, s + 51, 10);
+  fineliner(ctx, -660, 170, -780, 370, s + 52, 6);
+  fineliner(ctx, 660, 170, 780, 370, s + 53, 6);
+
+  // Kale ve Fileler (S01 ve S02 için)
+  fineliner(ctx, 350, 170, 350, 80, s + 60, 4);
+  fineliner(ctx, 460, 170, 460, 80, s + 61, 4);
+  fineliner(ctx, 350, 80, 460, 80, s + 62, 5);
+
+  const fileTitre = t >= T.golAni ? Math.sin((t - T.golAni) * 16) * 8 * Math.exp(-(t - T.golAni) * 2) : 0;
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = PAL.murekkepAcik;
+  for (let f = 0; f < 6; f++) {
+    const fx = 350 + f * 22;
+    fineliner(ctx, fx, 80, fx + 15 + fileTitre, 170, s + 70 + f, 3);
+  }
+
+  ctx.restore();
+}
+
+// ---------- 9. Skorboard (BJK 3 - 0 LEV) ----------
+function skorboardCiz(t, c) {
+  // S01 ve S02'de sol üst tribünde, S03'te arka planda
+  const pos = t < SC.S03[0] ? { x: -280, y: -160 } : { x: 0, y: -260 };
+  const p = toScreen(pos, c);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(c.z * U * (t >= SC.S03[0] ? 0.75 : 1.0), c.z * U * (t >= SC.S03[0] ? 0.75 : 1.0));
+
+  ctx.fillStyle = 'rgba(15, 15, 18, 0.95)';
+  ctx.fillRect(-160, -60, 320, 120);
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-160, -60, 320, 120);
+
+  const gol3 = t >= T.skorDegisim;
+  const skorMetni = gol3 ? 'BJK 3 - 0 LEV' : 'BJK 2 - 0 LEV';
+
+  ctx.font = '800 38px "Fredoka", "Noto Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffcf56';
+  ctx.shadowColor = '#ffcf56';
+  ctx.shadowBlur = 16;
+  ctx.fillText(skorMetni, 0, -14);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '600 16px "Noto Sans", sans-serif';
+  ctx.fillStyle = '#edeae0';
+  ctx.fillText('AVRUPA KUPASI FINAL · 90+2\'', 0, 26);
+
+  ctx.font = '500 13px "Fredoka", sans-serif';
+  ctx.fillStyle = '#ff7b73';
+  ctx.fillText('41\' Vlahović   68\' Trossard   90+2\' Orkun', 0, 46);
+
+  ctx.restore();
+}
+
+// ---------- 10. S02: Şut Anı ve Saha Figürleri ----------
+function sahaSutAksiyonuCiz(t, c, boil) {
+  const pTop = topBenzetim(t);
+  const scTop = toScreen(pTop, c);
+
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.0 * U;
+  ctx.beginPath();
+  ctx.arc(scTop.x, scTop.y, 9 * c.z * U, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Orkun şut pozu
+  const scOrkun = toScreen({ x: 70, y: 220 }, c);
+  ctx.save();
+  ctx.translate(scOrkun.x, scOrkun.y);
+  const k = c.z * U * 1.4;
+  ctx.scale(k, k);
+
+  wash(ctx, 0, -42, 18, 26, PAL.formaSiyah, 0.95, boil + 1);
+  wash(ctx, 0, -12, 16, 16, PAL.formaSiyah, 0.9, boil + 2);
+  wash(ctx, 0, -78, 12, 14, PAL.ten, 0.85, boil + 3);
+
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.4;
+  fineliner(ctx, -18, -60, 18, -60, boil + 4, 3);
+  fineliner(ctx, -18, -60, -28, -35, boil + 5, 3);
+  fineliner(ctx, 18, -60, 28, -45, boil + 6, 3);
+  fineliner(ctx, -10, -10, -14, 25, boil + 7, 3);
+  fineliner(ctx, 10, -10, 24, 20, boil + 8, 3); // Şut savrulan bacak
+
+  ctx.font = '800 14px sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText('10', 0, -40);
+
+  ctx.restore();
+}
+
+// ---------- 11. S03: YAKIN PLAN PORTRE (Vlahović, Trossard, Orkun) ----------
+// Üç futbolcu kadrajın en az %60'ını kaplar; yüzleri, saçları ve formaları net okunur
+function yakinPlanPortreCiz(t, c, boil) {
+  // Merkez: (0, 40) etrafında üç büyük karakter portresi
+  const scMerkez = toScreen({ x: 0, y: 50 }, c);
+
+  ctx.save();
+  ctx.translate(scMerkez.x, scMerkez.y);
+  // Ölçek: Yakın plan portre boyutu (büyük ve etkileyici)
+  const sc = c.z * U * 1.85;
+  ctx.scale(sc, sc);
+
+  const s = boil;
+
+  // --- KARAKTER 1: DUŠAN VLAHOVIĆ (Sol Orta, Uzun Boy, Arkaya Taranmış Saç/Topuz, #9) ---
+  ctx.save();
+  ctx.translate(-140, 20);
+
+  // Siyah Yeni Sezon Forması (Büyük Gövde)
+  wash(ctx, 0, -40, 55, 75, PAL.formaSiyah, 0.96, s + 10);
+  wash(ctx, 0, -125, 36, 42, PAL.ten, 0.90, s + 11);
+
+  // Fineliner Hatları
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 3.0;
+  // Omuzlar ve Gövde
+  fineliner(ctx, -55, -95, 55, -95, s + 12, 4);
+  fineliner(ctx, -55, -95, -45, 40, s + 13, 4);
+  fineliner(ctx, 55, -95, 45, 40, s + 14, 4);
+
+  // Yaka ve Kartal Beyazı Detay Çizgisi
+  ctx.strokeStyle = PAL.formaDetay;
+  ctx.lineWidth = 2.0;
+  fineliner(ctx, -14, -95, 0, -70, s + 15, 2);
+  fineliner(ctx, 14, -95, 0, -70, s + 16, 2);
+
+  // 9 Numara ve İsim
+  ctx.font = '800 32px sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText('9', 0, -45);
+
+  // Yüz ve Baş Detayları (Vlahovic: Uzun keskin çene, taranmış koyu saçlar)
+  ctx.fillStyle = '#1c1512';
+  ctx.beginPath();
+  ctx.ellipse(0, -140, 36, 42, 0, Math.PI * 0.85, TAU * 1.08);
+  ctx.fill();
+  // Saç Topuzu (Man-bun)
+  ctx.fillRect(-8, -190, 16, 16);
+
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.6;
+  // Keskin çene ve elmacık kemikleri
+  fineliner(ctx, -28, -125, 0, -90, s + 17, 3);
+  fineliner(ctx, 28, -125, 0, -90, s + 18, 3);
+  // Sevinç haykırışı açık ağız ve gözler
+  fineliner(ctx, -16, -135, -4, -135, s + 19, 2);
+  fineliner(ctx, 4, -135, 16, -135, s + 20, 2);
+  ctx.fillStyle = '#3a1815';
+  ctx.beginPath();
+  ctx.ellipse(0, -108, 14, 10, 0, 0, TAU);
+  ctx.fill();
+
+  // Kol Orkun'u kucaklıyor
+  fineliner(ctx, 45, -85, 120, -65, s + 21, 5);
+
+  ctx.font = '700 16px "Fredoka", sans-serif';
+  ctx.fillStyle = PAL.murekkep;
+  ctx.fillText('VLAHOVIĆ', 0, 65);
+  ctx.restore();
+
+  // --- KARAKTER 2: LEANDRO TROSSARD (Sağ Orta, Çevik, Dalgalı Açık Kahve Saç, #11) ---
+  ctx.save();
+  ctx.translate(140, 25);
+
+  wash(ctx, 0, -35, 52, 70, PAL.formaSiyah, 0.96, s + 30);
+  wash(ctx, 0, -120, 34, 40, PAL.ten, 0.90, s + 31);
+
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 3.0;
+  fineliner(ctx, -52, -90, 52, -90, s + 32, 4);
+  fineliner(ctx, -52, -90, -42, 40, s + 33, 4);
+  fineliner(ctx, 52, -90, 42, 40, s + 34, 4);
+
+  // Yaka
+  ctx.strokeStyle = PAL.formaDetay;
+  ctx.lineWidth = 2.0;
+  fineliner(ctx, -12, -90, 0, -68, s + 35, 2);
+  fineliner(ctx, 12, -90, 0, -68, s + 36, 2);
+
+  // 11 Numara
+  ctx.font = '800 32px sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText('11', 0, -42);
+
+  // Baş ve Yüz (Trossard: Açık kahve dalgalı hacimli saçlar, keskin bakışlar)
+  ctx.fillStyle = '#5a402a';
+  ctx.beginPath();
+  ctx.ellipse(0, -135, 38, 44, -0.05, Math.PI * 0.85, TAU * 1.08);
+  ctx.fill();
+
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.6;
+  fineliner(ctx, -26, -118, 0, -88, s + 37, 3);
+  fineliner(ctx, 26, -118, 0, -88, s + 38, 3);
+  // Gözler ve gülümseyen açık ağız
+  fineliner(ctx, -15, -130, -5, -130, s + 39, 2);
+  fineliner(ctx, 5, -130, 15, -130, s + 40, 2);
+  ctx.fillStyle = '#3a1815';
+  ctx.beginPath();
+  ctx.ellipse(0, -104, 12, 9, 0, 0, TAU);
+  ctx.fill();
+
+  // Sol kol Orkun'un omzunda
+  fineliner(ctx, -45, -80, -110, -65, s + 41, 5);
+
+  ctx.font = '700 16px "Fredoka", sans-serif';
+  ctx.fillStyle = PAL.murekkep;
+  ctx.fillText('TROSSARD', 0, 65);
+  ctx.restore();
+
+  // --- KARAKTER 3: ORKUN KÖKÇÜ (Merkez Önde, Kaptan/Lider, Kirli Sakal, Kollar Havada, #10) ---
+  ctx.save();
+  ctx.translate(0, 0); // En önde merkezde
+
+  wash(ctx, 0, -45, 58, 80, PAL.formaSiyah, 0.98, s + 50);
+  wash(ctx, 0, -130, 36, 44, PAL.ten, 0.92, s + 51);
+
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 3.2;
+  fineliner(ctx, -58, -100, 58, -100, s + 52, 4);
+  fineliner(ctx, -58, -100, -48, 45, s + 53, 4);
+  fineliner(ctx, 58, -100, 48, 45, s + 54, 4);
+
+  // Kollar iki yana zaferle havaya kalkmış
+  fineliner(ctx, -55, -95, -105, -165, s + 55, 5);
+  fineliner(ctx, 55, -95, 105, -165, s + 56, 5);
+
+  // Yaka
+  ctx.strokeStyle = PAL.formaDetay;
+  ctx.lineWidth = 2.2;
+  fineliner(ctx, -14, -100, 0, -75, s + 57, 2);
+  fineliner(ctx, 14, -100, 0, -75, s + 58, 2);
+
+  // 10 Numara
+  ctx.font = '800 36px sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.fillText('10', 0, -50);
+
+  // Yüz ve Baş (Orkun: Dalgalı koyu kahve saç, belirgin kirli sakal, haykıran zafer ifadesi)
+  ctx.fillStyle = '#322218';
+  ctx.beginPath();
+  ctx.arc(0, -145, 38, Math.PI * 0.9, TAU * 1.05);
+  ctx.fill();
+
+  // Kirli Sakal Hattı (Belirgin eskiz taraması)
+  ctx.fillStyle = 'rgba(50, 34, 24, 0.55)';
+  ctx.beginPath();
+  ctx.arc(0, -120, 28, 0, Math.PI);
+  ctx.fill();
+
+  ctx.strokeStyle = '#22150e';
+  ctx.lineWidth = 2.2;
+  fineliner(ctx, -24, -125, -12, -98, s + 59, 2);
+  fineliner(ctx, 24, -125, 12, -98, s + 60, 2);
+  fineliner(ctx, -12, -98, 12, -98, s + 61, 2);
+
+  // Haykıran Ağız ve Gözler
+  fineliner(ctx, -16, -140, -4, -140, s + 62, 2);
+  fineliner(ctx, 4, -140, 16, -140, s + 63, 2);
+  ctx.fillStyle = '#2d1210';
+  ctx.beginPath();
+  ctx.ellipse(0, -114, 16, 12, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.font = '800 18px "Fredoka", sans-serif';
+  ctx.fillStyle = PAL.murekkep;
+  ctx.fillText('ORKUN', 0, 75);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ---------- 12. Meşaleler, Duman ve Bayraklar (FZ-04) ----------
+function tribunCoskusuCiz(t, c, boil) {
+  if (t < T.mesale) return;
+  const siddet = ss(seg(t, T.mesale, T.mesale + 2.0));
+
+  const mesaleler = [
+    { x: -480, y: -60 },
+    { x: -320, y: -120 },
+    { x: 320, y: -120 },
+    { x: 480, y: -60 }
+  ];
+
+  mesaleler.forEach((pt, idx) => {
+    const sc = toScreen(pt, c);
+    const yukselme = (t - T.mesale) * 24 * U;
+    const ruzgar = Math.sin(t * 3.5 + idx) * 16 * U;
+
+    wash(ctx, sc.x + ruzgar, sc.y - yukselme, 90 * U * siddet, 60 * U * siddet, PAL.kirmizi, 0.48 * siddet, boil + idx * 7);
+    wash(ctx, sc.x + ruzgar * 1.2, sc.y - yukselme - 35 * U, 70 * U * siddet, 50 * U * siddet, PAL.turuncu, 0.38 * siddet, boil + idx * 11);
+
+    ctx.fillStyle = '#fff49e';
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, 7 * U, 0, TAU);
+    ctx.fill();
+  });
+
+  // Dalgalanan Bayraklar
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.4 * U;
+  for (let b = 0; b < 6; b++) {
+    const bx = -400 + b * 160;
+    const by = -80 + (b % 2) * 35;
+    const sc = toScreen({ x: bx, y: by }, c);
+    const dalga = Math.sin(t * 8 + b) * 12 * U;
+
+    fineliner(ctx, sc.x, sc.y, sc.x + 8 * U, sc.y - 45 * U, boil + b, 3);
+
+    ctx.fillStyle = b % 2 === 0 ? PAL.formaSiyah : PAL.formaDetay;
+    ctx.beginPath();
+    ctx.moveTo(sc.x + 8 * U, sc.y - 45 * U);
+    ctx.lineTo(sc.x + 40 * U, sc.y - 42 * U + dalga);
+    ctx.lineTo(sc.x + 36 * U, sc.y - 22 * U + dalga);
+    ctx.lineTo(sc.x + 8 * U, sc.y - 26 * U);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+// ---------- 13. Defter Notu & Kenar ----------
+function defterNotuCiz(t) {
+  if (t < T.notYazisi) return;
+  const alfa = ss(seg(t, T.notYazisi, T.notYazisi + 1.2));
+
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  ctx.fillStyle = PAL.murekkep;
+
+  ctx.font = '600 24px "Fredoka", "Noto Sans", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('Dolmabahçe Tüpraş Stadyumu · İstanbul', W - 60 * U, H - 95 * U);
+
+  ctx.font = '700 21px "Fredoka", "Noto Sans", sans-serif';
+  ctx.fillStyle = '#d32b20';
+  ctx.fillText('BEŞİKTAŞ 3 - 0 LEVERKUSEN · AVRUPA ŞAMPİYONU!', W - 60 * U, H - 65 * U);
+
+  ctx.font = '500 15px "Fredoka", sans-serif';
+  ctx.fillStyle = PAL.murekkepAcik;
+  ctx.fillText('Goller: Vlahović (41\'), Trossard (68\'), Orkun Kökçü (90+2\')', W - 60 * U, H - 40 * U);
+
+  ctx.restore();
+}
+
+function kagitCercevesiCiz() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(205, 192, 170, 0.55)';
+  ctx.lineWidth = 28 * U;
+  ctx.strokeRect(14 * U, 14 * U, W - 28 * U, H - 28 * U);
+
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 0.35;
+  const pat = ctx.createPattern(kagitDokusu, 'repeat');
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+// ---------- 14. window.render(t) ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+
+  ctx.fillStyle = PAL.kagit;
+  ctx.fillRect(0, 0, W, H);
+
+  const boil = Math.floor(t * 12) * 23;
+  const c = cam(t);
+
+  // 1. Arka Plan Stadyum Mimarisi
+  stadyumArkaplanCiz(t, c, boil);
+
+  // 2. Skorboard
+  skorboardCiz(t, c);
+
+  // 3. S01/S02 vs S03 Çekim Ayrımı
+  if (t < SC.S03[0]) {
+    // S01 & S02: Saha aksiyonu ve şut
+    sahaSutAksiyonuCiz(t, c, boil);
+  } else {
+    // S03: YAKIN PLAN PORTRE (Vlahović, Trossard, Orkun)
+    tribunCoskusuCiz(t, c, boil);
+    yakinPlanPortreCiz(t, c, boil);
+  }
+
+  // 4. Defter Kenar Notu ve Çerçeve
+  defterNotuCiz(t);
+  kagitCercevesiCiz();
+};
+
+// ---------- 15. Ses Olayları (EV) ----------
+window.EV = [
+  { t: 0.0, type: 'amb:kalabalik', d: 18.0, gain: 0.5 },
+  { t: 0.2, type: 'kagit', d: 1.5, gain: 0.7 },
+  { t: 1.6, type: 'click', pitch: 1.3, gain: 0.45 },
+
+  // Şut ve Gol
+  { t: T.sutAni, type: 'thump', f: 95, gain: 1.0 },
+  { t: T.sutAni + 0.04, type: 'whoosh', d: 0.5, gain: 0.8 },
+  { t: T.golAni, type: 'thump', f: 60, gain: 1.1 },
+  { t: T.golAni + 0.1, type: 'click', pitch: 1.85, gain: 0.9 },
+
+  // Yakın plan zafer patlaması
+  { t: T.kesmeYakin, type: 'roar', d: 7.5, gain: 0.9 },
+  { t: T.kesmeYakin + 0.3, type: 'kagit', d: 2.5, gain: 0.6 },
+
+  // Defter notu
+  { t: T.notYazisi, type: 'kagit', d: 1.6, gain: 0.6 }
+];
+
+// ---------- 16. Müzik: "Gücüne Güç Katmaya Geldik" Beste Motifi ----------
+window.MUSIC = [];
+const BPM = 126;
+const B = 60 / BPM;
+
+const besteMelodisi = [
+  { p: 'A4', d: 0.5 }, { p: 'C5', d: 0.5 }, { p: 'B4', d: 0.5 }, { p: 'A4', d: 0.5 },
+  { p: 'G4', d: 0.5 }, { p: 'A4', d: 1.0 }, { p: 'E4', d: 1.0 },
+  { p: 'A4', d: 0.5 }, { p: 'B4', d: 0.5 }, { p: 'C5', d: 0.5 }, { p: 'D5', d: 0.5 },
+  { p: 'C5', d: 0.5 }, { p: 'B4', d: 0.5 }, { p: 'A4', d: 1.5 }
+];
+
+for (let bar = 0; bar < 2; bar++) {
+  const barStart = T.beste + bar * 3.4;
+  for (let s = 0; s < 7; s++) {
+    window.MUSIC.push({
+      t: +(barStart + s * B).toFixed(3),
+      inst: 'synth:kick',
+      pitch: null,
+      dur: 0.2,
+      vel: 0.9
+    });
+    window.MUSIC.push({
+      t: +(barStart + s * B).toFixed(3),
+      inst: 'synth:tick',
+      pitch: null,
+      dur: 0.15,
+      vel: 0.75
+    });
+  }
+
+  besteMelodisi.forEach((nota, idx) => {
+    const tN = barStart + idx * (B * 0.55);
+    if (tN < window.DUR - 0.4) {
+      window.MUSIC.push({
+        t: +tN.toFixed(3),
+        inst: 'synth:lead',
+        pitch: nota.p,
+        dur: nota.d * B,
+        vel: 0.8,
+        pan: 0.1
+      });
+      if (idx % 4 === 0) {
+        window.MUSIC.push({
+          t: +tN.toFixed(3),
+          inst: 'synth:pad',
+          pitch: 'A3',
+          dur: B * 2.2,
+          vel: 0.45
+        });
+      }
+    }
+  });
+}
+
+window.MIX = {
+  muzik: 1.0,
+  efekt: 1.15,
+  ambiyans: 0.85,
+  oda: 0.32
+};
+
+// ---------- 17. Hazır ----------
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
