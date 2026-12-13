@@ -1,23 +1,22 @@
 """Deney: Wikimedia Commons fotoğrafı + FLUX.2 klein (Cloudflare Workers AI, ücretsiz kota) → çizim.
 
-Ortam: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID. Çıktı: cikti/*.jpg, cikti/atif.txt
+Ortam: TELEGRAM_TOKEN (köprü anahtarı buradan türetilir). Çıktı: cikti/*.jpg, cikti/atif.txt
 """
 import base64
 import io
 import json
 import os
-import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 
 from PIL import Image
 
 UA = {'User-Agent': 'film-fabrikasi/1.0'}
-HESAP, ANAHTAR = os.environ['CLOUDFLARE_ACCOUNT_ID'], os.environ['CLOUDFLARE_API_TOKEN']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gorsel import KOPRU_URL, anahtar  # noqa: E402  (köprünün Workers AI bağlantısı)
 OUT = 'cikti'
 os.makedirs(OUT, exist_ok=True)
 
@@ -79,20 +78,11 @@ def fotograf(anahtar):
 
 
 def ciz(model, istem, resimler, gen, yuk):
-    sinir = uuid.uuid4().hex
-    g = bytearray()
-    for k, v in (('prompt', istem), ('width', gen), ('height', yuk), ('seed', 7)):
-        g += f'--{sinir}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-    for n, veri in enumerate(resimler):
-        g += (f'--{sinir}\r\nContent-Disposition: form-data; name="input_image_{n}"; filename="r{n}.jpg"\r\n'
-              'Content-Type: image/jpeg\r\n\r\n').encode() + veri + b'\r\n'
-    g += f'--{sinir}--\r\n'.encode()
-    veri, tur = al(f'https://api.cloudflare.com/client/v4/accounts/{HESAP}/ai/run/@cf/black-forest-labs/{model}', bytes(g),
-                   {'authorization': f'Bearer {ANAHTAR}', 'content-type': f'multipart/form-data; boundary={sinir}'})
-    if tur.startswith('image/'):
-        return veri
-    j = json.loads(veri)
-    return base64.b64decode((j.get('result') or j)['image'])
+    veri = {'model': model, 'prompt': istem, 'gen': gen, 'yuk': yuk, 'tohum': 7,
+            'resimler': [base64.b64encode(r).decode() for r in resimler]}
+    govde = al(KOPRU_URL + '/gorsel', json.dumps(veri).encode(),
+               {'content-type': 'application/json', 'x-gorsel-anahtar': anahtar()})[0]
+    return base64.b64decode(json.loads(govde)['image'])
 
 
 def main():

@@ -403,6 +403,25 @@ async function gorsel(req, env) {
   const girdi = { prompt: String(g.prompt || '').slice(0, 2000), steps: Math.max(1, Math.min(8, Number(g.adim) || 6)) };
   if (Number.isInteger(g.tohum)) girdi.seed = g.tohum;
   try {
+    // referans görsel(ler) ya da klein modeli istenirse FLUX.2 (çok parçalı form ister)
+    const resimler = Array.isArray(g.resimler) ? g.resimler.slice(0, 4) : [];
+    if (resimler.length || g.model) {
+      const model = ['flux-2-klein-4b', 'flux-2-klein-9b'].includes(g.model) ? g.model : 'flux-2-klein-4b';
+      const form = new FormData();
+      form.append('prompt', girdi.prompt);
+      form.append('width', String(Math.max(256, Math.min(1920, Number(g.gen) || 1024))));
+      form.append('height', String(Math.max(256, Math.min(1920, Number(g.yuk) || 576))));
+      if (Number.isInteger(g.tohum)) form.append('seed', String(g.tohum));
+      resimler.forEach((b64r, i) => {
+        const bayt = Uint8Array.from(atob(String(b64r)), (c) => c.charCodeAt(0));
+        form.append(`input_image_${i}`, new Blob([bayt], { type: 'image/jpeg' }), `r${i}.jpg`);
+      });
+      const govde = new Response(form);
+      const c = await env.AI.run(`@cf/black-forest-labs/${model}`, {
+        multipart: { body: govde.body, contentType: govde.headers.get('content-type') },
+      });
+      return Response.json({ image: c.image });
+    }
     const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', girdi);
     return Response.json({ image: r.image });
   } catch (e) {
