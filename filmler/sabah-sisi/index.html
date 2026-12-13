@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Gölün Sabahı</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<link rel="stylesheet" href="./_fontlar/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #f5efe3; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: watercolor (Suluboya Fırça) · Revizyon r02
+// Malzeme: Sıcak pamuk kâğıt tabanı, transparan pigment sırları, havuzlanan kenarlar
+// Fırça: Organik kıyı lekeleri, kuru fırça (dry-brush flying white), dikey ışıltı sırları
+// Balıkçı: Kıyıda sığ suda durup kayığı iter (0-4s), kayığa biner (4-5s), kürekle açılır (5s+)
+// Işık: Güneş tek kaynak sabiti; sudaki ışıltı şeridi ve atmosfer ondan beslenir
+import { clamp, lerp, seg, ss, eio, eo, ei, mulberry, hash, vnoise, TAU, track, env } from '/core/lib.js';
+
+// ---------- 1. Film bilgisi ----------
+window.FILM = {
+  id: 'sabah-sisi',
+  revizyon: 'r02',
+  konsept: 'watercolor',
+  fps: 24,
+  w: 1920,
+  h: 1080,
+  dil: 'tr',
+  gren: 0,
+  fonts: ['Cormorant Garamond', 'Caveat']
+};
+window.DUR = 14;
+
+// ---------- 2. Zaman çizelgesi ----------
+const SC = {
+  S01: [0.0, 4.5],
+  S02: [4.5, 9.5],
+  S03: [9.5, 14.0]
+};
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1 }));
+
+const T = {
+  itis: 2.8,
+  binis: 4.2,
+  kurek: [5.4, 7.0, 8.6],
+  safak: 9.5,
+  gunesTepe: 11.6
+};
+
+// ---------- 3. Kabul ölçütleri (K08) ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 3.50, olcut: 'Kâğıt dokusu üzerinde kıyı sazlıkları ve sığ suda kayığı iten balıkçı silueti; suluboya fırça darbeleri belirgin' },
+  { id: 'S02-K08-1', t: 7.00, olcut: 'Kayık kıyıdan uzaklaşmış, suda elips suluboya dalga izleri; balıkçı kürek pozunda' },
+  { id: 'S03-K08-1', t: 12.00, olcut: 'Ufukta doğan güneşin sıcak amber suluboya lekesi ve sudaki dikey fırça yansıması; sis dağılmış' }
+];
+
+// ---------- 4. Tuval, ölçek ve palet ----------
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+const PAL = {
+  kagit: '#f5efe3',
+  sisGok: '#c2d2dc',
+  gokSafak: '#edd0b0',
+  gunesSari: '#f6ba52',
+  gunesSicak: '#e66c3a',
+  golMavi: '#618296',
+  golKoyu: '#375060',
+  tepeUzak: '#4d6978',
+  tepeOrta: '#2f4553',
+  sazlikKoyu: '#384725',
+  sazlikAcik: '#5d6e40',
+  camur: '#6f5e46',
+  camurKoyu: '#483c2c',
+  kayik: '#271c14',
+  kayikAstar: '#443224',
+  atki: '#b43826',
+  murekkep: '#241b15'
+};
+
+const SU_Y = 165; // Dünya koordinatında su yüzeyi çizgisi
+const GUNES = { x: 320, y: -90 }; // Tek güneş kaynağı sabiti (FZ-01)
+
+// ---------- 5. Dokular (Pamuk kâğıt) ----------
+const KAGIT_DOKU = (() => {
+  const tc = document.createElement('canvas');
+  tc.width = 512; tc.height = 512;
+  const tg = tc.getContext('2d');
+  const r = mulberry(77);
+
+  tg.fillStyle = PAL.kagit;
+  tg.fillRect(0, 0, 512, 512);
+
+  // Doğal kâğıt lifleri
+  for (let i = 0; i < 4800; i++) {
+    const x = r() * 512, y = r() * 512;
+    const len = 3 + r() * 14;
+    const ang = r() * TAU;
+    const alpha = 0.03 + r() * 0.07;
+    const ton = r() < 0.65 ? 255 : 50;
+    tg.strokeStyle = `rgba(${ton},${ton},${ton},${alpha})`;
+    tg.lineWidth = 0.5 + r() * 0.9;
+    tg.beginPath();
+    tg.moveTo(x, y);
+    tg.quadraticCurveTo(x + Math.cos(ang) * len * 0.5 + (r() - 0.5) * 4, y + Math.sin(ang) * len * 0.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    tg.stroke();
+  }
+
+  // İnce gren dağılımı
+  const imgData = tg.getImageData(0, 0, 512, 512);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (r() - 0.5) * 12;
+    d[i] = clamp(d[i] + n, 0, 255);
+    d[i + 1] = clamp(d[i + 1] + n, 0, 255);
+    d[i + 2] = clamp(d[i + 2] + n, 0, 255);
+  }
+  tg.putImageData(imgData, 0, 0);
+  return tc;
+})();
+
+// ---------- 6. Fiziksel Benzetim: Kayık ve Balıkçı Hareketi (FZ-02) ----------
+const FZ_DT = 1 / 120;
+const kayikBenzet = (() => {
+  const n = Math.ceil(window.DUR / FZ_DT);
+  const kayit = [];
+  // Başlangıç konumu: sığ kıyı kenarında (-420 birim)
+  let st = { x: -420, vx: 0, y: SU_Y - 4, a: -0.01 };
+
+  for (let i = 0; i <= n; i++) {
+    const t = i * FZ_DT;
+    let itme = 0;
+
+    // 2.8 - 4.4 sn: balıkçının kıyıdan iki elle güçlü itişi
+    if (t >= 2.8 && t < 4.4) {
+      itme = 160 * Math.sin(Math.PI * (t - 2.8) / 1.6);
+    }
+    // 4.4 - 5.2 sn: balıkçının kayığa biniş ağırlığı ve kayığın süzülmesi
+    if (t >= 4.4 && t < 5.2) {
+      itme = 25;
+    }
+    // 5.4+ sn: kürek vuruşları ile ivmelenmeler
+    for (const kt of T.kurek) {
+      if (t >= kt && t < kt + 0.95) {
+        itme += 135 * Math.sin(Math.PI * (t - kt) / 0.95);
+      }
+    }
+
+    const direnç = -0.46 * st.vx;
+    st.vx += (itme + direnç) * FZ_DT;
+    st.x += st.vx * FZ_DT;
+
+    // Suyun hafif organik dikey salınımı
+    const dalga = 2.8 * Math.sin(t * 1.7 + st.x * 0.006);
+    st.y = SU_Y - 4 + dalga;
+    st.a = 0.016 * Math.sin(t * 1.4) + (itme > 40 ? 0.018 : 0);
+
+    kayit.push({ x: st.x, vx: st.vx, y: st.y, a: st.a });
+  }
+
+  return (t) => {
+    const idx = clamp(t / FZ_DT, 0, n - 1);
+    const i = Math.floor(idx), k = idx - i;
+    const a = kayit[i], b = kayit[Math.min(i + 1, n - 1)];
+    return {
+      x: lerp(a.x, b.x, k),
+      vx: lerp(a.vx, b.vx, k),
+      y: lerp(a.y, b.y, k),
+      a: lerp(a.a, b.a, k)
+    };
+  };
+})();
+
+// ---------- 7. Kamera ----------
+const KAMERA = [
+  [0.0, 4.5, { x: -260, y: 15, z: 1.14 }],
+  [4.5, 9.5, { x: -30, y: -10, z: 1.08 }],
+  [9.5, 14.0, { x: 70, y: -40, z: 1.02 }]
+];
+
+function cam(t) {
+  let c = { ...KAMERA[0][2] };
+  for (const [a, b, h] of KAMERA) {
+    const k = eio(seg(t, a, b));
+    c = { x: lerp(c.x, h.x, k), y: lerp(c.y, h.y, k), z: lerp(c.z, h.z, k) };
+  }
+  c.x += (vnoise(t * 0.4 + 1.2) - 0.5) * 1.5;
+  c.y += (vnoise(t * 0.35 + 5.7) - 0.5) * 1.3;
+  return c;
+}
+
+function toScreen(p, c, depth = 1) {
+  const k = U * (1 + (c.z - 1) * (0.5 + 0.5 * depth));
+  const par = 0.3 + 0.7 * depth;
+  return {
+    x: W / 2 + (p.x - c.x * par) * k,
+    y: H / 2 + (p.y - c.y * par) * k,
+    s: k
+  };
+}
+
+// ---------- 8. Suluboya Fırça Yardımcıları ----------
+function drawWashPolygon(pts, color, baseAlpha = 0.35, passes = 3) {
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let p = 0; p < passes; p++) {
+    ctx.globalAlpha = baseAlpha / passes;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const jx = (hash(i * 19.3 + p * 37.1) - 0.5) * 7 * U;
+      const jy = (hash(i * 31.7 + p * 17.3) - 0.5) * 7 * U;
+      const pt = pts[i];
+      if (i === 0) ctx.moveTo(pt.x + jx, pt.y + jy);
+      else ctx.lineTo(pt.x + jx, pt.y + jy);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawDryBrushRibbon(x0, y0, x1, y1, width, color, alpha = 0.7, seed = 1) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  const r = mulberry(seed);
+  const bristleCount = 7;
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / (len || 1), ny = dx / (len || 1);
+
+  for (let b = 0; b < bristleCount; b++) {
+    const offset = (b / (bristleCount - 1) - 0.5) * width;
+    ctx.lineWidth = (width / bristleCount) * (0.8 + r() * 0.7);
+    ctx.globalAlpha = alpha * (0.4 + r() * 0.5);
+    ctx.beginPath();
+    const segs = Math.max(3, Math.floor(len / (10 * U)));
+    for (let s = 0; s <= segs; s++) {
+      const fr = s / segs;
+      if (r() < 0.15 && fr > 0.15 && fr < 0.85) continue; // flying white
+      const px = x0 + dx * fr + nx * (offset + (r() - 0.5) * 3.5 * U);
+      const py = y0 + dy * fr + ny * (offset + (r() - 0.5) * 3.5 * U);
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Renk ara değeri
+function lerpColor(c1, c2, f) {
+  f = clamp(f, 0, 1);
+  const p = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const [r1, g1, b1] = p(c1);
+  const [r2, g2, b2] = p(c2);
+  return `rgb(${Math.round(lerp(r1, r2, f))},${Math.round(lerp(g1, g2, f))},${Math.round(lerp(b1, b2, f))})`;
+}
+
+// ---------- 9. Katman Çizimleri ----------
+function cizGokVeUfuk(t, c) {
+  const safakIlerleme = ss(seg(t, T.safak - 2.0, T.gunesTepe + 1.5));
+  const pUst = toScreen({ x: -1400, y: -650 }, c, 0.1);
+  const pAlt = toScreen({ x: 1400, y: SU_Y }, c, 0.1);
+
+  // Gökyüzü suluboya sır gradyanı
+  const grad = ctx.createLinearGradient(0, pUst.y, 0, pAlt.y);
+  grad.addColorStop(0, PAL.sisGok);
+  grad.addColorStop(0.55, lerpColor(PAL.sisGok, PAL.gokSafak, safakIlerleme));
+  grad.addColorStop(1, lerpColor('#cbe0eb', PAL.gunesSari, safakIlerleme));
+
+  ctx.save();
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, pAlt.y + 12 * U);
+  ctx.restore();
+
+  // Doğan Güneş Fırça Lekesi (S03 Doruk / FZ-01)
+  if (safakIlerleme > 0.05) {
+    const gp = toScreen(GUNES, c, 0.15);
+    const rGunes = (90 + 12 * Math.sin(t * 1.3)) * U;
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    const sunGrad = ctx.createRadialGradient(gp.x, gp.y, 0, gp.x, gp.y, rGunes * 2.6);
+    sunGrad.addColorStop(0, `rgba(230, 108, 58, ${0.82 * safakIlerleme})`);
+    sunGrad.addColorStop(0.42, `rgba(246, 186, 82, ${0.52 * safakIlerleme})`);
+    sunGrad.addColorStop(1, 'rgba(245, 239, 227, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(gp.x, gp.y, rGunes * 2.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Uzak tepeler (Paralaks 0.25)
+  const tepeUzak = [];
+  tepeUzak.push(toScreen({ x: -1600, y: SU_Y }, c, 0.25));
+  for (let x = -1600; x <= 1600; x += 90) {
+    const yVal = -35 - 65 * Math.sin((x + 500) * 0.002) - 35 * vnoise(x * 0.0035 + 11);
+    tepeUzak.push(toScreen({ x, y: yVal }, c, 0.25));
+  }
+  tepeUzak.push(toScreen({ x: 1600, y: SU_Y }, c, 0.25));
+  drawWashPolygon(tepeUzak, PAL.tepeUzak, 0.38, 3);
+
+  // Orta tepeler (Paralaks 0.45)
+  const tepeOrta = [];
+  tepeOrta.push(toScreen({ x: -1600, y: SU_Y }, c, 0.45));
+  for (let x = -1600; x <= 1600; x += 75) {
+    const yVal = 25 - 55 * Math.sin((x - 180) * 0.0032) - 30 * vnoise(x * 0.006 + 33);
+    tepeOrta.push(toScreen({ x, y: yVal }, c, 0.45));
+  }
+  tepeOrta.push(toScreen({ x: 1600, y: SU_Y }, c, 0.45));
+  drawWashPolygon(tepeOrta, PAL.tepeOrta, 0.52, 3);
+}
+
+function cizGolVeYansima(t, c) {
+  const pSolUst = toScreen({ x: -1600, y: SU_Y }, c, 0.8);
+  const safakIlerleme = ss(seg(t, T.safak - 1.5, T.gunesTepe + 1.0));
+
+  // Su ana zemin rengi
+  const suGrad = ctx.createLinearGradient(0, pSolUst.y, 0, H);
+  suGrad.addColorStop(0, lerpColor(PAL.golMavi, '#7599ad', safakIlerleme));
+  suGrad.addColorStop(0.5, lerpColor(PAL.golKoyu, '#3b5566', safakIlerleme));
+  suGrad.addColorStop(1, '#23343f');
+
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = suGrad;
+  ctx.fillRect(0, pSolUst.y, W, H - pSolUst.y);
+  ctx.restore();
+
+  // Ufuk su çizgisi kuru fırça çizgisi
+  drawDryBrushRibbon(0, pSolUst.y, W, pSolUst.y, 4.5 * U, PAL.tepeOrta, 0.5, 91);
+
+  // Sudaki güneş ışıltı şeridi (FZ-01 / P1, P2): Dikey organik fırça akışı
+  if (safakIlerleme > 0.05) {
+    const gp = toScreen({ x: GUNES.x, y: SU_Y }, c, 0.8);
+    const stripW = (190 + 35 * Math.sin(t * 1.5)) * U;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+
+    // 1. Dikey yumuşak ışık sırrı
+    const vGrad = ctx.createLinearGradient(gp.x - stripW, 0, gp.x + stripW, 0);
+    vGrad.addColorStop(0, 'rgba(230, 108, 58, 0)');
+    vGrad.addColorStop(0.3, `rgba(246, 186, 82, ${0.45 * safakIlerleme})`);
+    vGrad.addColorStop(0.5, `rgba(255, 238, 195, ${0.68 * safakIlerleme})`);
+    vGrad.addColorStop(0.7, `rgba(246, 186, 82, ${0.45 * safakIlerleme})`);
+    vGrad.addColorStop(1, 'rgba(230, 108, 58, 0)');
+
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(gp.x - stripW, pSolUst.y, stripW * 2, H - pSolUst.y);
+
+    // 2. Organik suluboya kuru fırça yatay ışıltıları (dijital merdiven değil!)
+    const rShimmer = mulberry(105);
+    const dalgaSayisi = 28;
+    for (let i = 0; i < dalgaSayisi; i++) {
+      const relY = Math.pow(i / dalgaSayisi, 1.3);
+      const yPos = pSolUst.y + relY * (H - pSolUst.y);
+      const wDalga = (50 + i * 16) * U * (0.8 + 0.5 * rShimmer());
+      const xOfs = (vnoise(i * 0.5 + t * 0.7) - 0.5) * 70 * U;
+      const xA = gp.x + xOfs - wDalga / 2;
+      const xB = gp.x + xOfs + wDalga / 2;
+      const aDalga = (0.35 + 0.45 * (1 - relY * 0.4)) * safakIlerleme;
+      drawDryBrushRibbon(xA, yPos, xB, yPos, (2.8 + relY * 3.5) * U, '#fff5dc', aDalga, i * 17);
+    }
+    ctx.restore();
+  }
+
+  // Kürek dalga halkaları (FZ-03 / P8, P11)
+  for (let ki = 0; ki < T.kurek.length; ki++) {
+    const kt = T.kurek[ki];
+    const gecen = t - kt;
+    if (gecen > 0 && gecen < 4.5) {
+      const kPos = kayikBenzet(kt);
+      for (const taraf of [-1, 1]) {
+        const hPos = toScreen({ x: kPos.x - 25, y: SU_Y + 16 + taraf * 22 }, c, 0.95);
+        const rMax = gecen * 50 * U;
+        ctx.save();
+        ctx.translate(hPos.x, hPos.y);
+        ctx.scale(1, 0.28);
+        ctx.strokeStyle = `rgba(215, 235, 245, ${clamp(0.48 * (1 - gecen / 4.5), 0, 1)})`;
+        ctx.lineWidth = 2.6 * U;
+        ctx.beginPath();
+        ctx.arc(0, 0, rMax, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function cizKayikVeBalikci(t, c) {
+  const k = kayikBenzet(t);
+  const p = toScreen({ x: k.x, y: k.y }, c, 0.95);
+  // Daha okunur ve belirgin ölçek (önceki versiyona göre %45 daha iri)
+  const s = p.s * 1.45;
+
+  // --- Yansıma (FZ-04 / P3) ---
+  const py = toScreen({ x: k.x, y: 2 * SU_Y - k.y + 8 }, c, 0.95);
+  ctx.save();
+  ctx.translate(py.x, py.y);
+  ctx.scale(s, -s * 0.48);
+  ctx.rotate(k.a);
+  ctx.globalAlpha = 0.32;
+  ctx.fillStyle = PAL.golKoyu;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 115, 28, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  // --- Kayık ve Balıkçı Çizimi ---
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(s, s);
+  ctx.rotate(k.a);
+
+  // 1. Kayık Gövdesi
+  ctx.fillStyle = PAL.kayik;
+  ctx.beginPath();
+  ctx.moveTo(-115, -10);
+  ctx.quadraticCurveTo(-20, 36, 135, -2);
+  ctx.quadraticCurveTo(145, -14, 150, -20);
+  ctx.quadraticCurveTo(0, -6, -122, -16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Koyu kuru fırça borda hattı
+  ctx.strokeStyle = PAL.murekkep;
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+
+  // İç oturak tahtası
+  ctx.fillStyle = PAL.kayikAstar;
+  ctx.fillRect(-22, -11, 38, 7);
+
+  // 2. Balıkçı Figürü ve Eylemleri
+  // 0 - 3.8s: Balıkçı kıyıda / sığ suda durup arkadan iter!
+  // 3.8 - 4.8s: Balıkçı kayığa adım atıp içine geçer
+  // 4.8s+: Balıkçı oturup kürek çeker
+  if (t < 3.8) {
+    // Balıkçı kayığın arkasında (kıç tarafında sığ suda ayakta, öne eğilmiş)
+    ctx.save();
+    ctx.translate(-125, -2); // Kayığın arkasında sığ su konumu
+
+    // Çizmeler ve bacaklar sığ suda
+    ctx.strokeStyle = '#1e1610';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-12, 18); ctx.lineTo(-8, 3);
+    ctx.moveTo(0, 20); ctx.lineTo(4, 3);
+    ctx.stroke();
+
+    // Öne eğilmiş gövde
+    ctx.fillStyle = '#221a14';
+    ctx.beginPath();
+    ctx.moveTo(-12, 4);
+    ctx.quadraticCurveTo(-5, -34, 18, -28);
+    ctx.lineTo(10, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Kırmızı yün atkı
+    ctx.fillStyle = PAL.atki;
+    ctx.beginPath();
+    ctx.arc(16, -28, 7, 0, TAU);
+    ctx.fill();
+
+    // Kasketli baş
+    ctx.fillStyle = '#2a1f18';
+    ctx.beginPath();
+    ctx.arc(22, -34, 9.5, 0, TAU);
+    ctx.fill();
+    ctx.fillRect(23, -34, 13, 3.8);
+
+    // Kayığın kıçını iki elle iten kollar
+    ctx.strokeStyle = '#221a14';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(8, -24);
+    ctx.lineTo(26, -14);
+    ctx.stroke();
+
+    ctx.restore();
+  } else if (t < 4.8) {
+    // Biniş ara hareketi: bordaya basıp içeri adım atma
+    const binProg = seg(t, 3.8, 4.8);
+    const bx = lerp(-110, -8, eo(binProg));
+    const by = lerp(0, -10, eio(binProg));
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    ctx.fillStyle = '#221a14';
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.quadraticCurveTo(-8, -42, 14, -36);
+    ctx.lineTo(8, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = PAL.atki;
+    ctx.beginPath();
+    ctx.arc(12, -36, 7, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = '#2a1f18';
+    ctx.beginPath();
+    ctx.arc(16, -42, 9.5, 0, TAU);
+    ctx.fill();
+
+    ctx.restore();
+  } else {
+    // Kayıkta oturup kürek çekme pozu (t >= 4.8)
+    const kurekEvre = ((t - 4.8) * 3.6) % TAU;
+    const kurekAci = 0.32 * Math.sin(kurekEvre);
+    const egilme = 0.14 * Math.cos(kurekEvre);
+
+    ctx.save();
+    ctx.translate(-6, -10);
+    ctx.rotate(egilme);
+
+    // Oturan gövde
+    ctx.fillStyle = '#221a14';
+    ctx.beginPath();
+    ctx.moveTo(-18, 2);
+    ctx.quadraticCurveTo(-10, -48, 16, -42);
+    ctx.lineTo(14, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Atkı
+    ctx.fillStyle = PAL.atki;
+    ctx.beginPath();
+    ctx.arc(12, -42, 7, 0, TAU);
+    ctx.fill();
+
+    // Baş
+    ctx.fillStyle = '#2a1f18';
+    ctx.beginPath();
+    ctx.arc(16, -48, 9.5, 0, TAU);
+    ctx.fill();
+    ctx.fillRect(16, -48, 14, 3.8);
+
+    // Kollar
+    ctx.strokeStyle = '#221a14';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(4, -34);
+    ctx.lineTo(20 + 9 * Math.sin(kurekEvre), -24);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Ahşap Kürekler
+    ctx.save();
+    ctx.translate(-2, -6);
+    ctx.rotate(kurekAci);
+    ctx.strokeStyle = '#523a26';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(-18, -32);
+    ctx.lineTo(52, 42);
+    ctx.stroke();
+    // Pala
+    ctx.fillStyle = '#3a2718';
+    ctx.beginPath();
+    ctx.ellipse(48, 40, 16, 5.5, 0.72, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function cizOrganikKiyiVeSazlik(t, c) {
+  // Sol kıyı: düz geometrik üçgen yerine çok katmanlı organik suluboya lekesi
+  const kiyiKatman1 = [];
+  kiyiKatman1.push(toScreen({ x: -1600, y: SU_Y - 30 }, c, 1.12));
+  kiyiKatman1.push(toScreen({ x: -650, y: SU_Y + 10 }, c, 1.12));
+  kiyiKatman1.push(toScreen({ x: -440, y: SU_Y + 70 }, c, 1.12));
+  kiyiKatman1.push(toScreen({ x: -280, y: SU_Y + 220 }, c, 1.12));
+  kiyiKatman1.push(toScreen({ x: -240, y: 750 }, c, 1.12));
+  kiyiKatman1.push(toScreen({ x: -1600, y: 750 }, c, 1.12));
+  drawWashPolygon(kiyiKatman1, PAL.camur, 0.55, 3);
+
+  // Islak su kenarı kıyı sırrı (koyu havuzlanan pigment kenarı)
+  const kiyiKenar = [];
+  kiyiKenar.push(toScreen({ x: -1600, y: SU_Y - 20 }, c, 1.14));
+  kiyiKenar.push(toScreen({ x: -620, y: SU_Y + 25 }, c, 1.14));
+  kiyiKenar.push(toScreen({ x: -410, y: SU_Y + 95 }, c, 1.14));
+  kiyiKenar.push(toScreen({ x: -250, y: SU_Y + 260 }, c, 1.14));
+  kiyiKenar.push(toScreen({ x: -350, y: 750 }, c, 1.14));
+  kiyiKenar.push(toScreen({ x: -1600, y: 750 }, c, 1.14));
+  drawWashPolygon(kiyiKenar, PAL.camurKoyu, 0.48, 3);
+
+  // Kıyı su çizgisi kuru fırça pürüzü
+  const pA = toScreen({ x: -700, y: SU_Y + 15 }, c, 1.14);
+  const pB = toScreen({ x: -250, y: SU_Y + 260 }, c, 1.14);
+  drawDryBrushRibbon(pA.x, pA.y, pB.x, pB.y, 6 * U, PAL.camurKoyu, 0.65, 43);
+
+  // Kıyı Sazlıkları (kaligrafik suluboya fırça darbeleri)
+  const rSaz = mulberry(64);
+  const sazSayisi = 56;
+  for (let i = 0; i < sazSayisi; i++) {
+    const tabanX = -1050 + i * 15 + (rSaz() - 0.5) * 16;
+    const tabanY = SU_Y + 20 + rSaz() * 220;
+    const boy = (150 + rSaz() * 125) * U;
+    const egim = (rSaz() - 0.5) * 0.22 + 0.08 * Math.sin(t * 1.5 + i * 0.28);
+
+    const pt0 = toScreen({ x: tabanX, y: tabanY }, c, 1.16);
+    const pt1 = {
+      x: pt0.x + Math.sin(egim) * boy,
+      y: pt0.y - Math.cos(egim) * boy
+    };
+
+    const renk = rSaz() < 0.6 ? PAL.sazlikKoyu : PAL.sazlikAcik;
+    drawDryBrushRibbon(pt0.x, pt0.y, pt1.x, pt1.y, (3.5 + rSaz() * 2.5) * U, renk, 0.75, i * 19);
+
+    // Saz başakları
+    if (rSaz() < 0.42) {
+      ctx.save();
+      ctx.fillStyle = '#2c2217';
+      ctx.beginPath();
+      ctx.ellipse(pt1.x, pt1.y + 12 * U, 4 * U, 15 * U, egim, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+function cizSisKatmani(t, c) {
+  // Sisin güneş doğdukça çekilmesi (S03'te yavaşça kâğıda gömülür)
+  const sisGuc = 1 - 0.85 * ss(seg(t, T.safak - 1.2, window.DUR - 0.5));
+  if (sisGuc <= 0.02) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.38 * sisGuc;
+  ctx.fillStyle = PAL.sisGok;
+
+  for (let k = 0; k < 3; k++) {
+    const yBirim = SU_Y - 95 + k * 48;
+    const py = toScreen({ x: 0, y: yBirim }, c, 0.4 + k * 0.2).y;
+    ctx.beginPath();
+    ctx.moveTo(0, py - 35 * U);
+    for (let x = 0; x <= W; x += 110) {
+      const dalga = 24 * Math.sin(x * 0.0035 + t * 0.65 + k * 2.1) + 14 * vnoise(x * 0.007 + k);
+      ctx.lineTo(x, py + dalga * U);
+    }
+    ctx.lineTo(W, py + 65 * U);
+    ctx.lineTo(0, py + 65 * U);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function cizGunlukNotu(t) {
+  const notIlerleme = ss(seg(t, 2.0, 6.5));
+  if (notIlerleme <= 0) return;
+
+  const notMetni = "05:40 · Çırpıntısız göl, sabah sisi";
+  const gorunen = Math.floor(notMetni.length * notIlerleme);
+  const metin = notMetni.slice(0, gorunen);
+
+  ctx.save();
+  ctx.font = `italic ${Math.round(28 * U)}px "Cormorant Garamond", "Caveat", serif`;
+  ctx.fillStyle = PAL.murekkep;
+  ctx.globalAlpha = 0.78 * notIlerleme;
+
+  const nx = 85 * U;
+  const ny = H - 65 * U;
+
+  // İnce kurşun kalem alt çizgi
+  ctx.strokeStyle = 'rgba(72, 60, 44, 0.28)';
+  ctx.lineWidth = 1.1 * U;
+  ctx.beginPath();
+  ctx.moveTo(nx, ny + 9 * U);
+  ctx.lineTo(nx + 380 * U * notIlerleme, ny + 9 * U);
+  ctx.stroke();
+
+  ctx.fillText(metin, nx, ny);
+  ctx.restore();
+}
+
+// ---------- 10. Yazılar ve TEXTS Sözleşmesi ----------
+const YAZILAR = [
+  { id: 'not-01', text: '05:40 · Çırpıntısız göl, sabah sisi', t0: 2.0, t1: 14.0, x: -660, y: 460, size: 28 }
+];
+
+window.TEXTS = (t) => YAZILAR.filter(y => t >= y.t0 && t < y.t1).map(y => {
+  const px = W / 2 + y.x * U, py = H / 2 + y.y * U;
+  const w = y.text.length * y.size * 0.55 * U, h = y.size * 1.3 * U;
+  return { id: y.id, text: y.text, x0: px, y0: py - h, x1: px + w, y1: py + h * 0.3 };
+});
+
+// ---------- 11. Kare Render Döngüsü ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+
+  // Tuval durumunu her karede sıfırla (C5.5)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+
+  // 1. Sıcak pamuk kâğıt arka planı
+  ctx.fillStyle = ctx.createPattern(KAGIT_DOKU, 'repeat');
+  ctx.fillRect(0, 0, W, H);
+
+  const c = cam(t);
+
+  // 2. Katmanlar sırasıyla
+  cizGokVeUfuk(t, c);
+  cizGolVeYansima(t, c);
+  cizSisKatmani(t, c);
+  cizKayikVeBalikci(t, c);
+  cizOrganikKiyiVeSazlik(t, c);
+
+  // 3. Kâğıt kenar vinyeti
+  ctx.save();
+  const vinyet = ctx.createRadialGradient(W / 2, H / 2, H * 0.44, W / 2, H / 2, H * 0.9);
+  vinyet.addColorStop(0, 'rgba(245, 239, 227, 0)');
+  vinyet.addColorStop(1, 'rgba(115, 100, 75, 0.24)');
+  ctx.fillStyle = vinyet;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  // 4. Saha günlüğü notu
+  cizGunlukNotu(t);
+};
+
+// ---------- 12. Ses Olayları (EV) ----------
+window.EV = [
+  { t: 0.0, type: 'amb:ruzgar', d: 14.0, gain: 0.32 },
+  { t: 0.4, type: 'amb:kus', d: 13.6, gain: 0.42 },
+  { t: 0.8, type: 'kagit', d: 1.5, gain: 0.28 },
+  { t: T.itis, type: 'ayak', pitch: 0.85, gain: 0.45, pan: -0.4 },
+  { t: T.itis + 0.15, type: 'creak', gain: 0.58, pan: -0.38 },
+  { t: T.itis + 0.35, type: 'sicrama', d: 0.9, gain: 0.52, pan: -0.35 },
+  { t: T.binis, type: 'creak', gain: 0.48, pan: -0.25 },
+  { t: T.kurek[0], type: 'damla', pitch: 0.92, gain: 0.52, pan: -0.15 },
+  { t: T.kurek[0] + 0.1, type: 'creak', gain: 0.46, pan: -0.15 },
+  { t: T.kurek[1], type: 'damla', pitch: 0.96, gain: 0.54, pan: 0.02 },
+  { t: T.kurek[1] + 0.1, type: 'creak', gain: 0.46, pan: 0.02 },
+  { t: T.kurek[2], type: 'damla', pitch: 1.02, gain: 0.5, pan: 0.16 },
+  { t: T.safak, type: 'whoosh', d: 2.4, gain: 0.32 }
+];
+
+// ---------- 13. Müzik (MUSIC) ----------
+const BPM = 72, B = 60 / BPM;
+const MUSIC = [];
+
+const MELODI = [
+  { p: 'E4', o: 0 }, { p: 'G4', o: 1 }, { p: 'B4', o: 2 }, { p: 'D5', o: 3 },
+  { p: 'E5', o: 4 }, { p: 'D5', o: 5.5 }, { p: 'B4', o: 7 }, { p: 'A4', o: 8.5 }
+];
+
+MELODI.forEach(m => {
+  MUSIC.push({
+    t: +(4.8 + m.o * B).toFixed(3),
+    inst: 'synth:pluck',
+    pitch: m.p,
+    dur: B * 1.8,
+    vel: 0.65,
+    pan: 0.15
+  });
+});
+
+['E3', 'B3', 'G4', 'D5'].forEach(p => {
+  MUSIC.push({
+    t: T.safak,
+    inst: 'synth:pad',
+    pitch: p,
+    dur: 4.5,
+    vel: 0.45,
+    pan: 0
+  });
+});
+
+window.MUSIC = MUSIC;
+window.MIX = { muzik: 0.85, efekt: 1.0, ambiyans: 0.8, oda: 0.3 };
+
+// ---------- 14. Başlatma ----------
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
