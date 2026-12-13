@@ -14,8 +14,8 @@ import OpenEXR
 
 GEN, YUK = 1920, 1080
 # ışık bantları (doğrusal ışık / yüzey rengi): gölge < T1 < orta < T2 < aydınlık
-T1 = float(os.environ.get('TOON_T1', '0.55'))
-T2 = float(os.environ.get('TOON_T2', '1.7'))
+T1 = float(os.environ.get('TOON_T1', '0.2'))
+T2 = float(os.environ.get('TOON_T2', '0.62'))
 
 
 def katmanlar(yol):
@@ -77,7 +77,8 @@ def kare(yol, cikti):
     # ışık: gürültüyü kenar koruyarak yumuşat, sonra banda böl
     isik = parlaklik(c) / np.maximum(al_l, 0.03)
     lg = np.log2(np.clip(isik, 1e-3, 64)).astype(np.float32)
-    lg = cv2.bilateralFilter(cv2.medianBlur(lg, 5), 11, 0.6, 9)
+    lg = cv2.medianBlur(cv2.medianBlur(lg, 5), 5)
+    lg = cv2.bilateralFilter(cv2.bilateralFilter(lg, 15, 0.9, 13), 15, 0.6, 13)
     b1 = yumusak(np.log2(T1) - 0.09, np.log2(T1) + 0.09, lg)
     b2 = yumusak(np.log2(T2) - 0.09, np.log2(T2) + 0.09, lg)
 
@@ -89,10 +90,10 @@ def kare(yol, cikti):
     ton = ton / np.maximum(parlaklik(ton)[..., None], 1e-4)
     ton = np.clip(1 + (ton - 1) * 0.5, 0.6, 1.45)
 
-    taban = doygunluk(a, 1.18)
-    golge = taban * np.array([0.40, 0.38, 0.55], np.float32)        # gölge serin ve doygun
-    orta = taban * 0.82
-    aydinlik = taban * 1.22 + 0.015
+    taban = doygunluk(a, 1.32)
+    golge = taban * np.array([0.52, 0.47, 0.68], np.float32)        # gölge serin ve doygun
+    orta = taban * 0.95
+    aydinlik = taban * 1.35 + 0.02
     renk = golge + (orta - golge) * b1[..., None]
     renk = renk + (aydinlik - renk) * b2[..., None]
     renk = renk * (ton * (0.35 + 0.65 * b1[..., None]) + (1 - (0.35 + 0.65 * b1[..., None])))
@@ -105,6 +106,9 @@ def kare(yol, cikti):
     g = c / (1 + c * 0.55)
     g = cv2.bilateralFilter(g.astype(np.float32), 9, 0.08, 7)
     g = doygunluk(g, 1.25)
+    # ayna, metal, sır: yüzey rengi neredeyse sıfır; boyama yerine yumuşatılmış gerçek görüntü
+    boyali = yumusak(0.003, 0.014, al_l)[..., None]
+    renk = g + (renk - g) * boyali
     renk = np.where(yuzey[..., None], renk, g)
     renk = srgb(renk).astype(np.float32)
 
@@ -119,7 +123,7 @@ def kare(yol, cikti):
         nesne = (np.abs(fark(idx, dx, dy)) > 0.5).astype(np.float32)
         # derinlik kırığı: ikinci fark, eğik düzlemlerde yanlış çizgi vermez
         ikinci = np.abs(np.roll(np.roll(zz, dy, 0), dx, 1) + np.roll(np.roll(zz, -dy, 0), -dx, 1) - 2 * zz)
-        derin = (ikinci > 0.012 * zz + 0.004).astype(np.float32)
+        derin = (ikinci > 0.022 * zz + 0.006).astype(np.float32)
         aci = np.sum(np.roll(np.roll(nn, dy, 0), dx, 1) * nn, axis=-1)
         yon = ((aci < 0.55) & yuzey).astype(np.float32)
         cizgi = np.maximum(cizgi, np.maximum(nesne, np.maximum(derin, yon)))

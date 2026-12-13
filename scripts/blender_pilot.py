@@ -1061,11 +1061,15 @@ if os.environ.get('TOON'):
         o.pass_index = i + 1
     cam.hide_render = True                     # cam yüzey rengi vermez; pencere dışı doğrudan görünsün
     for o in sahne.objects:
+        if 'cornea' in o.name.lower():
+            o.hide_render = True               # saydam kornea göz boyamasını kumlu yapar
+            log('gizlendi', o.name)
+    for o in sahne.objects:
         if o.type == 'CAMERA':
             o.data.dof.use_dof = False         # çizgiler net olmalı
     r.use_motion_blur = False
-    r.resolution_x, r.resolution_y = 2560, 1440
-    cy.samples = 24
+    r.resolution_x, r.resolution_y = 2304, 1296
+    cy.samples = 16
     ims = r.image_settings
     try:
         ims.media_type = 'MULTI_LAYER_IMAGE'
