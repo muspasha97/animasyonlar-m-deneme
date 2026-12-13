@@ -91,7 +91,7 @@ def kare(yol, cikti):
     ton = np.clip(1 + (ton - 1) * 0.5, 0.6, 1.45)
 
     taban = doygunluk(a, 1.32)
-    golge = taban * np.array([0.52, 0.47, 0.68], np.float32)        # gölge serin ve doygun
+    golge = taban * np.array([0.64, 0.58, 0.76], np.float32)        # gölge serin ve doygun
     orta = taban * 0.95
     aydinlik = taban * 1.35 + 0.02
     renk = golge + (orta - golge) * b1[..., None]

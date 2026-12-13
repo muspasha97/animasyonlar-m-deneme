@@ -625,13 +625,14 @@ tbl, tboy = esya('modern_coffee_table_01', (-1.25, -0.3), 90)
 raf, _ = esya('wooden_bookshelf_worn', (2.7, -1.0), -90)
 esya('ArmChair_01', (1.9, 0.2), -120)
 # sehpa: vazo, yatık kitap yığını, kâse
-esya('ceramic_vase_01', (-0.8, -0.3, 0.39), 0)
+esya('ceramic_vase_02' if os.environ.get('TOON') else 'ceramic_vase_01', (-0.8, -0.3, 0.39), 0)
 esya('book_encyclopedia_set_01', (-1.45, -0.42, 0.39), 12)
 esya('wooden_bowl_01', (-1.25, -0.12, 0.39), 0)
 # sol duvar (x=-3): kanepenin üstünde üç çerçeve (galeri düzeni, farklı boy)
 esya('hanging_picture_frame_01', (-2.98, -1.0, 1.15), 90)
 esya('fancy_picture_frame_02', (-2.96, -0.2, 1.25), 90)   # hanging_02 siyah ekran gibi görünüyordu
-esya('hanging_picture_frame_03', (-2.98, 0.45, 1.2), 90)
+# toon kipinde camlı çerçeve kumlanır: camsız çerçeve kullan
+esya('fancy_picture_frame_01' if os.environ.get('TOON') else 'hanging_picture_frame_03', (-2.98, 0.45, 1.2), 90)
 # arka duvar (y=2.5): pencerenin solu
 esya('fancy_picture_frame_02', (-2.4, 2.46, 1.3), 0)
 esya('fancy_picture_frame_01', (-1.8, 2.47, 1.45), 0)
