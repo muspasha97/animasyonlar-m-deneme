@@ -55,7 +55,7 @@ function yazi(metin, x, y, boy, renk, hiza = 'center', kontur = 0, kalin = 900) 
 function skorTabelasi(t, gorun) {
   const n = T.cekimler.filter(c => c.gol && t >= c.gol).length;
   const son = Math.max(-9, ...T.cekimler.filter(c => c.gol && t >= c.gol).map(c => c.gol));
-  X.save(); X.globalAlpha = gorun; X.translate(W / 2, 74 - (1 - gorun) * 90);
+  X.save(); X.globalAlpha = gorun; X.translate(378, 74 - (1 - gorun) * 90); X.scale(0.8, 0.8);   // sol üst köşe: yüzleri kapatmasın
   X.shadowColor = 'rgba(0,0,0,.5)'; X.shadowBlur = 24; X.fillStyle = 'rgba(12,12,14,.9)'; X.beginPath(); X.roundRect(-420, -44, 840, 88, 16); X.fill(); X.shadowBlur = 0;
   X.fillStyle = '#f4f1e8'; X.fillRect(-420, 38, 420, 6); X.fillStyle = '#d5232f'; X.fillRect(0, 38, 420, 6);
   yazi(T.skor.ev, -110, 0, 36, '#f4f1e8', 'right'); yazi(T.skor.dep, 110, 0, 36, '#f4f1e8', 'left');
