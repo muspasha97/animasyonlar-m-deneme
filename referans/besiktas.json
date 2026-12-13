@@ -1,0 +1,34 @@
+{
+  "ad": "besiktas-kupa-gecesi",
+  "sure": 26,
+  "stil": "hand-drawn urban sketch illustration, confident black ink line work and loose watercolor washes on warm paper, rich colors, high detail, full bleed composition, no text, no letters, no watermark, no logos",
+  "kaynaklar": {
+    "stad_pano": "File:Vodafone Park Panorama.jpg",
+    "stad_mac": "File:Vodafone Park, Liverpool vs. Chelsea, UEFA Super Cup 2019-08-14.jpg",
+    "vlahovic": "File:Dušan Vlahović 20261002 (1) (cropped).JPG",
+    "trossard": "File:Leandro Trossard 2022.jpg",
+    "orkun": "File:Orkun Kökçü 20260121 (2) - cropped version.jpg"
+  },
+  "gorseller": {
+    "stad": { "model": "flux-2-klein-9b", "ref": ["stad_pano", "stad_mac"], "istem": "Redraw this exact stadium seen from inside at night, keep its roof structure, stand shapes and floodlights recognizable, stands packed with fans all dressed in black and white, waving black and white flags and scarves, floodlights on, dark blue night sky, green pitch" },
+    "gol1": { "ref": ["vlahovic"], "istem": "The man from image 0, same face, hair and beard, full body, wearing a plain all-black football kit, powerfully striking a football with his left foot inside a night stadium, goal net in front, crowd of black and white fans behind, dynamic sports action, side view" },
+    "p1": { "ref": ["vlahovic"], "istem": "Portrait of the man from image 0, keep his face shape, hair, beard and features faithful, plain black football shirt, roaring goal celebration with clenched fists, placed in the right half of the wide frame, left half shows the night stadium crowd with black and white flags" },
+    "gol2": { "ref": ["trossard"], "istem": "The man from image 0, same face, hair and beard, full body, wearing a plain all-black football kit, curling a shot with his right foot toward the goal in a night stadium, goalkeeper in a red shirt diving and missing, black and white crowd behind, dynamic sports action" },
+    "p2": { "ref": ["trossard"], "istem": "Portrait of the man from image 0, keep his face shape, hair, beard and features faithful, plain black football shirt, joyful goal celebration with arms spread wide, placed in the right half of the wide frame, left half shows the night stadium crowd with black and white flags" },
+    "gol3": { "ref": ["orkun"], "istem": "The man from image 0, same face, hair and beard, full body, wearing a plain all-black football kit, hitting a long range volley, ball flying into the top corner of the goal, night stadium packed with black and white fans, red flares, dynamic low angle" },
+    "p3": { "ref": ["orkun"], "istem": "Portrait of the man from image 0, keep his face shape, hair, beard and features faithful, plain black football shirt, ecstatic celebration sliding on his knees with fists raised, placed in the right half of the wide frame, left half shows the night stadium crowd with red flares" },
+    "taraftar": { "ref": [], "istem": "Huge crowd of passionate football fans in black and white clothes singing together in a night stadium stand, arms raised holding black and white striped scarves above their heads, drummer in front, red flares and smoke, seen from pitch side, emotional atmosphere" }
+  },
+  "cekimler": [
+    { "g": "stad", "t": [0, 4], "z": [1.12, 1.28], "x": [0, 0], "y": [0.02, -0.01], "salla": 0.016, "baslik": ["DOLMABAHÇE GECESİ", "AVRUPA KUPASI FİNALİ"] },
+    { "g": "gol1", "t": [4, 5.8], "z": [1.08, 1.22], "x": [-0.03, 0.02], "y": [0, 0], "salla": 0.02, "gol": 5.0 },
+    { "g": "p1", "t": [5.8, 8.2], "z": [1.06, 1.13], "x": [0.01, -0.01], "y": [0.01, -0.01], "salla": 0.018, "isim": ["DUŠAN VLAHOVIĆ", "23'"] },
+    { "g": "gol2", "t": [8.2, 10], "z": [1.2, 1.08], "x": [0.03, -0.02], "y": [0, 0], "salla": 0.02, "gol": 9.2 },
+    { "g": "p2", "t": [10, 12.4], "z": [1.13, 1.06], "x": [-0.01, 0.01], "y": [0, 0], "salla": 0.018, "isim": ["LEANDRO TROSSARD", "67'"] },
+    { "g": "gol3", "t": [12.4, 14.2], "z": [1.08, 1.26], "x": [-0.02, 0.02], "y": [0.02, -0.02], "salla": 0.022, "gol": 13.4 },
+    { "g": "p3", "t": [14.2, 16.8], "z": [1.06, 1.15], "x": [0.01, -0.01], "y": [0.01, -0.01], "salla": 0.018, "isim": ["ORKUN KÖKÇÜ", "90+2'"] },
+    { "g": "taraftar", "t": [16.8, 21.5], "z": [1.18, 1.18], "x": [-0.06, 0.06], "y": [0, 0], "salla": 0.02, "konfeti": true, "beste": true },
+    { "g": "stad", "t": [21.5, 26], "z": [1.34, 1.12], "x": [0, 0], "y": [-0.01, 0.02], "salla": 0.016, "konfeti": true, "final": ["BEŞİKTAŞ", "AVRUPA ŞAMPİYONU"] }
+  ],
+  "skor": { "ev": "BEŞİKTAŞ", "dep": "LEVERKUSEN" }
+}

@@ -151,7 +151,37 @@ def gecis(d=2.2, r=None):
     return norm(x * np.exp(-((u - 0.5) / 0.22) ** 2))
 
 
+def insan_sesi(f, d, r, vib=5.0):
+    """Tek bir insan sesi (sözsüz "o"): harmonikler + biçimlendirici süzgeç."""
+    n = max(2, int(d * SR)); tt = np.arange(n) / SR
+    faz = 2 * np.pi * np.cumsum(f * (1 + 0.012 * np.sin(2 * np.pi * vib * tt + r.random() * 6))) / SR
+    x = sum(np.sin(k * faz + r.random() * 6) / k for k in range(1, 12))
+    return bp(x, 350, 1100)[:n] + 0.35 * bp(x, 1800, 2900)[:n]
+
+
+def sevinc(d=2.5, r=None):
+    """Gol sevinci: binlerce kişilik uğultu patlaması."""
+    n = int(d * SR); tt = np.arange(n) / SR
+    x = bp(sur(d, r), 300, 3200)[:n] * 0.6 + lp(sur(d, r), 500)[:n] * 0.5
+    for _ in range(36):
+        dd = 0.5 + 1.2 * r.random(); i0 = int(r.random() ** 2 * max(1, n - int(dd * SR)))
+        y = insan_sesi(180 + 260 * r.random(), dd, r) * np.sin(np.pi * np.arange(int(dd * SR)) / int(dd * SR)) ** 0.5
+        e = min(len(y), n - i0)
+        x[i0:i0 + e] += y[:e] * 0.09
+    zarf = (1 - np.exp(-tt / 0.12)) * np.exp(-np.clip(tt - d * 0.45, 0, None) / (d * 0.28))
+    return norm(x * zarf)
+
+
+def duduk(d=0.5, r=None):
+    tt = t_(d)
+    f = 2900 + 120 * np.sign(np.sin(2 * np.pi * 38 * tt))
+    zarf = np.minimum(1, tt / 0.01) * np.minimum(1, (d - tt) / 0.05).clip(0)
+    return norm(np.sin(2 * np.pi * np.cumsum(f) / SR) * zarf)
+
+
 KISA = {
+    'sevinc': lambda e, r: sevinc(float(e.get('d', 2.5)), r),
+    'duduk': lambda e, r: duduk(float(e.get('d', .5)), r),
     'korna': lambda e, r: korna(float(e.get('d', .45)), r),
     'fren': lambda e, r: fren(float(e.get('d', .9)), r),
     'kapi': lambda e, r: kapi(r=r),
@@ -307,6 +337,15 @@ def synth(inst, p, dur, vel, r):
         d = 0.06; tt = t_(d)
         return norm(hp(sur(d, r), 2500)[:len(tt)] * env_exp(d, .006) + np.sin(2 * np.pi * 1800 * tt) * env_exp(d, .01)) * amp
     f = hz(p)
+    if inst == 'synth:koro':   # tribün korosu: farklı perdeden onlarca ses aynı notayı söyler
+        d = dur + 0.12; tt = t_(d); n = len(tt)
+        x = np.zeros(n)
+        for _ in range(22):
+            gec = int(r.random() * 0.05 * SR)
+            y = insan_sesi(f * (1 + 0.02 * (r.random() - 0.5)) * (0.5 if r.random() < 0.35 else 1), d, r, 4 + 2 * r.random())[:n]
+            x[gec:] += y[:n - gec]
+        e = np.minimum(1, tt / 0.06) * np.minimum(1, (d - tt) / 0.12).clip(0)
+        return norm(x * e + bp(sur(d, r), 400, 2000)[:n] * 0.8 * e) * amp
     if inst == 'synth:bell':
         d = max(dur, 1.8); tt = t_(d)
         mod = np.sin(2 * np.pi * f * 3.5 * tt) * 2.2 * np.exp(-tt / 0.25)

@@ -173,7 +173,7 @@ if meta:
 
 # ---------- EV / MUSIC / VO ----------
 EV_KISA = {'click', 'clack', 'crash', 'whoosh', 'creak', 'thump', 'step', 'ding', 'pop', 'quindar', 'rumble', 'ignite', 'roar',
-           'heartbeat', 'kagit', 'damla', 'sicrama', 'cam', 'parilti', 'nefes', 'ayak', 'korna', 'fren', 'kapi', 'gecis'}
+           'heartbeat', 'kagit', 'damla', 'sicrama', 'cam', 'parilti', 'nefes', 'ayak', 'korna', 'fren', 'kapi', 'gecis', 'sevinc', 'duduk'}
 EV_YATAK = {'amb:motor', 'amb:yol', 'amb:tren', 'amb:kalabalik', 'amb:oda', 'amb:ruzgar', 'amb:yagmur', 'amb:akinti', 'amb:kus', 'amb:gece', 'amb:sehir', 'amb:deniz', 'amb:ates',
             'drone'}
 EV_YAPAY = {'ding', 'pop', 'quindar', 'parilti', 'drone'}  # sentetik tonlar (C15.11)
@@ -211,7 +211,7 @@ MOT = meta.get('MOTOR') or {}
 for u in (MOT.get('uyarilar') or [])[:10] if isinstance(MOT, dict) else []:
     W('E26', 'KOD §22', str(u))
 
-SYNTH = {'synth:pad', 'synth:bell', 'synth:pluck', 'synth:bass', 'synth:lead', 'synth:kick', 'synth:tick'}
+SYNTH = {'synth:pad', 'synth:bell', 'synth:pluck', 'synth:bass', 'synth:lead', 'synth:kick', 'synth:tick', 'synth:koro'}
 gercek, paketler = set(), set()
 try:
     sys.path.insert(0, os.path.join(a.lib, 'core', 'audio'))

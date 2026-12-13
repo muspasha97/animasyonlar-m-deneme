@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{width:100vw}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+'use strict';
+// Referanslı film oynatıcısı: çizimler + derinlik haritasıyla 2,5B kamera, üstüne skor, isim, konfeti.
+const W = 1920, H = 1080, TAU = Math.PI * 2;
+const ana = document.getElementById('c'), X = ana.getContext('2d');
+const kis = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ss = x => { x = kis(x); return x * x * (3 - 2 * x); };
+const geri = x => { x = kis(x); const k = 1.9; return 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2; };   // taşarak oturan
+function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- derinlikli görüntü (WebGL) ----------
+const glT = document.createElement('canvas'); glT.width = W; glT.height = H;
+const gl = glT.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+function golge(tur, kod) { const s = gl.createShader(tur); gl.shaderSource(s, kod); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const pr = gl.createProgram();
+gl.attachShader(pr, golge(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }'));
+gl.attachShader(pr, golge(gl.FRAGMENT_SHADER, `precision highp float; varying vec2 v; uniform sampler2D resim, derin; uniform float zoom; uniform vec2 kay, goz;
+void main(){ vec2 u = (v - .5) / zoom + .5 + kay;
+  // yakın (beyaz) pikseller bakış noktasıyla daha çok kayar: birkaç adımda yakınsar
+  vec2 q = u; for (int i = 0; i < 4; i++) { float d = texture2D(derin, clamp(q, 0., 1.)).r; q = u + goz * (d - .45); }
+  gl_FragColor = texture2D(resim, clamp(q, .001, .999)); }`));
+gl.linkProgram(pr); gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(pr, n);
+function doku(im) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); return t; }
+function yukle(src) { return new Promise((tamam, hata) => { const i = new Image(); i.onload = () => tamam(i); i.onerror = () => hata(new Error('resim yok: ' + src)); i.src = src; }); }
+
+let T = null; const R = {};
+function kareCiz(c, t) {
+  const u = kis((t - c.t[0]) / (c.t[1] - c.t[0])), e = ss(u);
+  const zoom = c.z[0] + (c.z[1] - c.z[0]) * u + (c.gol ? 0.05 * Math.max(0, 1 - Math.abs(t - c.gol) / 0.25) : 0);
+  const sars = c.gol && t > c.gol ? Math.exp(-(t - c.gol) * 5) * 0.006 : 0;
+  const kx = c.x[0] + (c.x[1] - c.x[0]) * e + Math.sin(t * 61) * sars, ky = c.y[0] + (c.y[1] - c.y[0]) * e + Math.cos(t * 53) * sars;
+  const goz = [(e - 0.5) * c.salla * 2 + Math.sin(t * 0.9) * c.salla * 0.25, Math.sin(t * 0.7) * c.salla * 0.35];
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R[c.g].resim); gl.uniform1i(U('resim'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R[c.g].derin); gl.uniform1i(U('derin'), 1);
+  gl.uniform1f(U('zoom'), zoom); gl.uniform2f(U('kay'), kx, ky); gl.uniform2f(U('goz'), goz[0], goz[1]);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  X.drawImage(glT, 0, 0);
+}
+
+// ---------- üst katman ----------
+function yazi(metin, x, y, boy, renk, hiza = 'center', kontur = 0, kalin = 900) {
+  X.font = `${kalin} ${boy}px "Noto Sans", "DejaVu Sans", sans-serif`; X.textAlign = hiza; X.textBaseline = 'middle';
+  if (kontur) { X.lineJoin = 'round'; X.lineWidth = kontur; X.strokeStyle = 'rgba(8,8,10,.92)'; X.strokeText(metin, x, y); }
+  X.fillStyle = renk; X.fillText(metin, x, y);
+}
+function skorTabelasi(t, gorun) {
+  const n = T.cekimler.filter(c => c.gol && t >= c.gol).length;
+  const son = Math.max(-9, ...T.cekimler.filter(c => c.gol && t >= c.gol).map(c => c.gol));
+  X.save(); X.globalAlpha = gorun; X.translate(W / 2, 74 - (1 - gorun) * 90);
+  X.shadowColor = 'rgba(0,0,0,.5)'; X.shadowBlur = 24; X.fillStyle = 'rgba(12,12,14,.9)'; X.beginPath(); X.roundRect(-420, -44, 840, 88, 16); X.fill(); X.shadowBlur = 0;
+  X.fillStyle = '#f4f1e8'; X.fillRect(-420, 38, 420, 6); X.fillStyle = '#d5232f'; X.fillRect(0, 38, 420, 6);
+  yazi(T.skor.ev, -110, 0, 36, '#f4f1e8', 'right'); yazi(T.skor.dep, 110, 0, 36, '#f4f1e8', 'left');
+  const zipla = 1 + 0.55 * Math.max(0, 1 - (t - son) / 0.45);
+  X.save(); X.scale(zipla, zipla); yazi(`${n} - 0`, 0, 1, 46, '#ffd34a'); X.restore();
+  X.restore();
+}
+const konfeti = (() => { const r = rng(9); return Array.from({ length: 420 }, () => [r() * W, r() * H, 6 + r() * 12, r() * TAU, 90 + r() * 200, r()]); })();
+function konfetiCiz(t, a) {
+  X.save(); X.globalAlpha = a;
+  for (const [x0, y0, b, f, hiz, k] of konfeti) {
+    const y = (y0 + t * hiz) % (H + 60) - 30, x = x0 + Math.sin(t * 1.7 + f) * 36;
+    X.save(); X.translate(x, y); X.rotate(f + t * 3 * (k - 0.5)); X.scale(1, Math.abs(Math.cos(t * 5 + f)) * 0.9 + 0.1);
+    X.fillStyle = k < 0.45 ? '#f7f5ef' : k < 0.85 ? '#111113' : '#e8b93c'; X.fillRect(-b / 2, -b / 3, b, b * 0.62); X.restore();
+  }
+  X.restore();
+}
+
+window.render = t => {
+  t = kis(t, 0, T.sure - 1e-3);
+  const i = T.cekimler.findIndex(c => t >= c.t[0] && t < c.t[1]), c = T.cekimler[i];
+  X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1;
+  kareCiz(c, t);
+  const yerel = t - c.t[0];
+  // çekim geçişi: önceki kare büyüyerek söner
+  if (i > 0 && yerel < 0.22) { const o = T.cekimler[i - 1]; X.save(); X.globalAlpha = 1 - yerel / 0.22; const b = 1 + yerel * 1.4; X.translate(W / 2, H / 2); X.scale(b, b); X.translate(-W / 2, -H / 2); kareCiz(o, o.t[1] - 1e-3); X.restore(); }
+  const v = X.createRadialGradient(W / 2, H * 0.48, H * 0.45, W / 2, H / 2, H * 1.15); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); X.fillStyle = v; X.fillRect(0, 0, W, H);
+  if (c.konfeti) konfetiCiz(t, ss(yerel / 0.4));
+  if (c.gol && t >= c.gol) { const g = t - c.gol;
+    X.fillStyle = `rgba(255,250,235,${0.8 * Math.max(0, 1 - g / 0.18)})`; X.fillRect(0, 0, W, H);
+    X.save(); X.translate(W / 2, H * 0.76); const b = geri(g / 0.35); X.scale(b, b); X.rotate(-0.04); yazi('GOOOL!', 0, 0, 210, '#ffffff', 'center', 30); X.restore(); konfetiCiz(t, ss(g / 0.3)); }
+  if (c.isim) { const g = geri((yerel - 0.15) / 0.45); X.save(); X.translate(-900 * (1 - g), 0);
+    X.fillStyle = 'rgba(10,10,12,.92)'; X.beginPath(); X.moveTo(60, 800); X.lineTo(900, 800); X.lineTo(860, 985); X.lineTo(60, 985); X.fill();
+    X.fillStyle = '#f4f1e8'; X.fillRect(60, 800, 14, 185);
+    yazi(c.isim[0], 110, 866, 62, '#f7f5ef', 'left'); yazi('GOL  ' + c.isim[1], 112, 940, 44, '#ffd34a', 'left', 0, 700); X.restore(); }
+  if (c.baslik) { const a = ss((yerel - 0.3) / 0.5) * (1 - ss((yerel - 3.3) / 0.5)); X.globalAlpha = a; yazi(c.baslik[0], W / 2, H - 190 + (1 - ss((yerel - 0.3) / 0.6)) * 40, 92, '#fff', 'center', 18); yazi(c.baslik[1], W / 2, H - 100, 44, '#ffd34a', 'center', 10, 700); X.globalAlpha = 1; }
+  if (c.beste) { const a = ss((yerel - 0.4) / 0.4); X.globalAlpha = a; const n = 1 + 0.035 * Math.max(0, Math.sin(t * TAU * 118 / 60)); X.save(); X.translate(W / 2, H - 120); X.scale(n, n); yazi('♪ Ooo… Kara Kartal! ♪', 0, 0, 72, '#fff', 'center', 16); X.restore(); X.globalAlpha = 1; }
+  if (c.final) { const g = geri((yerel - 0.5) / 0.6); X.save(); X.translate(W / 2, H * 0.72); X.scale(g, g); yazi(c.final[0], 0, -30, 190, '#ffffff', 'center', 30); yazi(c.final[1], 0, 110, 92, '#ffd34a', 'center', 20); X.restore(); }
+  skorTabelasi(t, c.final ? 1 : ss((t - 0.8) / 0.5));
+  if (t > T.sure - 0.8) { X.fillStyle = `rgba(0,0,0,${ss((t - (T.sure - 0.8)) / 0.8)})`; X.fillRect(0, 0, W, H); }
+};
+
+(async () => {
+  const q = new URLSearchParams(location.search);
+  T = await (await fetch(q.get('tarif'))).json();
+  const k = q.get('gorsel');
+  for (const ad of Object.keys(T.gorseller)) R[ad] = { resim: doku(await yukle(`${k}/${ad}.jpg`)), derin: doku(await yukle(`${k}/${ad}-d.png`)) };
+  await document.fonts.load('900 40px "Noto Sans"');
+  window.DUR = T.sure;
+  window.render(0);
+  window.READY = true;
+})().catch(e => { window.HATA = e.message; });
+</script>

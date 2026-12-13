@@ -1,0 +1,84 @@
+name: referans-film
+
+# Referanslı film: tarif → internetten fotoğraf → çizim → derinlikli 2,5B animasyon + ses → Telegram.
+on:
+  workflow_dispatch:
+    inputs:
+      tarif:
+        description: "Tarif dosyası"
+        required: false
+        default: "referans/besiktas.json"
+      kareler:
+        description: "Yalnız bu kareler (deneme). Tam film için: ,"
+        required: false
+        default: ","
+
+permissions:
+  contents: read
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hazirlik
+      - name: Görsel önbelleği
+        uses: actions/cache@v4
+        with:
+          path: gorsel
+          key: referans-gorsel-${{ hashFiles(inputs.tarif) }}
+      - name: Çizimler
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          python3 -m pip install -q pillow numpy onnxruntime
+          python3 scripts/referans_film.py gorsel "${{ inputs.tarif }}" gorsel
+      - name: Kareler
+        env:
+          KARELER: ${{ inputs.kareler }}
+          TARIF: ${{ inputs.tarif }}
+        run: |
+          npm install --no-save --prefix referans playwright@1 >/dev/null
+          (cd referans && npx playwright install --with-deps chromium >/dev/null)
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+          SEC="$(echo "$KARELER" | tr -d ' ' | sed 's/^,*//; s/,*$//')"
+          echo "SEC=$SEC" >> "$GITHUB_ENV"
+          node referans/render.mjs "http://127.0.0.1:8765/referans/film.html?tarif=/$TARIF&gorsel=/gorsel" kare "$SEC"
+      - name: Ses ve video
+        run: |
+          mkdir -p cikti sonuc
+          if [ -z "$SEC" ]; then
+            python3 scripts/referans_film.py ses "${{ inputs.tarif }}" cikti/meta.json
+            lib/.venv/bin/python scripts/ses.py --meta cikti/meta.json --lib lib --out cikti/mix.wav
+            ffmpeg -loglevel error -framerate 24 -i kare/k_%04d.jpg -i cikti/mix.wav -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p \
+              -af loudnorm=I=-14:TP=-1.5 -c:a aac -b:a 192k -shortest -movflags +faststart sonuc/film.mp4
+          else
+            cp kare/*.jpg sonuc/
+          fi
+          cp gorsel/*.jpg gorsel/atif.txt sonuc/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: referans-film
+          path: sonuc/
+          retention-days: 7
+      - name: Telegram
+        if: hashFiles('sonuc/film.mp4') != ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FILM: besiktas-kupa-gecesi
+          ISLEM: referansli
+        run: |
+          cp sonuc/film.mp4 cikti/film.mp4
+          python3 - <<'PY'
+          import json
+          atif = open('gorsel/atif.txt', encoding='utf-8').read().strip().splitlines()
+          satirlar = ['İnternetten (Wikimedia Commons) alınan fotoğraflar çizime çevrildi; 1920x1080, sesli.',
+                      'Not: herkese açık paylaşırsan şu fotoğrafları belirt:'] + atif
+          json.dump({'basarili': True, 'satirlar': satirlar, 'ayar': {'width': 1920, 'height': 1080, 'duration': 26}},
+                    open('cikti/telegram.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          PY
+          python3 scripts/telegram.py sonuc

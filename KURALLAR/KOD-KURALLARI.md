@@ -641,6 +641,8 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 | `fren` | `d` (0,4–1,5) | Fren ciyaklaması ve lastik sürtmesi | 0,4–0,6 |
 | `kapi` | — | Araç kapısı kapanışı | 0,6 |
 | `gecis` | `d` (1,5–3) | Aracın yanından geçmesi (tizden pese) | 0,7 |
+| `sevinc` | `d` (1,5–4) | Kalabalığın gol sevinci | 0,8 |
+| `duduk` | `d` (0,2–1) | Hakem düdüğü | 0,5 |
 
 **Ambiyans yatakları** (sürekli; `d` ZORUNLU, `fade` giriş/çıkış sn, varsayılan 1,0):
 
@@ -692,6 +694,7 @@ window.EV = [
 | `synth:lead` | Yumuşak melodi sesi (flüt benzeri) |
 | `synth:kick` | Davul tokmağı vuruşu (perküsyon, `pitch: null`) |
 | `synth:tick` | Tahta tık perküsyon (`pitch: null`) |
+| `synth:koro` | Sözsüz insan korosu (tribün bestesi) |
 
 **Gerçek enstrüman örnekleri** (Actions ilk kullanımda paketi indirir; film başına **en fazla 2 paket**):
 
