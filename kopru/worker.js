@@ -89,6 +89,68 @@ const KISA = [
 ];
 
 const tus = (text, callback_data) => ({ text, callback_data });
+
+// fotoğraf → çizim (FLUX.2 klein, referans görselli)
+const CIZIM = {
+  eskiz: ['✒️ Kentsel eskiz', 'hand-drawn urban sketch, confident black ink lines and loose watercolor washes on warm paper'],
+  suluboya: ['💧 Suluboya', 'delicate watercolor painting with soft pigment blooms on textured paper'],
+  cizgifilm: ['🧸 Çizgi film', 'high quality 3D animated movie still, soft lighting, expressive, rich colors'],
+  anime: ['🌆 Anime', 'hand painted anime film still, clean line art, cel shading, vivid sky'],
+  roman: ['💥 Çizgi roman', 'comic book illustration, bold ink outlines, halftone shading, dynamic'],
+  pastel: ['🖍️ Pastel kitap', 'warm children picture book illustration in crayon and pastel'],
+};
+function cizimKlavyesi() {
+  const l = Object.entries(CIZIM).map(([k, [ad]]) => tus(ad, `ciz:${k}`));
+  const satir = [];
+  for (let i = 0; i < l.length; i += 2) satir.push(l.slice(i, i + 2));
+  satir.push([tus('⬅️ Geri', 'boy:geri')]);
+  return { inline_keyboard: satir };
+}
+
+function b64kodla(bayt) {
+  let s = '';
+  for (let i = 0; i < bayt.length; i += 0x8000) s += String.fromCharCode(...bayt.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// FLUX.2 klein: metin + en fazla 4 referans görsel (512 pikselden küçük)
+async function klein(env, { istem, resimler = [], gen = 1024, yuk = 576, tohum, model }) {
+  const form = new FormData();
+  form.append('prompt', istem);
+  form.append('width', String(gen));
+  form.append('height', String(yuk));
+  if (Number.isInteger(tohum)) form.append('seed', String(tohum));
+  resimler.forEach((bayt, i) => form.append(`input_image_${i}`, new Blob([bayt], { type: 'image/jpeg' }), `r${i}.jpg`));
+  const govde = new Response(form);
+  const c = await env.AI.run(`@cf/black-forest-labs/${model || 'flux-2-klein-4b'}`, {
+    multipart: { body: govde.body, contentType: govde.headers.get('content-type') },
+  });
+  return c.image;
+}
+
+async function cizimeCevir(env, chat, resimler, ek, stil) {
+  const uygun = resimler.filter((r) => Math.max(r.width, r.height) < 512);
+  const sec = uygun.length ? uygun[uygun.length - 1] : resimler[0];
+  const f = await tg(env, 'getFile', { file_id: sec.file_id });
+  if (!f.ok) return yaz(env, chat, 'Fotoğraf Telegram\'dan alınamadı, tekrar at.');
+  const bayt = new Uint8Array(await (await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_TOKEN}/${f.result.file_path}`)).arrayBuffer());
+  const en = sec.width >= sec.height;
+  const kisa = Math.round((1024 * Math.min(sec.width, sec.height)) / Math.max(sec.width, sec.height) / 16) * 16;
+  try {
+    const b64r = await klein(env, {
+      istem: `Redraw the reference image as ${CIZIM[stil][1]}. Keep the same composition, shapes, faces and features faithful to the reference. No text, no watermark.${ek ? ' Extra instruction: ' + ek.slice(0, 500) : ''}`,
+      resimler: [bayt], gen: en ? 1024 : kisa, yuk: en ? kisa : 1024,
+    });
+    const govde = new FormData();
+    govde.append('chat_id', String(chat));
+    govde.append('caption', CIZIM[stil][0]);
+    govde.append('photo', new Blob([Uint8Array.from(atob(b64r), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'cizim.jpg');
+    const r = await (await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendPhoto`, { method: 'POST', body: govde })).json();
+    if (!r.ok) await yaz(env, chat, '⚠️ Çizim üretildi ama gönderilemedi, tekrar dene.');
+  } catch (e) {
+    await yaz(env, chat, `⚠️ Çizilemedi: ${esc(String((e && e.message) || e).slice(0, 300))}`);
+  }
+}
 function boyutKlavyesi() {
   return { inline_keyboard: [[tus('🧊 3D', 'boy:3d'), tus('🎨 2D', 'boy:2d')]] };
 }
@@ -119,7 +181,7 @@ const YARDIM = `<b>Film botu</b>
 • /konsept — resimli galeriden 99 stilden birini seç, fikrini yaz
 • Fikrini düz mesajla yaz → <b>3D</b> ya da <b>2D</b> seç → stil seç. Yönetmen yazar, dener, düzeltir; video buraya gelir.
 • /liste — stillerin kısa listesi
-• Bir görsel at (altına fikrini yaz) → 3D ya da 2D seç; 2D'de "görselin stiliyle" var.
+• Fotoğraf at → <b>✏️ çizime çevir</b> (altına not yazabilirsin) ya da 3D / 2D film seç.
 • /duzelt &lt;film&gt; &lt;not&gt; — mevcut filmi notuna göre düzeltir.
 
 <b>GPT ile yazdıysan</b>
@@ -149,7 +211,14 @@ async function webhook(req, env) {
     const resimler = cq.message && cq.message.reply_to_message && cq.message.reply_to_message.photo;
     const foto = resimler && resimler.length ? resimler[resimler.length - 1].file_id : '';
     const klavye = (reply_markup) => tg(env, 'editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup });
-    if (islem === 'boy') {
+    if (islem === 'ciz') {
+      if (film === 'menu') { await klavye(cizimKlavyesi()); not = ''; }
+      else if (CIZIM[film] && resimler && resimler.length) {
+        await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: 'Çiziyorum…' });
+        await cizimeCevir(env, cq.message.chat.id, resimler, (cq.message.reply_to_message.caption || '').trim(), film);
+        return new Response('ok');
+      } else not = 'Fotoğraf bulunamadı: yeniden at';
+    } else if (islem === 'boy') {
       const fikir = fikirAl(cq.message && cq.message.text);
       await klavye(film === '3d' ? ucBoyutKlavyesi() : film === '2d' ? ikiBoyutKlavyesi(req, fikir, foto) : boyutKlavyesi());
       not = '';
@@ -199,7 +268,8 @@ async function webhook(req, env) {
   if (m.photo && m.photo.length) {   // referans görsel: fotoğrafa yanıt olarak 3D/2D sorulur (dosya kimliği oradan okunur)
     const fikir = (m.caption || '').trim() || 'Bu görselin havasında, ışığında ve renklerinde kısa bir film.';
     await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(fikir.slice(0, 3000))}\n\nGörünümü seç:`,
-      { reply_to_message_id: m.message_id, reply_markup: boyutKlavyesi() });
+      { reply_to_message_id: m.message_id,
+        reply_markup: { inline_keyboard: [[tus('✏️ Bu fotoğrafı çizime çevir', 'ciz:menu')], ...boyutKlavyesi().inline_keyboard] } });
     return new Response('ok');
   }
 
@@ -406,21 +476,13 @@ async function gorsel(req, env) {
     // referans görsel(ler) ya da klein modeli istenirse FLUX.2 (çok parçalı form ister)
     const resimler = Array.isArray(g.resimler) ? g.resimler.slice(0, 4) : [];
     if (resimler.length || g.model) {
-      const model = ['flux-2-klein-4b', 'flux-2-klein-9b'].includes(g.model) ? g.model : 'flux-2-klein-4b';
-      const form = new FormData();
-      form.append('prompt', girdi.prompt);
-      form.append('width', String(Math.max(256, Math.min(1920, Number(g.gen) || 1024))));
-      form.append('height', String(Math.max(256, Math.min(1920, Number(g.yuk) || 576))));
-      if (Number.isInteger(g.tohum)) form.append('seed', String(g.tohum));
-      resimler.forEach((b64r, i) => {
-        const bayt = Uint8Array.from(atob(String(b64r)), (c) => c.charCodeAt(0));
-        form.append(`input_image_${i}`, new Blob([bayt], { type: 'image/jpeg' }), `r${i}.jpg`);
+      const image = await klein(env, {
+        istem: girdi.prompt, tohum: g.tohum,
+        model: ['flux-2-klein-4b', 'flux-2-klein-9b'].includes(g.model) ? g.model : 'flux-2-klein-4b',
+        resimler: resimler.map((x) => Uint8Array.from(atob(String(x)), (c) => c.charCodeAt(0))),
+        gen: Math.max(256, Math.min(1920, Number(g.gen) || 1024)), yuk: Math.max(256, Math.min(1920, Number(g.yuk) || 576)),
       });
-      const govde = new Response(form);
-      const c = await env.AI.run(`@cf/black-forest-labs/${model}`, {
-        multipart: { body: govde.body, contentType: govde.headers.get('content-type') },
-      });
-      return Response.json({ image: c.image });
+      return Response.json({ image });
     }
     const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', girdi);
     return Response.json({ image: r.image });
