@@ -20,6 +20,10 @@ on:
         description: "Referans görsel(ler): Telegram file_id, virgüllü"
         required: false
         default: ""
+      konsept:
+        description: "Konsept slug'ı (katalog), 'referans' ya da boş (3B motor)"
+        required: false
+        default: ""
       duzelt:
         description: "Düzeltilecek film kimliği (boş = yeni film)"
         required: false
@@ -57,6 +61,7 @@ jobs:
           MOD: ${{ inputs.mod }}
           FOTO: ${{ inputs.foto }}
           DUZELT: ${{ inputs.duzelt }}
+          KONSEPT_SEC: ${{ inputs.konsept }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

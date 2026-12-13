@@ -31,6 +31,7 @@ ISTEK = os.environ.get('ISTEK', '').strip()
 MOD = os.environ.get('MOD', '').strip()
 FOTO = [f for f in os.environ.get('FOTO', '').split(',') if f.strip()]
 DUZELT = os.environ.get('DUZELT', '').strip()
+KONSEPT = os.environ.get('KONSEPT_SEC', '').strip().lower()   # katalog slug'ı, 'referans' ya da boş (3B motor)
 TUR = int(os.environ.get('TUR', '3') or 3)
 ID_RE = re.compile(r'^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$')
 
@@ -222,6 +223,42 @@ def bolum(metin, baslik_re, son_re=r'^## '):
     return '\n'.join(cik)
 
 
+def katalog():
+    return {k['slug']: k for k in json.loads(oku(os.path.join(KOK, 'konseptler', 'katalog.json')))['konseptler']}
+
+
+def konsept_coz(metin):
+    """İstek metnindeki 'konsept: slug' ya da '#slug' ifadesini ayırır."""
+    k = katalog()
+    for m in re.finditer(r'(?:konsept\s*[:=]\s*|#)([a-z0-9][a-z0-9-]{1,40})', metin, flags=re.I):
+        slug = m.group(1).lower()
+        if slug in k or slug == 'referans':
+            return slug, (metin[:m.start()] + metin[m.end():]).strip(' .,;\n')
+    return '', metin
+
+
+def konsept_metni(slug):
+    """Konsept yolu sistem metni: KOD-KURALLARI + STYLE.md (çalışırken indirilir; CC BY-NC, repoya yazılmaz) + örnek film."""
+    k = katalog()
+    parca = [oku(os.path.join(KOK, 'KURALLAR', 'KONSEPT-YONETMENI.md')),
+             '\n\n---\n\n# KOD-KURALLARI.md (tam metin)\n\n', oku(os.path.join(KOK, 'KURALLAR', 'KOD-KURALLARI.md')),
+             '\n\n---\n\n# KAMERA-VE-DUNYA-REHBERI.md\n\n', oku(os.path.join(KOK, 'KURALLAR', 'KAMERA-VE-DUNYA-REHBERI.md'))]
+    if slug == 'referans':
+        liste = '\n'.join(f'{x["slug"]} | {x["ad"]} | fps {x["fps"]}' for x in k.values() if x['uygunluk'] != '🔴')
+        parca.append(f'\n\n---\n\n# Referansa göre yeni stil (K2)\nKonsept listesi (slug | ad | fps):\n{liste}\n')
+    else:
+        x = k[slug]
+        try:
+            stil = urllib.request.urlopen(x['style_md'], timeout=60).read().decode('utf-8')
+        except Exception as e:  # ağ hatası: STYLE.md'siz devam etme
+            raise RuntimeError(f'STYLE.md indirilemedi ({slug}): {type(e).__name__}')
+        parca.append(f'\n\n---\n\n# Seçilen konsept: {slug} ({x["ad"]}) · fps {x["fps"]}' + (f' · not: {x["not"]}' if x['not'] else '')
+                     + f'\n\n# STYLE.md (tam metin)\n\n{stil.strip()}\n')
+    s_, h_ = oku(os.path.join(KOK, 'filmler', 'ilk-deneme', 'senaryo.md')), oku(os.path.join(KOK, 'filmler', 'ilk-deneme', 'index.html'))
+    parca.append(f'\n\n---\n\n# ÖRNEK FİLM (yalnız biçim için; görünümünü taklit etme)\n\n````senaryo.md\n{s_.strip()}\n````\n\n````index.html\n{h_.strip()}\n````\n')
+    return ''.join(parca)
+
+
 def sistem_metni():
     talimat = oku(os.path.join(KOK, 'KURALLAR', 'YONETMEN-TALIMATI.md'))
     kilavuz = oku(os.path.join(KOK, 'KURALLAR', 'MOTOR-KILAVUZU.md'))
@@ -331,10 +368,25 @@ def git(*a):
 
 
 def main():
-    if not ISTEK and not DUZELT:
+    global ISTEK, KONSEPT
+    if not ISTEK and not DUZELT and not KONSEPT:
         gunluk('İstek boş.')
         return 1
-    sistem = sistem_metni()
+    if not KONSEPT:
+        KONSEPT, ISTEK = konsept_coz(ISTEK)
+    if DUZELT and not KONSEPT:       # konsept filmi düzeltiliyorsa aynı yoldan
+        m = re.search(r'^konsept:\s*([a-z0-9-]+)', oku(os.path.join(KOK, 'filmler', DUZELT, 'senaryo.md')), flags=re.M)
+        if m and m.group(1) in katalog() and not MOD:
+            KONSEPT = m.group(1)
+    if KONSEPT and KONSEPT != 'referans' and KONSEPT not in katalog():
+        tg_yaz(f'⚠️ Bilinmeyen konsept: {KONSEPT}')
+        return 1
+    try:
+        sistem = konsept_metni(KONSEPT) if KONSEPT else sistem_metni()
+    except RuntimeError as e:
+        tg_yaz(f'⚠️ {e}')
+        return 1
+    gunluk('konsept:', KONSEPT or '(3B motor)')
     gunluk(f'sistem metni {len(sistem) // 1024} KB')
     ilk = []
     if DUZELT:
@@ -346,13 +398,18 @@ def main():
                              f'Kullanıcının düzeltme notu (Y5): {ISTEK or "(not yok: kendi gözünle iyileştir)"}'})
     else:
         ek = f'\nİstenen görünüm (mod): {MOD}' if MOD else ''
-        ilk.append({'metin': f'Kullanıcının film isteği:\n\n{ISTEK}{ek}\n\nY3 biçiminde filmi yaz.'})
+        if KONSEPT:
+            fikir = ISTEK or 'Bu konsepti en iyi gösterecek, küçük bir hikâyesi olan özgün bir kısa film.'
+            ad = 'referansa göre yeni stil (K2)' if KONSEPT == 'referans' else KONSEPT
+            ilk.append({'metin': f'Kullanıcının film isteği:\n\n{fikir}\n\nKonsept: {ad}. K4 biçiminde filmi yaz.'})
+        else:
+            ilk.append({'metin': f'Kullanıcının film isteği:\n\n{ISTEK}{ek}\n\nY3 biçiminde filmi yaz.'})
     os.makedirs(OUT, exist_ok=True)
     for i, fid in enumerate(FOTO[:3]):
         yol = tg_foto_indir(fid.strip(), os.path.join(OUT, f'referans{i}.jpg'))
         if yol:
             ilk.append(resim_parca(yol))
-            ilk[0]['metin'] += f'\n\nReferans görsel {i + 1} ekte (Y6: mod ornek).'
+            ilk[0]['metin'] += f'\n\nReferans görsel {i + 1} ekte ({"K2" if KONSEPT else "Y6: mod ornek"}).'
 
     gecmis = [{'rol': 'kullanici', 'parcalar': ilk}]
     tg_yaz('🎬 Yönetmen çalışıyor: senaryo ve çekim planı yazılıyor…')
