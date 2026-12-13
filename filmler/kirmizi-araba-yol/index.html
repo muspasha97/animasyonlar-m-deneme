@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kızıl Yol</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<link rel="stylesheet" href="./_fontlar/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #16171b; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: printed-long-take
+// Malzeme: kazıma baskı (scratchboard) — yalnızca mürekkep (#16171b), kâğıt (#ede5cd), tek kırmızı (#c4332b) ve ışık sarısı (#dfa443)
+// Kesimler: dünya koordinatına çakılı bıçak izleri (küt giriş, sivri çıkış); gökyüzü yön uzayında yatay kesimler; fasetli dağlar
+// Derinlik: her karede ≥ 3 katman (gök / dağ ve çam / yol ve nehir / ön plan direk ve taş kemer), yarı mürekkep yarı kâğıt
+// Hareket: kesintisiz tek takip planı; taş köprü eşiği; 12 Hz baskı kâğıdı titremesi; deterministik benzet() süspansiyonu
+// Tuzak: gri dolgu yok, yüzen çizgi yok, ön plan arabayı kapatmaz, kırmızı yalnızca arabada
+import { clamp, lerp, seg, ss, eio, eo, ei, mulberry, hash, vnoise, TAU } from '/core/lib.js';
+
+// ---------- 1. Film bilgisi ----------
+window.FILM = { id: 'kirmizi-araba-yol', revizyon: 'r01', konsept: 'printed-long-take', fps: 30, w: 1920, h: 1080, dil: 'tr', gren: 1 };
+window.DUR = 18;
+
+// ---------- 2. Zaman çizelgesi: TEK kaynak ----------
+const SC = { S01: [0, 6], S02: [6, 12.5], S03: [12.5, 18] };
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1, karanlik: false }));
+const T = {
+  yaziBas: 0.5, yaziHazir: 0.75, yaziBit: 4.8,
+  inmeBas: 2.5, inmeBit: 6.0,
+  pizzGir: 2.1,
+  sessiz1: [8.7, 9.0],
+  kopruBas: 9.0, kopruBit: 9.6,
+  cikisBas: 12.5, yukselBit: 16.5,
+  sessiz2: [16.2, 16.5], finalVurus: 16.5,
+};
+
+// ---------- 3. Kabul ölçütleri ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 3.00, olcut: "Yüksek geniş kadrajda karlı vadi, yatay kesilmiş şafak göğü, gökte 'KIZIL YOL' plakası ve yolda ilerleyen kırmızı araba görünüyor" },
+  { id: 'S02-K08-1', t: 7.50, olcut: 'Alçak takipte kırmızı araba net, ön far ışığı yola düşüyor; gök, dağ/orman, yol/nehir ve ön plan katmanları ayrışıyor' },
+  { id: 'S02-K08-2', t: 9.30, olcut: 'Taş köprü kemeri kadrajı keskin mürekkep/kâğıt taş dokusuyla çerçeveliyor; araba ve yol seçiliyor' },
+  { id: 'S03-K08-1', t: 17.20, olcut: 'Yükselen geniş final kadrajda kıyı yolu, yükselen sarı şafak güneşi, dalga kesimli mürekkep deniz ve ileri giden kırmızı araba görünüyor' },
+];
+
+// ---------- 4. Palet ve tuval ----------
+const PAL = { ink: '#16171b', paper: '#ede5cd', red: '#c4332b', yellow: '#dfa443' };
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+const yeniTuval = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+
+function cutLine(g, x0, y0, x1, y1, w0, color) {
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const nx = -dy / len, ny = dx / len;
+  const ws = w0 * 0.65, wm = w0, we = 0.08 * w0;
+  const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x0 + nx * ws, y0 + ny * ws);
+  g.lineTo(mx + nx * wm, my + ny * wm);
+  g.lineTo(x1 + nx * we, y1 + ny * we);
+  g.lineTo(x1 - nx * we, y1 - ny * we);
+  g.lineTo(mx - nx * wm, my - ny * wm);
+  g.lineTo(x0 - nx * ws, y0 - ny * ws);
+  g.closePath();
+  g.fill();
+}
+
+// ---------- 5. Yol, köprü ve fizik benzetimi ----------
+const KOPRU_X = 740;
+const DERZ_X = [KOPRU_X - 115, KOPRU_X + 115];
+const KIYI_X = 1180;
+const TEKER_R = 26;
+const FAR_OFSET = { x: 118, y: -32 };
+
+function roadY(x) {
+  const inis = 95 * (1 - ss(seg(x, -1200, 100)));
+  const tepecik = 14 * Math.sin(x * 0.0032) * (1 - ss(seg(x, 600, 1250)));
+  const kiyi = 18 * ss(seg(x, 1100, 1500));
+  let y = 178 - inis + tepecik + kiyi;
+  for (const dx of DERZ_X) {
+    const d = (x - dx) / 10;
+    y += 4.2 * Math.exp(-d * d);
+  }
+  return y;
+}
+function hedefHiz(x) {
+  const orta = lerp(175, 245, ss(seg(x, -400, 450)));
+  return lerp(orta, 210, ss(seg(x, 1250, 2100)));
+}
+
+const FZ_DT = 1 / 240;
+function benzet(sure, adim, d0) {
+  const n = Math.ceil(sure / FZ_DT), kayit = [d0];
+  let d = d0;
+  for (let i = 0; i < n; i++) { d = adim(d, i * FZ_DT, FZ_DT); kayit.push(d); }
+  return {
+    oku: (t) => {
+      const f = clamp(t / FZ_DT, 0, n), i = Math.min(Math.floor(f), n - 1), k = f - i;
+      const a = kayit[i], b = kayit[i + 1], o = {};
+      for (const ad in a) o[ad] = a[ad] + (b[ad] - a[ad]) * k;
+      return o;
+    },
+    kayit,
+  };
+}
+
+const ARABA_SIM = benzet(window.DUR, (s, t, dt) => {
+  const vx = s.vx + 2.4 * (hedefHiz(s.x) - s.vx) * dt;
+  const x = s.x + vx * dt;
+  const yolEgim = Math.atan2(roadY(x + 74) - roadY(x - 74), 148);
+  let darbeVy = 0, darbeVp = 0;
+  for (const dx of DERZ_X) if (s.x < dx && x >= dx) { darbeVy -= 42; darbeVp -= 0.45; }
+  const vy = s.vy + (135 * (roadY(x) - s.y) - 14 * s.vy) * dt + darbeVy;
+  const y = s.y + vy * dt;
+  const vp = s.vp + (110 * (yolEgim - s.pitch) - 12 * s.vp) * dt + darbeVp;
+  return { x, vx, y, vy, pitch: s.pitch + vp * dt, vp, dist: s.dist + vx * dt };
+}, { x: -1180, vx: 175, y: roadY(-1180), vy: 0, pitch: Math.atan2(roadY(-1106) - roadY(-1254), 148), vp: 0, dist: 0 });
+const araba = ARABA_SIM.oku;
+
+const DERZ_T = DERZ_X.map(dx => {
+  for (let i = 1; i < ARABA_SIM.kayit.length; i++) {
+    if (ARABA_SIM.kayit[i - 1].x < dx && ARABA_SIM.kayit[i].x >= dx) return +(i * FZ_DT).toFixed(3);
+  }
+  return 9.2;
+});
+
+function isikFar(t) {
+  const s = araba(t), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch);
+  return { x: s.x + FAR_OFSET.x * cp - FAR_OFSET.y * sp, y: s.y + FAR_OFSET.x * sp + FAR_OFSET.y * cp, aci: s.pitch };
+}
+const GUNES = { az: 0.76, r: 78 };
+
+// ---------- 6. Hazırlık: dokular, atlaslar, dünya-çakılı fasetler ----------
+const PAPER_FIBRE = (() => {
+  const c = yeniTuval(256, 256), g = c.getContext('2d'), r = mulberry(19);
+  for (let i = 0; i < 650; i++) {
+    const x = r() * 256, y = r() * 256, a = r() * TAU, l = 4 + r() * 14;
+    g.strokeStyle = r() < 0.55 ? 'rgba(22,23,27,0.06)' : 'rgba(255,248,230,0.10)';
+    g.lineWidth = 0.7 + r() * 0.9;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  return c;
+})();
+
+const BLOTCH = [0, 1, 2, 3].map(idx => {
+  const c = yeniTuval(320, 180), g = c.getContext('2d'), r = mulberry(400 + idx * 37);
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = `rgba(22,23,27,${0.018 + r() * 0.025})`;
+    g.beginPath(); g.ellipse(r() * 320, r() * 48, 14 + r() * 45, 5 + r() * 14, (r() - 0.5) * 0.3, 0, TAU); g.fill();
+  }
+  return c;
+});
+
+const PINE_ATLAS = [0, 1, 2, 3].map(idx => {
+  const c = yeniTuval(140, 260), g = c.getContext('2d'), r = mulberry(700 + idx * 53);
+  g.fillStyle = PAL.ink;
+  g.beginPath(); g.moveTo(66, 255); g.lineTo(68, 30); g.lineTo(72, 30); g.lineTo(74, 255); g.closePath(); g.fill();
+  for (let tier = 0; tier < 7; tier++) {
+    const yTop = 20 + tier * 29, w = 14 + tier * 8.5 + r() * 6, h = 36 + tier * 3;
+    g.fillStyle = PAL.ink;
+    g.beginPath();
+    g.moveTo(70, yTop); g.lineTo(70 + w, yTop + h); g.lineTo(70 + w * 0.35, yTop + h * 0.86);
+    g.lineTo(70, yTop + h * 0.96); g.lineTo(70 - w * 0.35, yTop + h * 0.86); g.lineTo(70 - w, yTop + h);
+    g.closePath(); g.fill();
+    for (let k = 0; k < 2; k++) {
+      const ky = yTop + 10 + k * 10 + r() * 4;
+      cutLine(g, 73, ky, 70 + w * (0.72 - k * 0.15), ky + 10, 1.8, PAL.paper);
+    }
+  }
+  return c;
+});
+
+const FROST_ATLAS = [0, 1, 2].map(idx => {
+  const c = yeniTuval(160, 220), g = c.getContext('2d'), r = mulberry(910 + idx * 41);
+  const dal = (x0, y0, a, len, w, d) => {
+    const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len;
+    cutLine(g, x0, y0, x1, y1, w, PAL.ink);
+    if (d <= 0) return;
+    dal(x1, y1, a - 0.35 - r() * 0.25, len * 0.68, w * 0.62, d - 1);
+    dal(x1, y1, a + 0.32 + r() * 0.25, len * 0.66, w * 0.62, d - 1);
+  };
+  dal(80, 215, -Math.PI / 2 + (r() - 0.5) * 0.1, 66, 5.2, 3);
+  for (let i = 0; i < 24; i++) {
+    const x = 32 + r() * 96, y = 25 + r() * 115;
+    cutLine(g, x, y, x + 10 + r() * 14, y - 2 + (r() - 0.5) * 5, 1.5, PAL.paper);
+  }
+  return c;
+});
+
+const DAG_TUVAL = (() => {
+  const r = mulberry(211), fasetler = [];
+  let x = -2200;
+  while (x < 4600) {
+    // Vadiden kıyıya açılma: x = 850..1380 arası alçalır, doğuda alçak kıyı burunları olarak sürer
+    const kiyiAzalma = 1 - ss(seg(x, 850, 1380));
+    const w = 260 + r() * 240, h = (230 + r() * 220) * lerp(0.14, 1, kiyiAzalma);
+    const tx = x + w * (0.36 + r() * 0.28), by = 40;
+    const ty = by - h, ox = tx + (r() - 0.5) * 40, oy = by - h * 0.35;
+    fasetler.push({ tip: 'golge', pts: [[x, by], [tx, ty], [ox, oy], [x + w * 0.45, by]], x0: x, x1: tx, yTop: ty, yBot: by, seed: Math.floor(r() * 9999) });
+    fasetler.push({ tip: 'aydin', pts: [[tx, ty], [x + w, by], [x + w * 0.45, by], [ox, oy]], x0: tx, x1: x + w, yTop: ty, yBot: by, seed: Math.floor(r() * 9999) });
+    x += w * 0.72;
+  }
+  const W_D = 6800, H_D = 540, c = yeniTuval(W_D * 0.5 * U, H_D * 0.5 * U);
+  const g = c.getContext('2d'), s = 0.5 * U, offX = 2200;
+  g.setTransform(s, 0, 0, s, offX * s, 470 * s);
+  for (const f of fasetler) {
+    g.save();
+    g.beginPath(); f.pts.forEach(([px, py], i) => i === 0 ? g.moveTo(px, py) : g.lineTo(px, py)); g.closePath();
+    g.fillStyle = f.tip === 'golge' ? PAL.ink : PAL.paper; g.fill(); g.clip();
+    const rf = mulberry(f.seed), adim = f.tip === 'golge' ? 14 : 24, renk = f.tip === 'golge' ? PAL.paper : PAL.ink, egim = f.tip === 'golge' ? -0.55 : 0.62;
+    for (let lx = f.x0 - 80; lx < f.x1 + 80; lx += adim) {
+      for (let ly = f.yTop; ly < f.yBot; ly += 32 + rf() * 24) {
+        if (f.tip === 'aydin' && lx > f.x0 + (f.x1 - f.x0) * 0.48 && rf() < 0.65) continue;
+        const boy = 26 + rf() * 48;
+        cutLine(g, lx, ly, lx + egim * boy, ly + boy, f.tip === 'golge' ? 2.4 : 1.7, renk);
+      }
+    }
+    g.restore();
+  }
+  return { c, ox: offX, oy: 470, w: W_D, h: H_D };
+})();
+
+const ORMAN = (() => {
+  const r = mulberry(333), liste = [];
+  for (let x = -1800; x < 4200; x += 48 + r() * 36) {
+    if (x > 1250 && r() < 0.82) continue; // doğu kıyısında seyrek kıyı ağaçları
+    const kiyiKucul = lerp(1, 0.58, ss(seg(x, 1150, 2200)));
+    liste.push({ x, y: 120 + (r() - 0.5) * 14, tur: r() < 0.78 ? 'pine' : 'frost', varyant: Math.floor(r() * 4), olcek: (0.75 + r() * 0.55) * kiyiKucul });
+  }
+  return liste;
+})();
+
+const ON_PLAN = (() => {
+  const r = mulberry(555), liste = [];
+  let x = -1400;
+  while (x < 3800) {
+    const gap = 140 + r() * 240;
+    if (Math.abs(x - KOPRU_X) > 220) liste.push({ x, h: 68 + r() * 34, w: 9 + r() * 5, tur: r() < 0.58 ? 'direk' : 'saz' });
+    x += gap;
+  }
+  return liste;
+})();
+
+const DALGALAR = (() => {
+  const r = mulberry(619), d = [];
+  for (let i = 0; i < 210; i++) d.push({ x: -1600 + r() * 6200, y: 268 + r() * 145, boy: 22 + r() * 75, kalin: 1.4 + r() * 2.1, faz: r() * TAU });
+  return d;
+})();
+
+const YILDIZ = (() => {
+  const r = mulberry(88), a = [];
+  for (let i = 0; i < 65; i++) a.push({ az: -1.6 + r() * 3.2, el: 0.16 + r() * 0.45, s: 2.2 + r() * 2.5 });
+  return a;
+})();
+
+// ---------- 7. Kamera ve dünya→ekran ----------
+const KAMERA = [
+  [0.0, T.inmeBas, { x: -240, y: -155, z: 0.70 }],
+  [T.inmeBas, T.inmeBit, { x: 210, y: -38, z: 1.36 }],
+  [T.cikisBas, T.yukselBit, { x: 360, y: -115, z: 0.76 }],
+  [T.yukselBit, window.DUR, { x: 360, y: -115, z: 0.74 }],
+];
+
+function cam(t) {
+  const s = araba(clamp(t - 0.12, 0, window.DUR));
+  const gK = eio(seg(t, 0.0, T.inmeBas)), iK = eio(seg(t, T.inmeBas, T.inmeBit)), cK = eio(seg(t, T.cikisBas, T.yukselBit));
+  let x = lerp(lerp(-620, -240, gK), s.x + KAMERA[1][2].x, iK);
+  x = lerp(x, s.x + KAMERA[2][2].x, cK);
+  let y = lerp(KAMERA[0][2].y, s.y + KAMERA[1][2].y, iK);
+  y = lerp(y, KAMERA[2][2].y, cK);
+  let z = lerp(KAMERA[0][2].z, KAMERA[1][2].z, iK);
+  z = lerp(z, KAMERA[2][2].z, cK);
+  z = lerp(z, KAMERA[3][2].z, eio(seg(t, T.yukselBit, window.DUR)));
+  return { x, y, z };
+}
+
+function toScreen(p, c, depth = 1) {
+  const k = U * (1 + (c.z - 1) * (0.55 + 0.45 * depth)), par = 0.22 + 0.78 * depth;
+  return { x: W / 2 + (p.x - c.x * par) * k, y: H / 2 + (p.y - c.y * par) * k, s: k };
+}
+
+// ---------- 8. Yazılar ve TEXTS(t) ----------
+const YAZILAR = [
+  { id: 'baslik', text: 'KIZIL YOL', t0: T.yaziBas, t1: T.yaziBit, x: -575, y: -330, size: 54 },
+];
+window.TEXTS = (t) => YAZILAR.filter(y => t >= y.t0 && t < y.t1).map(y => {
+  const px = W / 2 + y.x * U, py = H / 2 + y.y * U, w = y.text.length * y.size * 0.62 * U, h = y.size * 1.45 * U;
+  return { id: y.id, text: y.text, x0: px - w / 2, y0: py - h / 2, x1: px + w / 2, y1: py + h / 2 };
+});
+
+// ---------- 9. Katman çiziciler ----------
+function gunesEkran(t, c, ufukY) {
+  const azKay = c.x * 0.00014;
+  return {
+    x: W * 0.5 + (GUNES.az - azKay) * W * 0.65,
+    y: ufukY - lerp(-25, 118, eio(seg(t, 11.5, 17.5))) * U,
+    r: GUNES.r * U,
+  };
+}
+
+function gokCiz(t, c) {
+  const ufukY = clamp(H * 0.56 - (c.y * 0.14) * U * c.z, H * 0.25, H * 0.85);
+  ctx.fillStyle = PAL.ink;
+  ctx.fillRect(0, 0, W, ufukY + 40 * U);
+
+  const safak = eio(seg(t, 0.0, 17.0));
+  const acikY = lerp(120, 620, safak) * U, adim = 11 * U, azKay = c.x * 0.00014;
+
+  for (const y of YILDIZ) {
+    const sx = W * 0.5 + (y.az - azKay) * W * 0.65, sy = ufukY - y.el * H;
+    if (sy < 0 || sy > ufukY - acikY * 0.45) continue;
+    ctx.globalAlpha = (0.5 + 0.5 * hash(y.az * 99 + Math.floor(t * 2))) * (1 - 0.7 * safak);
+    ctx.fillStyle = PAL.paper; ctx.fillRect(sx, sy, y.s * U, y.s * U);
+  }
+  ctx.globalAlpha = 1;
+
+  for (let dy = 8 * U; dy < ufukY + 20 * U; dy += adim) {
+    const sy = ufukY - dy, oran = clamp(dy / acikY, 0, 1);
+    if (oran >= 1) {
+      if (hash(Math.round(dy / adim) * 7.3) < 0.26) {
+        const x0 = W * hash(dy * 0.31) * 0.4;
+        cutLine(ctx, x0, sy, x0 + W * 0.45, sy, 1.4 * U, PAL.paper);
+      }
+      continue;
+    }
+    const kal = lerp(5.2, 1.1, oran) * U, renk = oran < 0.28 ? PAL.yellow : PAL.paper;
+    const bolum = 3 + Math.floor(hash(dy) * 3);
+    for (let b = 0; b < bolum; b++) {
+      const f0 = b / bolum + 0.03 * hash(dy + b * 17), f1 = (b + 0.82) / bolum;
+      cutLine(ctx, f0 * W, sy, f1 * W, sy, kal, renk);
+    }
+  }
+
+  const g = gunesEkran(t, c, ufukY);
+  if (g.y < ufukY + g.r) {
+    ctx.fillStyle = PAL.yellow; ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); ctx.fill();
+    cutLine(ctx, g.x - g.r * 1.1, g.y + g.r * 0.25, g.x + g.r * 1.1, g.y + g.r * 0.25, 2.2 * U, PAL.ink);
+    cutLine(ctx, g.x - g.r * 0.9, g.y + g.r * 0.55, g.x + g.r * 0.9, g.y + g.r * 0.55, 1.8 * U, PAL.ink);
+  }
+
+  const yazi = YAZILAR[0];
+  if (t >= yazi.t0 && t < yazi.t1) {
+    const acil = eo(seg(t, yazi.t0, T.yaziHazir)), rev = Math.min(acil, 1 - ei(seg(t, yazi.t1 - 0.3, yazi.t1)));
+    const px = W / 2 + yazi.x * U, py = H / 2 + yazi.y * U, bw = 340 * U, bh = 86 * U;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(px - bw / 2, py - bh / 2, bw * rev, bh); ctx.clip();
+    ctx.fillStyle = PAL.ink; ctx.fillRect(px - bw / 2, py - bh / 2, bw, bh);
+    ctx.strokeStyle = PAL.paper; ctx.lineWidth = 2.2 * U; ctx.strokeRect(px - bw / 2 + 4 * U, py - bh / 2 + 4 * U, bw - 8 * U, bh - 8 * U);
+    ctx.fillStyle = PAL.paper; ctx.font = `700 ${Math.round(yazi.size * U)}px "Noto Serif", serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(yazi.text, px, py + 2 * U);
+    if (acil < 1) cutLine(ctx, px - bw / 2 + bw * rev - 10 * U, py - bh * 0.4, px - bw / 2 + bw * rev + 18 * U, py + bh * 0.4, 3 * U, PAL.paper);
+    ctx.restore();
+  }
+}
+
+function dagVeOrmanCiz(t, c) {
+  const md = toScreen({ x: -DAG_TUVAL.ox, y: -DAG_TUVAL.oy }, c, 0.25);
+  ctx.drawImage(DAG_TUVAL.c, md.x, md.y, DAG_TUVAL.w * md.s, DAG_TUVAL.h * md.s);
+  const dTaban = toScreen({ x: 0, y: 40 }, c, 0.25);
+  ctx.fillStyle = PAL.paper; ctx.fillRect(0, dTaban.y, W, H - dTaban.y);
+
+  // Kıyıya doğru kademeli daralan orman taban bandı (asla dik kesilmez)
+  const oTaban = toScreen({ x: 0, y: 120 }, c, 0.55);
+  const oDaral = toScreen({ x: 1250, y: 120 }, c, 0.55).x;
+  const oBit = toScreen({ x: 2400, y: 120 }, c, 0.55).x;
+  ctx.fillStyle = PAL.ink;
+  ctx.beginPath();
+  ctx.moveTo(0, oTaban.y - 8 * oTaban.s);
+  ctx.lineTo(Math.max(0, oDaral), oTaban.y - 8 * oTaban.s);
+  ctx.lineTo(Math.max(0, oBit), oTaban.y + 18 * oTaban.s);
+  ctx.lineTo(0, oTaban.y + 30 * oTaban.s);
+  ctx.closePath();
+  ctx.fill();
+
+  for (const agac of ORMAN) {
+    const p = toScreen(agac, c, 0.55);
+    const atlas = agac.tur === 'pine' ? PINE_ATLAS[agac.varyant % 4] : FROST_ATLAS[agac.varyant % 3];
+    const w = atlas.width * 0.52 * agac.olcek * p.s, h = atlas.height * 0.52 * agac.olcek * p.s;
+    if (p.x + w < 0 || p.x - w > W) continue;
+    ctx.drawImage(atlas, p.x - w / 2, p.y - h + 6 * p.s, w, h);
+  }
+}
+
+function vadiYolVeSuCiz(t, c) {
+  const zeminY = toScreen({ x: 0, y: 95 }, c, 1).y;
+  ctx.fillStyle = PAL.paper; ctx.fillRect(0, zeminY, W, H - zeminY);
+
+  for (let wx = -1800; wx < 4400; wx += 110) {
+    const jx = wx + hash(wx * 0.13) * 65, jy = roadY(jx) - 38 - hash(wx * 0.71) * 44;
+    const p = toScreen({ x: jx, y: jy }, c, 1);
+    if (p.x < -120 || p.x > W + 120) continue;
+    cutLine(ctx, p.x, p.y, p.x + (32 + hash(wx) * 44) * p.s, p.y + 3 * p.s, 2.0 * p.s, PAL.ink);
+  }
+
+  const xMin = -1800, xMax = 4500;
+  ctx.fillStyle = PAL.ink; ctx.beginPath();
+  for (let wx = xMin; wx <= xMax; wx += 40) {
+    const p = toScreen({ x: wx, y: roadY(wx) - 10 }, c, 1);
+    wx === xMin ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+  }
+  for (let wx = xMax; wx >= xMin; wx -= 40) {
+    const p = toScreen({ x: wx, y: roadY(wx) + 26 }, c, 1);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath(); ctx.fill();
+
+  const far = isikFar(t), fp = toScreen(far, c, 1), s = araba(t);
+  for (let wx = -1500; wx < s.x - 40; wx += 42) {
+    if (hash(wx * 3.1) < 0.35) continue;
+    const p = toScreen({ x: wx, y: roadY(wx) + 6 }, c, 1);
+    if (p.x < -80 || p.x > W + 80) continue;
+    cutLine(ctx, p.x, p.y, p.x + 26 * p.s, p.y + (roadY(wx + 26) - roadY(wx)) * p.s, 1.6 * p.s, PAL.paper);
+  }
+
+  ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(far.aci);
+  ctx.fillStyle = 'rgba(223,164,67,0.34)';
+  ctx.beginPath(); ctx.moveTo(0, -4 * fp.s); ctx.lineTo(390 * fp.s, -36 * fp.s); ctx.lineTo(410 * fp.s, 46 * fp.s); ctx.lineTo(0, 6 * fp.s); ctx.closePath(); ctx.fill();
+  cutLine(ctx, 18 * fp.s, 14 * fp.s, 290 * fp.s, 28 * fp.s, 3.2 * fp.s, PAL.yellow);
+  ctx.restore();
+
+  const suUst = toScreen({ x: 0, y: 245 }, c, 1).y;
+  ctx.fillStyle = PAL.ink; ctx.fillRect(0, suUst, W, H - suUst);
+  ctx.fillStyle = PAL.paper; ctx.beginPath(); ctx.moveTo(0, suUst - 6 * U);
+  for (let wx = xMin; wx <= xMax; wx += 55) { const p = toScreen({ x: wx, y: 245 + 6 * vnoise(wx * 0.02 + 4) }, c, 1); ctx.lineTo(p.x, p.y); }
+  ctx.lineTo(W, suUst - 6 * U); ctx.closePath(); ctx.fill();
+
+  const ufukY = clamp(H * 0.56 - (c.y * 0.14) * U * c.z, H * 0.25, H * 0.85);
+  const gunes = gunesEkran(t, c, ufukY);
+  const gunesYolu = ss(seg(t, 11.5, 17.0));
+  for (const d of DALGALAR) {
+    const p = toScreen({ x: d.x + Math.sin(t * 1.4 + d.faz) * 5, y: d.y }, c, 1);
+    if (p.x < -120 || p.x > W + 120 || p.y > H) continue;
+    const renk = gunesYolu > 0 && d.x > KIYI_X - 100 && Math.abs(p.x - gunes.x) < 210 * U ? PAL.yellow : PAL.paper;
+    cutLine(ctx, p.x, p.y, p.x + d.boy * p.s, p.y, d.kalin * p.s, renk);
+  }
+}
+
+function arabaCiz(t, c) {
+  const s = araba(t), p = toScreen(s, c, 1);
+  for (let i = 0; i < 6; i++) {
+    const tt = t - (0.08 + i * 0.06);
+    if (tt < 0) continue;
+    const st = araba(tt), tp = toScreen({ x: st.x - 86 - i * 11, y: st.y - 6 - hash(i * 19 + Math.floor(t * 12)) * 12 }, c, 1);
+    cutLine(ctx, tp.x, tp.y, tp.x - (18 + i * 3) * tp.s, tp.y - 2 * tp.s, 2.2 * (1 - i / 7) * tp.s, PAL.paper);
+  }
+
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.s, p.s); ctx.rotate(s.pitch);
+  ctx.fillStyle = PAL.ink; ctx.beginPath(); ctx.ellipse(0, 4, 128, 12, 0, 0, TAU); ctx.fill();
+
+  ctx.fillStyle = PAL.paper;
+  ctx.beginPath(); ctx.moveTo(-124, -12); ctx.lineTo(-120, -40); ctx.lineTo(-68, -48); ctx.lineTo(-42, -84); ctx.lineTo(36, -84); ctx.lineTo(74, -46); ctx.lineTo(124, -36); ctx.lineTo(128, -10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PAL.red;
+  ctx.beginPath(); ctx.moveTo(-120, -14); ctx.lineTo(-116, -37); ctx.lineTo(-67, -45); ctx.lineTo(-40, -80); ctx.lineTo(34, -80); ctx.lineTo(71, -43); ctx.lineTo(120, -33); ctx.lineTo(124, -13); ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = PAL.ink;
+  ctx.beginPath(); ctx.moveTo(-36, -72); ctx.lineTo(-6, -72); ctx.lineTo(-6, -45); ctx.lineTo(-56, -45); ctx.closePath();
+  ctx.moveTo(2, -72); ctx.lineTo(30, -72); ctx.lineTo(60, -45); ctx.lineTo(2, -45); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PAL.paper;
+  ctx.beginPath(); ctx.moveTo(-33, -68); ctx.lineTo(-10, -68); ctx.lineTo(-10, -48); ctx.lineTo(-50, -48); ctx.closePath();
+  ctx.moveTo(6, -68); ctx.lineTo(28, -68); ctx.lineTo(53, -48); ctx.lineTo(6, -48); ctx.closePath(); ctx.fill();
+
+  cutLine(ctx, -64, -42, 110, -32, 1.8, PAL.paper);
+  ctx.fillStyle = PAL.ink; ctx.fillRect(-128, -19, 14, 9); ctx.fillRect(116, -18, 16, 9);
+  ctx.fillStyle = PAL.yellow; ctx.beginPath(); ctx.arc(FAR_OFSET.x, FAR_OFSET.y, 7.5, 0, TAU); ctx.fill();
+
+  const tekerAci = s.dist / TEKER_R;
+  for (const tx of [-72, 74]) {
+    ctx.save(); ctx.translate(tx, -12);
+    ctx.fillStyle = PAL.paper; ctx.beginPath(); ctx.arc(0, 0, TEKER_R + 6, 0, TAU); ctx.fill();
+    ctx.fillStyle = PAL.ink; ctx.beginPath(); ctx.arc(0, 0, TEKER_R + 2, 0, TAU); ctx.fill();
+    ctx.rotate(tekerAci);
+    ctx.fillStyle = PAL.paper; ctx.beginPath(); ctx.arc(0, 0, TEKER_R * 0.45, 0, TAU); ctx.fill();
+    for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2; cutLine(ctx, Math.cos(a) * -11, Math.sin(a) * -11, Math.cos(a) * 11, Math.sin(a) * 11, 2.2, PAL.ink); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function kopruVeOnPlanCiz(t, c) {
+  const kp = toScreen({ x: KOPRU_X, y: roadY(KOPRU_X) }, c, 1.24);
+  if (kp.x > -700 * kp.s && kp.x < W + 700 * kp.s) {
+    ctx.save(); ctx.translate(kp.x, kp.y); ctx.scale(kp.s, kp.s);
+    ctx.fillStyle = PAL.ink;
+    ctx.beginPath();
+    ctx.moveTo(-230, -540); ctx.lineTo(230, -540); ctx.lineTo(230, 65); ctx.lineTo(115, 65);
+    ctx.lineTo(115, -145); ctx.arc(0, -145, 115, 0, Math.PI, true);
+    ctx.lineTo(-115, 65); ctx.lineTo(-230, 65); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let sy = -520; sy < 50; sy += 38) {
+      cutLine(ctx, -225, sy, 225, sy, 3.0, PAL.paper);
+      const kay = ((Math.round(sy / 38) % 2) * 34);
+      for (let sx = -210 + kay; sx < 220; sx += 68) cutLine(ctx, sx, sy, sx, sy + 36, 2.6, PAL.paper);
+    }
+    ctx.restore();
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI + (i / 10) * Math.PI;
+      cutLine(ctx, Math.cos(a) * 115, -145 + Math.sin(a) * 115, Math.cos(a) * 155, -145 + Math.sin(a) * 155, 3.2, PAL.paper);
+    }
+    ctx.restore();
+  }
+
+  for (const el of ON_PLAN) {
+    const p = toScreen({ x: el.x, y: roadY(el.x) + 122 }, c, 1.32);
+    if (p.x < -80 || p.x > W + 80) continue;
+    if (el.tur === 'direk') {
+      const h = el.h * p.s, w = el.w * p.s;
+      ctx.fillStyle = PAL.ink; ctx.fillRect(p.x - w / 2, p.y - h, w, h + 160 * p.s);
+      ctx.fillStyle = PAL.paper; ctx.fillRect(p.x - w * 0.55, p.y - h - 4 * p.s, w * 1.1, 6 * p.s);
+      cutLine(ctx, p.x - w * 0.15, p.y - h + 8 * p.s, p.x - w * 0.15, p.y - 6 * p.s, 1.3 * p.s, PAL.paper);
+    } else {
+      for (let k = -2; k <= 2; k++) cutLine(ctx, p.x + k * 4 * p.s, p.y + 40 * p.s, p.x + k * 11 * p.s, p.y - el.h * 0.72 * p.s, 2.2 * p.s, PAL.ink);
+    }
+  }
+}
+
+function baskiGecisiCiz(t) {
+  const k12 = Math.floor(t * 12), titreme = (hash(k12 * 13.7) - 0.5) * 0.025;
+  if (titreme > 0) { ctx.fillStyle = `rgba(237,229,205,${titreme})`; ctx.fillRect(0, 0, W, H); }
+  ctx.save();
+  ctx.globalAlpha = 0.25; ctx.drawImage(BLOTCH[k12 % 4], 0, 0, W, H);
+  ctx.globalAlpha = 0.08; ctx.fillStyle = ctx.createPattern(PAPER_FIBRE, 'repeat'); ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.98);
+  v.addColorStop(0, 'rgba(22,23,27,0)'); v.addColorStop(1, 'rgba(22,23,27,0.20)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+// ---------- 10. Kare ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.fillStyle = PAL.paper; ctx.fillRect(0, 0, W, H);
+
+  const c = cam(t);
+  gokCiz(t, c);
+  dagVeOrmanCiz(t, c);
+  vadiYolVeSuCiz(t, c);
+  arabaCiz(t, c);
+  kopruVeOnPlanCiz(t, c);
+  baskiGecisiCiz(t);
+};
+
+// ---------- 11. Ses olayları ----------
+const panAt = (t) => clamp((toScreen(araba(t), cam(t), 1).x / W - 0.5) * 2, -1, 1);
+const rs = mulberry(77);
+const EV = [
+  { t: 0.0, type: 'amb:ruzgar', d: 8.7, fade: 0.8, gain: 0.45 },
+  { t: 5.5, type: 'amb:akinti', d: 3.2, fade: 0.9, gain: 0.42 },
+  { t: 9.0, type: 'amb:ruzgar', d: 7.2, fade: 0.7, gain: 0.36 },
+  { t: 9.2, type: 'amb:akinti', d: 3.3, fade: 0.8, gain: 0.34 },
+  { t: 12.2, type: 'amb:deniz', d: 4.0, fade: 1.0, gain: 0.46 },
+  { t: T.finalVurus, type: 'amb:ruzgar', d: 1.5, fade: 0.4, gain: 0.32 },
+  { t: T.yaziBas, type: 'kagit', d: 0.45, gain: 0.55, pan: -0.55 },
+  { t: T.yaziBas + 0.05, type: 'click', pitch: 0.85, gain: 0.45, pan: -0.55 },
+  { t: T.kopruBas, type: 'whoosh', d: 0.65, gain: 0.55, pan: 0.0 },
+  { t: T.kopruBas + 0.1, type: 'rumble', d: 0.55, gain: 0.48, pan: 0.0 },
+  { t: T.finalVurus, type: 'thump', f: 65, gain: 0.75, pan: 0.0 },
+  { t: T.finalVurus + 0.04, type: 'kagit', d: 0.35, gain: 0.40, pan: 0.0 },
+];
+DERZ_T.forEach((dt, i) => {
+  EV.push({ t: dt, type: 'clack', pitch: 0.72 + i * 0.12, gain: 0.62, pan: panAt(dt) });
+  EV.push({ t: dt + 0.02, type: 'thump', f: 78, gain: 0.52, pan: panAt(dt) });
+});
+for (let s = 1.4; s < 17.6; s += 0.45 + rs() * 0.35) {
+  if ((s >= T.sessiz1[0] && s <= T.sessiz1[1]) || (s >= T.sessiz2[0] && s <= T.sessiz2[1])) continue;
+  const uzak = s < 4.5 || s > 14.5 ? 0.55 : 0.12;
+  EV.push({ t: +s.toFixed(3), type: 'step', pitch: lerp(0.82, 1.18, rs()), gain: lerp(0.18, 0.30, rs()), uzak, pan: panAt(s) });
+}
+window.EV = EV;
+
+// ---------- 12. Müzik (vsco2ce, 84 BPM 3/4 nabız) ----------
+const BPM = 84, B = 60 / BPM, MUSIC = [];
+const PIZZ = ['D3', 'A3', 'F3', 'A3', 'C3', 'G3'];
+for (let bar = 0; bar < 7; bar++) {
+  for (let beat = 0; beat < 3; beat++) {
+    const t = +(T.pizzGir + (bar * 3 + beat) * B).toFixed(3);
+    if (t >= T.sessiz1[0] && t < T.sessiz1[1] + 0.3) continue;
+    if (t >= T.sessiz2[0]) continue;
+    MUSIC.push({ t, inst: 'cellos_pizz', pitch: PIZZ[(bar * 3 + beat) % PIZZ.length], dur: B * 0.85, vel: beat === 0 ? 0.62 : 0.44, pan: -0.15 });
+  }
+}
+const TEMA = [
+  [6.0, 'horn', 'D4', 1.9, 0.52, 0.15], [7.9, 'horn', 'F4', 0.7, 0.48, 0.15],
+  [9.6, 'cellos', 'D3', 2.4, 0.58, -0.2], [10.4, 'horn', 'A4', 1.8, 0.55, 0.1],
+  [12.6, 'cellos', 'F3', 3.1, 0.62, -0.2], [12.9, 'horn', 'G4', 1.4, 0.56, 0.15],
+  [14.4, 'horn', 'E4', 1.5, 0.50, 0.15], [T.finalVurus, 'timpani', 'D2', 1.2, 0.78, 0.0],
+  [T.finalVurus, 'horn', 'D4', 1.3, 0.58, 0.0],
+];
+for (const [t, inst, pitch, dur, vel, pan] of TEMA) MUSIC.push({ t, inst, pitch, dur, vel, pan });
+window.MUSIC = MUSIC;
+window.MIX = { muzik: 0.9, efekt: 1.0, ambiyans: 0.85, oda: 0.30 };
+
+// ---------- 13. Hazır ----------
+await document.fonts.ready;
+await document.fonts.load(`${Math.round(54 * U)}px "Noto Serif"`);
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
