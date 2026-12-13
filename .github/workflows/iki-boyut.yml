@@ -1,0 +1,61 @@
+name: iki-boyut
+
+# 2D örnekleri (B resimli kitap, C kâğıt kesme): kareleri çizer, videoya çevirir, Telegram'a gönderir.
+on:
+  workflow_dispatch:
+    inputs:
+      kareler:
+        description: "Yalnız bu kareler (deneme). Tam film için: ,"
+        required: false
+        default: "60,150,200,320"
+
+permissions:
+  contents: read
+
+jobs:
+  ciz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { stil: boyali, ad: "2D-B resimli kitap" }
+          - { stil: kagit, ad: "2D-C kagit kesme" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kurulum
+        run: |
+          npm install --no-save --prefix iki-boyut playwright@1 >/dev/null
+          cd iki-boyut && npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get install -y -q ffmpeg >/dev/null
+      - name: Çiz
+        env:
+          KARELER: ${{ inputs.kareler }}
+        run: |
+          SEC="$(echo "$KARELER" | tr -d ' ' | sed 's/^,*//; s/,*$//')"
+          node iki-boyut/render.mjs ${{ matrix.stil }} kareler "$SEC"
+          mkdir -p sonuc
+          if [ -z "$SEC" ]; then
+            ffmpeg -loglevel error -framerate 24 -i kareler/k_%04d.jpg -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart sonuc/film.mp4
+          else
+            cp kareler/*.jpg sonuc/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iki-boyut-${{ matrix.stil }}
+          path: sonuc/
+      - name: Telegram
+        if: hashFiles('sonuc/film.mp4') != ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FILM: ${{ matrix.ad }}
+          ISLEM: ornek
+        run: |
+          mkdir -p cikti && cp sonuc/film.mp4 cikti/film.mp4
+          echo '{"basarili": true, "satirlar": ["2D örnek: aynı sahne, 1920x1080. Ses yok."], "ayar": {"width": 1920, "height": 1080, "duration": 15}}' > cikti/telegram.json
+          python3 scripts/telegram.py sonuc
