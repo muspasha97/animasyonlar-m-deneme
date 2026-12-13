@@ -39,3 +39,7 @@ En sonda tek satır: `NOT: <filmi bir cümleyle anlat>`.
 
 ## K5. Düzeltme turu
 Hata raporu gelirse kök nedeni düzelt ve iki dosyayı tam yeniden yaz. Kontak sayfası gelirse karelere **gerçekten bak**: konsept tanınıyor mu, özne okunur mu, kare boş ya da tek renk mi, olaylar senaryodaki saniyede mi? Sorun yoksa yalnız `TAMAM` yaz.
+
+## K6. Ses
+KOD-KURALLARI §15.9 bağlayıcıdır: ana öznenin sesi en belirgin sestir (araba → `amb:motor` + `amb:yol`); karede görünmeyen su, deniz, yağmur, kuş sesi konmaz; istenmeyen nehir/deniz sahneye eklenmez.
+

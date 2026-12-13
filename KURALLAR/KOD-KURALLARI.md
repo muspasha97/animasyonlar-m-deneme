@@ -637,6 +637,10 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 | `cam` | `pitch` | Cam tıngırtısı | 0,4 |
 | `parilti` | `d` (0,5–2,5) | Yükselen ışıltı (yapay: sihir, büyülü ışık) | 0,4 |
 | `nefes` | `d` (0,6–2,5) | Nefes alma/verme | 0,4 |
+| `korna` | `d` (0,2–1) | Araç kornası | 0,4–0,6 |
+| `fren` | `d` (0,4–1,5) | Fren ciyaklaması ve lastik sürtmesi | 0,4–0,6 |
+| `kapi` | — | Araç kapısı kapanışı | 0,6 |
+| `gecis` | `d` (1,5–3) | Aracın yanından geçmesi (tizden pese) | 0,7 |
 
 **Ambiyans yatakları** (sürekli; `d` ZORUNLU, `fade` giriş/çıkış sn, varsayılan 1,0):
 
@@ -651,6 +655,10 @@ Actions sesi **yalnızca** bu listelerden üretir. Görüntüdeki her ses burada
 | `amb:sehir` | Uzak şehir uğultusu |
 | `amb:deniz` | Dalga |
 | `amb:ates` | Çıtırtılı ateş |
+| `amb:motor` | Araç motoru. `f` (35–110 Hz, devir), `f2` verilirse o devire kayar (hızlanma/yavaşlama) |
+| `amb:yol` | Lastik ve yol uğultusu (hareket eden araçta motorla birlikte) |
+| `amb:tren` | Tren uğultusu ve ray tıkırtısı |
+| `amb:kalabalik` | Uzak insan uğultusu (çarşı, kafe, sokak) |
 | `drone` | Sürekli alçak ton; `f` (40–220 Hz), gerilim ve zemin (yapay) |
 
 - **C15.4 ZORUNLU** Listede olmayan `type` YASAK (E11). Benzer ses yoksa en yakınını seç ve `pitch` / `d` ile ayarla.
@@ -739,6 +747,12 @@ window.EV = [
   ```
 - **C15.13 ZORUNLU — Büyüklük ve mesafe.** Büyük kaynak: düşük `pitch` (0,6–0,9), yüksek `gain`, varsa `buyuk: true` ya da daha uzun `d`. Uzak kaynak: `uzak` 0,3–1. Kamera kaynağa yaklaşınca `gain` artar, uzaklaşınca azalır (`gain`'i olay anındaki `cam(t).z` ile ölçekle).
 - **C15.14 ZORUNLU — Ortam sesi görüntüden.** Yağmur suya düşüyorsa `amb:yagmur` + `yuzey: 'su'`; akan su görünüyorsa `amb:akinti`. Yatağın `gain`'i çizilen yoğunlukla orantılıdır (yağmur çizgisi sayısı, akıntı gücü). Yataklar sahne değişince `fade` ile geçer (C15.6).
+
+
+### 15.9 Ses görüntüye uyar
+- **C15.15 ZORUNLU — Önce özne.** Filmin ana öznesinin sesi vardır ve en belirgin sestir: araba → `amb:motor` + `amb:yol` (kalkışta `kapi`, hızlanmada `f2`); tren → `amb:tren`; yürüyen insan → `ayak`; kalabalık yer → `amb:kalabalik`.
+- **C15.16 ZORUNLU — Görünmeyen ses yok.** `amb:akinti`, `amb:deniz`, `amb:yagmur`, `amb:kus`, `amb:sehir`, `amb:ates` yalnız o şey karede **açıkça görünüyorsa** ve yalnız göründüğü süre boyunca kullanılır. Uzak arka plandaki su `gain` ≤ 0,2 ve `uzak` ≥ 0,6.
+- **C15.17 ZORUNLU — İstenmeyen mekân ekleme.** Kullanıcı istemediyse sahneye sırf güzellik için nehir, göl, deniz ve bunların sesini ekleme.
 
 ---
 

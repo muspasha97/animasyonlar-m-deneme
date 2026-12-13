@@ -22,7 +22,7 @@
 import { clamp, lerp, seg, ss, eio, eo, ei, mulberry, hash, vnoise, TAU } from '/core/lib.js';
 
 // ---------- 1. Film bilgisi ----------
-window.FILM = { id: 'kirmizi-araba-yol', revizyon: 'r01', konsept: 'printed-long-take', fps: 30, w: 1920, h: 1080, dil: 'tr', gren: 1 };
+window.FILM = { id: 'kirmizi-araba-yol', revizyon: 'r02', konsept: 'printed-long-take', fps: 30, w: 1920, h: 1080, dil: 'tr', gren: 1 };
 window.DUR = 18;
 
 // ---------- 2. Zaman çizelgesi: TEK kaynak ----------
@@ -554,12 +554,10 @@ window.render = (t) => {
 const panAt = (t) => clamp((toScreen(araba(t), cam(t), 1).x / W - 0.5) * 2, -1, 1);
 const rs = mulberry(77);
 const EV = [
-  { t: 0.0, type: 'amb:ruzgar', d: 8.7, fade: 0.8, gain: 0.45 },
-  { t: 5.5, type: 'amb:akinti', d: 3.2, fade: 0.9, gain: 0.42 },
-  { t: 9.0, type: 'amb:ruzgar', d: 7.2, fade: 0.7, gain: 0.36 },
-  { t: 9.2, type: 'amb:akinti', d: 3.3, fade: 0.8, gain: 0.34 },
-  { t: 12.2, type: 'amb:deniz', d: 4.0, fade: 1.0, gain: 0.46 },
-  { t: T.finalVurus, type: 'amb:ruzgar', d: 1.5, fade: 0.4, gain: 0.32 },
+  { t: 0.0, type: 'amb:motor', d: 18.0, f: 48, f2: 66, fade: 0.6, gain: 0.9 },
+  { t: 0.0, type: 'amb:yol', d: 18.0, fade: 0.6, gain: 0.55 },
+  { t: 0.0, type: 'amb:ruzgar', d: 18.0, fade: 1.0, gain: 0.18 },
+  { t: 12.2, type: 'amb:deniz', d: 4.0, fade: 1.0, gain: 0.16, uzak: 0.7 },
   { t: T.yaziBas, type: 'kagit', d: 0.45, gain: 0.55, pan: -0.55 },
   { t: T.yaziBas + 0.05, type: 'click', pitch: 0.85, gain: 0.45, pan: -0.55 },
   { t: T.kopruBas, type: 'whoosh', d: 0.65, gain: 0.55, pan: 0.0 },

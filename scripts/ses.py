@@ -108,7 +108,54 @@ def nefes(d=1.2, r=None):
     return norm(x)
 
 
+def motor_ses(d, r, f0=55.0, f1=None):
+    """İçten yanmalı motor: ateşleme frekansı ve harmonikleri + egzoz gürültüsü. f0 → f1: hızlanma / yavaşlama."""
+    n = max(2, int(d * SR)); tt = np.arange(n) / SR
+    f = np.linspace(f0, f1 if f1 else f0, n) * (1 + 0.012 * np.sin(2 * np.pi * 3.1 * tt) + 0.02 * (yavas(d, r, 2.0)[:n] - 0.5))
+    faz = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(a * np.sin(k * faz + k) for k, a in ((0.5, 0.45), (1, 1.0), (2, 0.7), (3, 0.35), (4, 0.22), (6, 0.1)))
+    vurus = 0.65 + 0.35 * np.clip(np.sin(faz), 0, 1) ** 2
+    x = lp(x * vurus, 900)[:n] + lp(sur(d, r), 500)[:n] * 0.5 * vurus + bp(sur(d, r), 1200, 3000)[:n] * 0.04
+    return x
+
+
+def korna(d=0.45, r=None):
+    tt = t_(d)
+    x = sum(np.sign(np.sin(2 * np.pi * f * tt)) * 0.5 + np.sin(2 * np.pi * f * tt) for f in (415.0, 523.0))
+    zarf = np.minimum(1, tt / 0.012) * np.minimum(1, (d - tt) / 0.04).clip(0)
+    return norm(lp(x, 3500) * zarf)
+
+
+def fren(d=0.9, r=None):
+    tt = t_(d); n = len(tt)
+    f = 2300 - 500 * tt / d + 60 * np.sin(2 * np.pi * 23 * tt)
+    ciyak = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.35
+    surtme = bp(sur(d, r), 600, 4000)[:n]
+    return norm((ciyak + surtme) * np.sin(np.pi * tt / d) ** 0.5 * (1 - 0.4 * tt / d))
+
+
+def kapi(d=0.35, r=None):
+    tt = t_(d); n = len(tt)
+    govde = np.sin(2 * np.pi * 92 * tt) * np.exp(-tt / 0.06) + lp(sur(d, r), 700)[:n] * np.exp(-tt / 0.04)
+    kilit = bp(sur(d, r), 2000, 6000)[:n] * np.exp(-((tt - 0.025) / 0.008) ** 2)
+    return norm(govde + 0.6 * kilit)
+
+
+def gecis(d=2.2, r=None):
+    """Aracın yanından geçmesi: yaklaşırken tiz ve güçlenen, uzaklaşırken pes ve sönen (Doppler)."""
+    n = int(d * SR); tt = np.arange(n) / SR; u = tt / d
+    f = 72 - 22 * np.tanh((u - 0.5) * 9)
+    faz = 2 * np.pi * np.cumsum(f) / SR
+    x = lp(sum(a * np.sin(k * faz) for k, a in ((1, 1.0), (2, 0.6), (3, 0.3))), 800)[:n]
+    x = x + bp(sur(d, r), 300, 2500)[:n] * 0.6
+    return norm(x * np.exp(-((u - 0.5) / 0.22) ** 2))
+
+
 KISA = {
+    'korna': lambda e, r: korna(float(e.get('d', .45)), r),
+    'fren': lambda e, r: fren(float(e.get('d', .9)), r),
+    'kapi': lambda e, r: kapi(r=r),
+    'gecis': lambda e, r: gecis(float(e.get('d', 2.2)), r),
     'click': lambda e, r: sfx.click(float(e.get('pitch', 1))),
     'clack': lambda e, r: sfx.clack(float(e.get('pitch', 1))),
     'crash': lambda e, r: sfx.crash(),
@@ -143,6 +190,31 @@ def yavas(d, r, hz=0.2):
 
 def yatak_kanal(tur, d, r, e):
     n = int(d * SR); tt = np.arange(n) / SR
+    if tur == 'amb:motor':
+        return motor_ses(d, r, float(e.get('f', 55)), float(e['f2']) if e.get('f2') else None)[:n]
+    if tur == 'amb:yol':  # lastik ve rüzgâr uğultusu
+        g = 0.7 + 0.3 * yavas(d, r, 0.8)[:n]
+        return (bp(sur(d, r), 180, 1400)[:n] * 0.45 + lp(sfx.brown(d), 300)[:n] * 0.5) * g
+    if tur == 'amb:tren':
+        x = lp(sfx.brown(d), 300)[:n] * 0.6 + bp(sur(d, r), 400, 1500)[:n] * 0.12
+        for bas in np.arange(0.1, d - 0.3, 0.72):
+            for ek in (0.0, 0.16):
+                i0 = int((bas + ek) * SR); q = np.arange(int(0.07 * SR)) / SR
+                tik = (np.sin(2 * np.pi * 180 * q) + 0.6 * np.sin(2 * np.pi * 950 * q)) * np.exp(-q / 0.018)
+                e1 = min(len(tik), n - i0)
+                if e1 > 0:
+                    x[i0:i0 + e1] += tik[:e1] * 0.5
+        return x
+    if tur == 'amb:kalabalik':  # uzak insan uğultusu (sözsüz)
+        x = bp(sur(d, r), 250, 900)[:n] * 0.12
+        for _ in range(int(d * 14)):
+            dd = 0.09 + 0.22 * r.random(); q = np.arange(int(dd * SR)) / SR
+            f = 120 + 160 * r.random()
+            hece = sum(np.sin(2 * np.pi * f * k * q) / k for k in range(1, 9))
+            hece = bp(hece, 350, 1800)[:len(q)] * np.sin(np.pi * q / dd) ** 2
+            i0 = int(r.random() * max(1, n - len(q)))
+            x[i0:i0 + len(hece)] += hece[:n - i0] * (0.04 + 0.08 * r.random())
+        return x
     if tur == 'amb:oda':
         return lp(sfx.brown(d), 250)[:n] * 0.6
     if tur == 'amb:ruzgar':
@@ -210,7 +282,7 @@ def yatak(e, i):
         return None
     sol = yatak_kanal(e['type'], d, rng(i * 2), e)
     sag = yatak_kanal(e['type'], d, rng(i * 2 + 1), e) if e['type'] != 'drone' else sol
-    x = np.stack([norm(sol), norm(sag)], 1)
+    x = np.stack([norm(sol), norm(sag)], 1) * {'amb:motor': 2.2, 'amb:yol': 1.2}.get(e['type'], 1.0)   # özne sesi önde
     fade = max(0.01, float(e.get('fade', 1.0)))
     n = len(x); f = int(min(fade, d / 2) * SR)
     if f > 0:
@@ -278,10 +350,14 @@ def uzaklastir(x, u):
     return lp(x, 12000 * (1 - u) + 1200 * u) * (1 - 0.6 * u)
 
 
+# motorlu araç varken su sesi geride kalır (özne önce duyulur, C15.15)
+MOTOR_VAR = any(e.get('type') in ('amb:motor', 'gecis') for e in (meta.get('EV') or []))
 for i, e in enumerate(meta.get('EV') or []):
     try:
         tp = e.get('type'); t = float(e.get('t', 0)); g = float(e.get('gain', 1)); pan = max(-1, min(1, float(e.get('pan', 0))))
         u = max(0.0, min(1.0, float(e.get('uzak', 0) or 0)))
+        if MOTOR_VAR and tp in ('amb:akinti', 'amb:deniz'):
+            g *= 0.45; u = max(u, 0.5)
         if tp in KISA:
             add(fol, uzaklastir(KISA[tp](e, rng(500 + i)).astype(np.float64), u), t, g, pan)
         elif tp and (tp.startswith('amb:') or tp == 'drone'):

@@ -173,8 +173,8 @@ if meta:
 
 # ---------- EV / MUSIC / VO ----------
 EV_KISA = {'click', 'clack', 'crash', 'whoosh', 'creak', 'thump', 'step', 'ding', 'pop', 'quindar', 'rumble', 'ignite', 'roar',
-           'heartbeat', 'kagit', 'damla', 'sicrama', 'cam', 'parilti', 'nefes', 'ayak'}
-EV_YATAK = {'amb:oda', 'amb:ruzgar', 'amb:yagmur', 'amb:akinti', 'amb:kus', 'amb:gece', 'amb:sehir', 'amb:deniz', 'amb:ates',
+           'heartbeat', 'kagit', 'damla', 'sicrama', 'cam', 'parilti', 'nefes', 'ayak', 'korna', 'fren', 'kapi', 'gecis'}
+EV_YATAK = {'amb:motor', 'amb:yol', 'amb:tren', 'amb:kalabalik', 'amb:oda', 'amb:ruzgar', 'amb:yagmur', 'amb:akinti', 'amb:kus', 'amb:gece', 'amb:sehir', 'amb:deniz', 'amb:ates',
             'drone'}
 EV_YAPAY = {'ding', 'pop', 'quindar', 'parilti', 'drone'}  # sentetik tonlar (C15.11)
 EV = meta.get('EV') or []
@@ -191,6 +191,9 @@ for i, e in enumerate(EV):
         H('E11', 'C15.4', f'EV[{i}] {tp} için süre (d) gerekli.')
 if meta and not EV:
     W('E11', 'S9.1', 'EV boş: filmde efekt ve ambiyans sesi olmayacak.')
+if EV and senaryo and re.search(r'\b(araba|otomobil|kamyon|otobüs|taksi|minibüs|motosiklet)', senaryo, flags=re.I) \
+        and not any(e.get('type') in ('amb:motor', 'gecis') for e in EV):
+    W('E11', 'C15.15', 'Filmde araç var ama motor sesi yok: araç hareket ederken `amb:motor` + `amb:yol` ekle.')
 
 # ---------- fizik denetimi ve doğal ses (E21, E22: uyarı) ----------
 if senaryo and not re.search(r'^\|\s*FZ-\d+\s*\|', senaryo, flags=re.M):

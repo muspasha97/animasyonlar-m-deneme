@@ -1,7 +1,7 @@
 ---
 film_id: kirmizi-araba-yol
 baslik: "Kızıl Yol"
-revizyon: r01
+revizyon: r02
 durum: Üretime hazır
 istek: prova
 konsept: printed-long-take
@@ -13,7 +13,7 @@ anlatici: yok
 altyazi: yok
 muzik: var
 ses_stili: dogal
-onay: "r01 — kullanıcı onayı: «bir araba yolda ilerliyor. kırmızı renkte.» (ayrıntılar devredildi)"
+onay: "r02 — kullanıcı onayı: «bir araba yolda ilerliyor. kırmızı renkte.» (ayrıntılar devredildi)"
 ---
 
 # Kızıl Yol
@@ -204,3 +204,4 @@ r01, 18 sn, 3 sahne, tek kesintisiz takip planı. Prova; hatasızsa final.
 | Revizyon | Değişen karar | Etkilenen sahne veya varlık | Onay kaynağı |
 | --- | --- | --- | --- |
 | r01 | İlk kayıt | Tümü | kullanıcı isteği |
+| r02 | Ses: araç motoru ve yol sesi eklendi, dere sesi kaldırıldı, deniz sesi uzaklaştırıldı | Ses | kullanıcı geri bildirimi |

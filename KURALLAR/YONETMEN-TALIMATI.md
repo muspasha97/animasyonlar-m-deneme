@@ -88,3 +88,6 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 - Duvar rengi nötr gri/boz olmasın; ışığın tamamlayıcısı doygun bir renk seç (G9). Görüntü soluksa düzelt.
 - Kontak sayfasında G11 kontrol listesini kare kare uygula; tutmayanı bir sonraki turda düzelt.
 
+## Y10. Ses görüntüye uyar (KOD-KURALLARI §15.9)
+- Ana öznenin sesini mutlaka ver (araba → `ses.ev` içinde `amb:motor` + `amb:yol`, süre boyunca). Karede görünmeyen su/deniz/yağmur/kuş sesi koyma; istenmeyen nehir ya da deniz ekleme.
+
