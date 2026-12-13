@@ -1050,6 +1050,36 @@ for n in ('FK-Foot.L', 'FK-Toes.L', 'STR-Toes1.L', 'DEF-Foot.L', 'DEF-Toes.L', '
             [(c.type, getattr(c, 'subtarget', ''), round(c.influence, 2), c.mute) for c in kb.constraints][:8])
 sahne.frame_set(1)
 
+# çizgi film görünümü (TOON=1): ışık katmanları EXR'a yazılır, boyama ve çizgi scripts/toon.py'de
+if os.environ.get('TOON'):
+    vl = sahne.view_layers[0]
+    vl.use_pass_diffuse_color = True
+    vl.use_pass_normal = True
+    vl.use_pass_z = True
+    vl.use_pass_object_index = True
+    for i, o in enumerate(sorted(sahne.objects, key=lambda o: o.name)):
+        o.pass_index = i + 1
+    cam.hide_render = True                     # cam yüzey rengi vermez; pencere dışı doğrudan görünsün
+    for o in sahne.objects:
+        if o.type == 'CAMERA':
+            o.data.dof.use_dof = False         # çizgiler net olmalı
+    r.use_motion_blur = False
+    r.resolution_x, r.resolution_y = 2560, 1440
+    cy.samples = 24
+    ims = r.image_settings
+    try:
+        ims.media_type = 'MULTI_LAYER_IMAGE'
+    except Exception:
+        pass
+    ims.file_format = 'OPEN_EXR_MULTILAYER'
+    ims.color_depth = '32'
+    ims.exr_codec = 'ZIP'
+    try:
+        r.use_compositing = False
+    except Exception:
+        pass
+    log('toon kipi')
+
 bpy.ops.file.pack_all()
 yol = os.path.join(CIKTI, 'sahne.blend')
 bpy.ops.wm.save_as_mainfile(filepath=yol, compress=True)

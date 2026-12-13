@@ -8,6 +8,10 @@ on:
         description: "Yalnız bu kareler (ör. 50,140,200,300). Boş: bütün film"
         required: false
         default: "50,140,200,260,320"
+      stil:
+        description: "gercek | toon (çizgi film görünümü)"
+        required: false
+        default: "gercek"
       ornek:
         description: "Cycles örnek sayısı (boş: sahnedeki)"
         required: false
@@ -51,6 +55,8 @@ jobs:
           rm -rf acik && unzip -q snow.zip -d acik
           echo "SNOW=$(find ~/.cache/snow/acik -name '*.blend' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)" >> $GITHUB_ENV
       - name: Sahneyi kur
+        env:
+          TOON: ${{ inputs.stil == 'toon' && '1' || '' }}
         run: |
           ~/blender/blender -b --enable-autoexec "$SNOW" -P scripts/blender_pilot.py -- sahne . 2>&1 \
             | grep -E "PILOT|Error|error|Traceback|File \"|line [0-9]" | grep -v "^Fra:" | tail -150
@@ -114,6 +120,12 @@ jobs:
           [ -n "$ORNEK" ] && EK=(--python-expr "import bpy;bpy.context.scene.cycles.samples=$ORNEK")
           /usr/bin/time -v ~/blender/blender -b --enable-autoexec sahne/sahne.blend "${EK[@]}" -o "$PWD/kareler/k_####" -f "${{ steps.sec.outputs.liste }}" 2>&1 \
             | grep -E "Saved|Time:|Error|Elapsed|Maximum resident" | tail -40
+      - name: Çizgi film boyaması
+        if: steps.sec.outputs.liste != '' && inputs.stil == 'toon'
+        run: |
+          pip install -q "OpenEXR>=3.3" numpy opencv-python-headless
+          python3 scripts/toon.py kareler boyali
+          rm -f kareler/*.exr && mv boyali/*.jpg kareler/
       - uses: actions/upload-artifact@v4
         if: steps.sec.outputs.liste != ''
         with:
@@ -152,7 +164,7 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FILM: Blender pilotu
+          FILM: ${{ inputs.stil == 'toon' && '2D-A cizgi film gorunumu' || 'Blender pilotu' }}
           ISLEM: deneme
         run: |
           mkdir -p cikti && cp sonuc/pilot.mp4 cikti/film.mp4
