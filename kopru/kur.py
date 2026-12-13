@@ -81,10 +81,11 @@ def telegram():
     if not r.get('ok'):
         print('::error::Telegram webhook kurulamadı (TELEGRAM_TOKEN doğru mu?).')
         sys.exit(1)
-    tg('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': '📋 Yapıştır',
-                                             'web_app': {'url': f'{url}/yapistir?v={ORT.get("GITHUB_SHA", "0")[:7]}'}}})
+    tg('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': '🎨 Konseptler',
+                                             'web_app': {'url': f'{url}/galeri?v={ORT.get("GITHUB_SHA", "0")[:7]}'}}})
     tg('setMyCommands', {'commands': [
         {'command': 'yardim', 'description': 'Nasıl kullanılır'},
+        {'command': 'konsept', 'description': 'Resimli konsept galerisi'},
         {'command': 'prova', 'description': 'Prova üret: /prova film-kimligi'},
         {'command': 'final', 'description': 'Final üret: /final film-kimligi'},
         {'command': 'paket', 'description': 'GPT paketi: /paket film-kimligi [konsept]'},

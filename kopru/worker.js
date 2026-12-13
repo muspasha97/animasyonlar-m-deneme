@@ -24,6 +24,9 @@ export default {
       if (req.method === 'GET' && url.pathname === '/yapistir')
         return new Response(SAYFA, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, max-age=0' } });
       if (req.method === 'POST' && url.pathname === '/yukle') return await yukle(req, env);
+      if (req.method === 'GET' && url.pathname === '/galeri')
+        return new Response(GALERI.replace('__REPO__', env.GH_REPO || ''), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      if (req.method === 'POST' && url.pathname === '/sec') return await sec(req, env);
       if (req.method === 'POST' && url.pathname === '/gorsel') return await gorsel(req, env);
       if (url.pathname === '/') return new Response('film köprüsü çalışıyor');
       return new Response('yok', { status: 404 });
@@ -63,11 +66,20 @@ function yapistirDugmesi(req) {
   return { inline_keyboard: [[{ text: '📋 Yapıştır ve gönder', web_app: { url: `${u.origin}/yapistir?v=${Date.now().toString(36)}` } }]] };
 }
 
+function galeriDugmesi(req, { fikir = '', foto = '' } = {}) {
+  const u = new URL(req.url);
+  const q = new URLSearchParams({ v: Date.now().toString(36) });
+  if (fikir) q.set('fikir', fikir.slice(0, 1000));
+  if (foto) q.set('foto', foto);
+  return { text: '🎨 Konsept galerisi', web_app: { url: `${u.origin}/galeri?${q}` } };
+}
+
 const YARDIM = `<b>Film botu</b>
 
 <b>Yeni film (yapay zekâ yönetmeni)</b>
+• /konsept — resimli galeriden 99 stilden birini seç, fikrini yaz
 • Fikrini düz mesajla yaz → görünümü seç (🎬 sinematik · 🧸 çizgi film · ◻️ basit). Yönetmen yazar, dener, düzeltir; prova videosu buraya gelir.
-• Bir görsel at (altına fikrini yaz): film o görselin havasında çekilir.
+• Bir görsel at (altına fikrini yaz) → galeriden "referansa göre" ya da bir konsept seç.
 • /duzelt &lt;film&gt; &lt;not&gt; — mevcut filmi notuna göre düzeltir.
 
 <b>GPT ile yazdıysan</b>
@@ -127,11 +139,11 @@ async function webhook(req, env) {
     await belgeAl(env, chat, m.document, m.caption || '');
     return new Response('ok');
   }
-  if (m.photo && m.photo.length) {   // referans görsel → ornek modunda yönetmen
+  if (m.photo && m.photo.length) {   // referans görsel → galeriden stil seçimi
     const enBuyuk = m.photo[m.photo.length - 1];
-    const fikir = (m.caption || '').trim() || 'Bu görselin havasında, ışığında ve renklerinde kısa, sinematik bir film.';
-    const r = await yonet(env, { istek: fikir.slice(0, 3000), mod: 'ornek', foto: enBuyuk.file_id });
-    await yaz(env, chat, r.ok ? '🖼️ Görsel alındı. Yönetmen bu havada bir film yazıyor; prova videosu buraya gelecek.' : `⚠️ ${esc(r.hata)}`);
+    const fikir = (m.caption || '').trim();
+    await yaz(env, chat, '🖼️ Görsel alındı. Galeriyi aç: görselin kendi stilini ya da bir konsept seç.',
+      { reply_markup: { inline_keyboard: [[galeriDugmesi(req, { fikir, foto: enBuyuk.file_id })]] } });
     return new Response('ok');
   }
 
@@ -140,6 +152,9 @@ async function webhook(req, env) {
   const k = komut.toLowerCase().replace(/@.*$/, '');
   if (k === '/start' || k === '/yardim' || k === '/help') {
     await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
+  } else if (k === '/konsept' || k === '/galeri') {
+    await yaz(env, chat, '🎨 Galeriden bir stil seç, fikrini yaz, gönder.',
+      { reply_markup: { inline_keyboard: [[galeriDugmesi(req, { fikir: arg.join(' ') })]] } });
   } else if (k === '/prova' || k === '/final') {
     const film = (arg[0] || '').toLowerCase();
     if (!ID_RE.test(film)) return yaz(env, chat, `Kullanım: ${k} &lt;film-kimliği&gt;`).then(() => new Response('ok'));
@@ -166,6 +181,7 @@ async function webhook(req, env) {
     await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(metin.slice(0, 3000))}\n\nGörünümü seç:`, { reply_markup: { inline_keyboard: [
       [{ text: '🎬 Sinematik', callback_data: 'cek:sinematik' }, { text: '🧸 Çizgi film', callback_data: 'cek:cizgi-film' }],
       [{ text: '◻️ Basit', callback_data: 'cek:basit' }, { text: '🎲 Sen seç', callback_data: 'cek:sen' }],
+      [galeriDugmesi(req, { fikir: metin })],
     ] } });
   } else {
     await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
@@ -294,8 +310,30 @@ async function calistir(env, film, islem, konsept) {
   return r;
 }
 
-async function yonet(env, { istek = '', mod = '', foto = '', duzelt = '' }) {
-  return gh(env, '/actions/workflows/yonet.yml/dispatches', 'POST', { ref: 'main', inputs: { istek, mod, foto, duzelt } });
+async function yonet(env, { istek = '', mod = '', foto = '', duzelt = '', konsept = '' }) {
+  return gh(env, '/actions/workflows/yonet.yml/dispatches', 'POST', { ref: 'main', inputs: { istek, mod, foto, duzelt, konsept } });
+}
+
+// galeriden seçim
+async function sec(req, env) {
+  const cevap = (ok, mesaj) => new Response(JSON.stringify({ ok, mesaj }), { headers: { 'content-type': 'application/json' } });
+  const g = await req.json().catch(() => ({}));
+  const kisi = await initDogrula(g.initData, env.TELEGRAM_TOKEN);
+  if (!kisi) return cevap(false, 'Telegram imzası doğrulanamadı. Galeriyi bottan yeniden aç.');
+  if (!sahipKimligi(env) || String(kisi.id) !== sahipKimligi(env)) return cevap(false, 'Yetkisiz: bu bot yalnızca sahibine çalışır.');
+  const slug = String(g.konsept || '');
+  if (!/^[a-z0-9-]{2,40}$/.test(slug)) return cevap(false, 'Konsept seçilmedi.');
+  const fikir = String(g.fikir || '').trim().slice(0, 3000);
+  const foto = String(g.foto || '').slice(0, 300);
+  if (slug === 'referans' && !foto) return cevap(false, 'Referansa göre çizmek için önce bota bir görsel at.');
+  const ucBoyut = slug.startsWith('uc-') ? slug.slice(3) : '';
+  if (ucBoyut && !fikir) return cevap(false, '3B film için bir fikir yaz.');
+  const r = await yonet(env, ucBoyut
+    ? { istek: fikir, mod: foto ? 'ornek' : ucBoyut, foto }
+    : { istek: fikir, konsept: slug, foto });
+  if (!r.ok) return cevap(false, r.hata);
+  await yaz(env, String(kisi.id), `🎬 <b>${esc(slug)}</b> ile yönetmen başladı. Film buraya gelecek.` + (fikir ? `\n${esc(fikir.slice(0, 500))}` : ''));
+  return cevap(true, 'Yönetmen başladı.');
 }
 
 async function sha256hex(metin) {
@@ -366,6 +404,102 @@ async function yukle(req, env) {
   await teslimEt(env, String(kisi.id), metin); // sonucu sohbete yazar
   return cevap(true, `${bilgi.film} gönderildi.`);
 }
+
+const GALERI = `<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Konsept galerisi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 10px 10px 210px; font: 14px/1.35 system-ui, sans-serif;
+    background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #111); }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; border: 1px solid #8886; border-radius: 8px; padding: 8px;
+    background: var(--tg-theme-secondary-bg-color, #f3f3f3); }
+  #cipler { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0; }
+  button { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; white-space: nowrap; color: inherit;
+    background: var(--tg-theme-secondary-bg-color, #ddd); }
+  button.ana, button.acik { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+  #izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .kart { border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: var(--tg-theme-secondary-bg-color, #eee); cursor: pointer; }
+  .kart.secili { border-color: var(--tg-theme-button-color, #2481cc); }
+  .kart img, .kart .bos { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+  .kart .bos { display: flex; align-items: center; justify-content: center; font-size: 34px; }
+  .kart div.y { padding: 5px 7px; font-size: 12px; }
+  .kart small { opacity: .65; display: block; }
+  #alt { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px 12px; border-top: 1px solid #8885; background: var(--tg-theme-bg-color, #fff); }
+  #alt textarea { height: 64px; margin: 6px 0; }
+  #b { font-size: 13px; min-height: 1.3em; }
+  a { color: var(--tg-theme-link-color, #2481cc); }
+</style></head><body>
+<input id="ara" placeholder="Ara: suluboya, piksel, belgesel, çocuk...">
+<div id="cipler"></div>
+<div id="izgara">Yükleniyor…</div>
+<div id="alt">
+  <div id="b">Bir kart seç.</div>
+  <textarea id="f" placeholder="Fikrin (ör. deniz feneri bekçisinin fırtınalı gecesi). Boş bırakırsan yönetmen uydurur."></textarea>
+  <button class="ana" id="g" type="button">🚀 Üret</button> <button id="r" type="button">🎲 Rastgele</button>
+</div>
+<script>
+var P = new URLSearchParams(location.search), foto = P.get('foto') || '';
+var tum = [], secili = null, kat = 'Hepsi', tw = (window.Telegram && window.Telegram.WebApp) || null;
+if (tw) { tw.ready(); tw.expand(); }
+var $ = function (i) { return document.getElementById(i); };
+$('f').value = P.get('fikir') || '';
+var OZEL = [
+  { slug: 'uc-sinematik', ad: '3B sinematik', kategori: 'Bizim', simge: '🎬', ne_icin: ['Gerçekçi insan', 'Işık'] },
+  { slug: 'uc-cizgi-film', ad: '3B çizgi film', kategori: 'Bizim', simge: '🧸', ne_icin: ['Sevimli karakter', 'Çocuk'] },
+  { slug: 'uc-basit', ad: '3B basit', kategori: 'Bizim', simge: '◻️', ne_icin: ['Sade anlatım'] }
+];
+if (foto) OZEL.unshift({ slug: 'referans', ad: 'Referans görselin stili', kategori: 'Bizim', simge: '🖼️', ne_icin: ['Attığın görsel gibi'] });
+function eslesir(k) {
+  var a = $('ara').value.trim().toLocaleLowerCase('tr');
+  if (kat !== 'Hepsi' && k.kategori !== kat) return false;
+  return !a || [k.ad, k.ad_en, k.slug, k.kategori, (k.ne_icin || []).join(' ')].join(' ').toLocaleLowerCase('tr').indexOf(a) >= 0;
+}
+function sec(k) {
+  secili = k;
+  var d = k.demo ? ' · <a href="' + k.demo + '" target="_blank">demoyu izle</a>' : '';
+  $('b').innerHTML = '<b>' + k.ad + '</b>' + (k.uygunluk === '🟡' ? ' · zorlayıcı olabilir' : '') + (foto ? ' · görsel ekli' : '') + d;
+  document.querySelectorAll('.kart').forEach(function (e) { e.classList.toggle('secili', e.dataset.slug === k.slug); });
+}
+function ciz() {
+  var g = $('izgara'); g.innerHTML = '';
+  tum.filter(eslesir).forEach(function (k) {
+    var e = document.createElement('div'); e.className = 'kart' + (secili && secili.slug === k.slug ? ' secili' : ''); e.dataset.slug = k.slug;
+    e.innerHTML = (k.kart ? '<img loading="lazy" src="' + k.kart + '" alt="">' : '<div class="bos">' + k.simge + '</div>')
+      + '<div class="y">' + (k.uygunluk === '🟡' ? '🟡 ' : '') + k.ad + '<small>' + (k.ne_icin || []).join(', ') + '</small></div>';
+    e.addEventListener('click', function () { sec(k); });
+    g.appendChild(e);
+  });
+}
+function cipler() {
+  var ad = ['Hepsi']; tum.forEach(function (k) { if (ad.indexOf(k.kategori) < 0) ad.push(k.kategori); });
+  ad.forEach(function (a) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = a; if (a === kat) b.className = 'acik';
+    b.addEventListener('click', function () { kat = a; document.querySelectorAll('#cipler button').forEach(function (x) { x.className = x === b ? 'acik' : ''; }); ciz(); });
+    $('cipler').appendChild(b);
+  });
+}
+async function gonder() {
+  if (!secili) { $('b').textContent = 'Önce bir kart seç.'; return; }
+  $('g').disabled = true; $('b').textContent = 'Gönderiliyor…';
+  try {
+    var r = await fetch('/sec', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: (tw && tw.initData) || '', konsept: secili.slug, fikir: $('f').value, foto: foto }) });
+    var j = await r.json();
+    $('b').textContent = (j.ok ? '✓ ' : '✗ ') + j.mesaj;
+    if (j.ok) setTimeout(function () { if (tw) tw.close(); }, 1200); else $('g').disabled = false;
+  } catch (e) { $('b').textContent = '✗ Gönderilemedi: ' + e.message; $('g').disabled = false; }
+}
+$('g').addEventListener('click', gonder);
+$('ara').addEventListener('input', ciz);
+$('r').addEventListener('click', function () { var l = tum.filter(eslesir).filter(function (k) { return k.slug !== 'referans'; }); if (l.length) { var k = l[Math.floor(Math.random() * l.length)]; sec(k); var e = document.querySelector('.kart.secili'); if (e) e.scrollIntoView({ block: 'center' }); } });
+fetch('https://raw.githubusercontent.com/__REPO__/main/konseptler/katalog.json').then(function (r) { return r.json(); }).then(function (j) {
+  tum = OZEL.concat(j.konseptler.filter(function (k) { return k.uygunluk !== '🔴'; }));
+  cipler(); ciz();
+}).catch(function (e) { $('izgara').textContent = 'Katalog alınamadı: ' + e.message; });
+</script></body></html>`;
 
 const SAYFA = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
