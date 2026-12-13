@@ -88,7 +88,7 @@ for (const s of anlar) {
   const t0 = Date.now();
   try { await ciz(tt); } catch (e) { E('E02', 'C5', `t=${tt}: ${String(e.message || e).split('\n')[0]}`); break; }
   const dosya = s.tur === 'olcut' ? `olcut_${s.id.replace(/[^A-Za-z0-9_-]/g, '_')}.jpg` : `aralik_${tt.toFixed(2).padStart(6, '0')}.jpg`;
-  await page.screenshot({ path: path.join(OUT, 'kareler', dosya), type: 'jpeg', quality: 85 });
+  await page.screenshot({ path: path.join(OUT, 'kareler', dosya), type: 'jpeg', quality: 85, timeout: 180000 });
   const ms = Date.now() - t0; toplam += ms; n++;
   const an = await page.evaluate(() => window.__MOTOR_AN || null).catch(() => null);   // motor: kamera/bakış/özne (tanı)
   rapor.stills.push({ ...s, t: tt, dosya, ms, ...(an && an.kamera ? { an } : {}) });
@@ -103,7 +103,7 @@ if (process.env.TANI) {
     for (const tur of ['', 'huzme', 'parilti', 'ampul', 'nokta', 'cizgi']) {
       await page.evaluate(g => { window.__TANI_GIZLE = g; }, tur ? [tur] : []);
       await ciz(r3(Math.max(0, t - 1 / 12))); await ciz(t);
-      await page.screenshot({ path: path.join(OUT, 'kareler', `tani_${t.toFixed(2)}_${tur || 'tam'}.jpg`), type: 'jpeg', quality: 85 });
+      await page.screenshot({ path: path.join(OUT, 'kareler', `tani_${t.toFixed(2)}_${tur || 'tam'}.jpg`), type: 'jpeg', quality: 85, timeout: 180000 });
     }
     (rapor.tani ||= []).push({ t, an: await page.evaluate(() => window.__MOTOR_AN), yakin: await page.evaluate(() => window.__TANI_YAKIN ? window.__TANI_YAKIN() : null) });
   }
@@ -117,7 +117,7 @@ const olumcul = rapor.errors.some(e => e.kod === 'E02' || e.kod === 'E13');
 let farkli = [];
 if (!olumcul) {
   const zamanlar = [0.37, 0.71, 0.93].map(k => r3(DUR * k));
-  const kare = async t => { await ciz(t); return page.screenshot({ type: 'png' }); };
+  const kare = async t => { await ciz(t); return page.screenshot({ type: 'png', timeout: 180000 }); };
   try {
     for (const t of zamanlar) {
       const a = await kare(t);
