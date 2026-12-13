@@ -237,6 +237,18 @@ def konsept_coz(metin):
     return '', metin
 
 
+def konsept_sec(fikir):
+    """'Sen seç': fikre en uygun konsepti yapay zekâ katalogdan seçer."""
+    k = katalog()
+    liste = '\n'.join(f'{x["slug"]} | {x["ad"]} | {", ".join(x["ne_icin"][:3])}' for x in k.values() if x['uygunluk'] == '🟢')
+    cevap, _ = sor('Film fikrine görsel dili en uygun tek konsepti seç. Yalnız slug yaz, başka hiçbir şey yazma.',
+                   [{'rol': 'kullanici', 'parcalar': [{'metin': f'Fikir: {fikir}\n\nKonseptler:\n{liste}'}]}])
+    for aday in re.findall(r'[a-z0-9-]{2,40}', (cevap or '').lower()):
+        if aday in k:
+            return aday
+    return 'crayon-book'
+
+
 def konsept_metni(slug):
     """Konsept yolu sistem metni: KOD-KURALLARI + STYLE.md (çalışırken indirilir; CC BY-NC, repoya yazılmaz) + örnek film."""
     k = katalog()
@@ -378,6 +390,9 @@ def main():
         m = re.search(r'^konsept:\s*([a-z0-9-]+)', oku(os.path.join(KOK, 'filmler', DUZELT, 'senaryo.md')), flags=re.M)
         if m and m.group(1) in katalog() and not MOD:
             KONSEPT = m.group(1)
+    if KONSEPT == 'oto':
+        KONSEPT = konsept_sec(ISTEK)
+        tg_yaz(f'🎨 Seçilen stil: {katalog()[KONSEPT]["ad"]}')
     if KONSEPT and KONSEPT != 'referans' and KONSEPT not in katalog():
         tg_yaz(f'⚠️ Bilinmeyen konsept: {KONSEPT}')
         return 1

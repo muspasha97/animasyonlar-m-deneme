@@ -74,12 +74,52 @@ function galeriDugmesi(req, { fikir = '', foto = '' } = {}) {
   return { text: '🎨 Konsept galerisi', web_app: { url: `${u.origin}/galeri?${q}` } };
 }
 
+// 2D kısa liste: insanlı hikâye anlatabilen stiller. Tamamı galeride.
+const KISA = [
+  ['crayon-book', '🖍️ Pastel boya kitap', 'masal, çocuk hikâyesi'],
+  ['watercolor', '💧 Suluboya', 'doğa, seyahat, sakin anlatım'],
+  ['paper-lantern', '🏮 Kâğıt kesik ışık', 'yolculuk, anı, veda'],
+  ['rubber-hose', '🎩 1930 çizgi film', 'komik, neşeli, retro'],
+  ['cel-anime-80s', '🌆 80 anime', 'müzik, nostalji, fragman'],
+  ['midcentury-toon', '📻 50 düz çizgi film', 'nasıl yapılır, gündelik komedi'],
+  ['shadow-puppet', '🎭 Gölge oyunu', 'efsane, halk masalı'],
+  ['pixel-rpg', '👾 16-bit piksel oyun', 'macera, görev'],
+  ['chalkboard', '🧑‍🏫 Kara tahta', 'bir şeyi anlatma, ders'],
+  ['neon-tubes', '💡 Neon', 'gece, şehir, açılış'],
+];
+
+const tus = (text, callback_data) => ({ text, callback_data });
+function boyutKlavyesi() {
+  return { inline_keyboard: [[tus('🧊 3D', 'boy:3d'), tus('🎨 2D', 'boy:2d')]] };
+}
+function ucBoyutKlavyesi() {
+  return { inline_keyboard: [
+    [tus('🎬 Sinematik', 'cek:sinematik'), tus('🧸 Çizgi film', 'cek:cizgi-film')],
+    [tus('◻️ Basit', 'cek:basit'), tus('🎲 Sen seç', 'cek:sen')],
+    [tus('⬅️ Geri', 'boy:geri')],
+  ] };
+}
+function ikiBoyutKlavyesi(req, fikir, foto) {
+  const satir = [[tus('🎲 Sen seç (fikre en uygun stil)', 'kon:oto')]];
+  if (foto) satir.push([tus('🖼️ Görselin stiliyle', 'kon:referans')]);
+  for (let i = 0; i < KISA.length; i += 2) satir.push(KISA.slice(i, i + 2).map(([slug, ad]) => tus(ad, `kon:${slug}`)));
+  satir.push([galeriDugmesi(req, { fikir, foto })]);
+  satir.push([tus('⬅️ Geri', 'boy:geri')]);
+  return { inline_keyboard: satir };
+}
+function listeMetni() {
+  return '<b>🎨 2D stiller (kısa liste)</b>\n' + KISA.map(([, ad, ne]) => `${ad} — ${ne}`).join('\n')
+    + '\n🎲 Sen seç — fikrine uyanı yapay zekâ seçer\n\n<b>🧊 3D stiller</b>\n🎬 Sinematik — ışıklı, gerçeğe yakın\n🧸 Çizgi film — sevimli karakterler\n◻️ Basit — sade şekiller'
+    + '\n\nKullanım: fikrini yaz → 3D ya da 2D → stil. 99 stilin tamamı: /konsept';
+}
+
 const YARDIM = `<b>Film botu</b>
 
 <b>Yeni film (yapay zekâ yönetmeni)</b>
 • /konsept — resimli galeriden 99 stilden birini seç, fikrini yaz
-• Fikrini düz mesajla yaz → görünümü seç (🎬 sinematik · 🧸 çizgi film · ◻️ basit). Yönetmen yazar, dener, düzeltir; prova videosu buraya gelir.
-• Bir görsel at (altına fikrini yaz) → galeriden "referansa göre" ya da bir konsept seç.
+• Fikrini düz mesajla yaz → <b>3D</b> ya da <b>2D</b> seç → stil seç. Yönetmen yazar, dener, düzeltir; video buraya gelir.
+• /liste — stillerin kısa listesi
+• Bir görsel at (altına fikrini yaz) → 3D ya da 2D seç; 2D'de "görselin stiliyle" var.
 • /duzelt &lt;film&gt; &lt;not&gt; — mevcut filmi notuna göre düzeltir.
 
 <b>GPT ile yazdıysan</b>
@@ -106,11 +146,28 @@ async function webhook(req, env) {
     if (!sahip || String(cq.from.id) !== sahip) return new Response('ok');
     const [islem, film] = String(cq.data || '').split(':');
     let not = 'Bilinmeyen düğme';
-    if (islem === 'cek' && MODLAR.includes(film || '')) {
+    const resimler = cq.message && cq.message.reply_to_message && cq.message.reply_to_message.photo;
+    const foto = resimler && resimler.length ? resimler[resimler.length - 1].file_id : '';
+    const klavye = (reply_markup) => tg(env, 'editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup });
+    if (islem === 'boy') {
+      const fikir = fikirAl(cq.message && cq.message.text);
+      await klavye(film === '3d' ? ucBoyutKlavyesi() : film === '2d' ? ikiBoyutKlavyesi(req, fikir, foto) : boyutKlavyesi());
+      not = '';
+    } else if (islem === 'kon' && /^[a-z0-9-]{2,40}$/.test(film || '')) {
       const fikir = fikirAl(cq.message && cq.message.text);
       if (!fikir) not = 'Fikir bulunamadı';
       else {
-        const r = await yonet(env, { istek: fikir, mod: film === 'sen' ? '' : film });
+        const r = await yonet(env, { istek: fikir, konsept: film, foto });
+        not = r.ok ? 'Yönetmen başladı' : 'Başlatılamadı';
+        await klavye({ inline_keyboard: [] });
+        const ad = film === 'oto' ? 'stili o seçecek' : film === 'referans' ? 'görselin stiliyle' : (KISA.find((x) => x[0] === film) || [0, film])[1];
+        await yaz(env, cq.message.chat.id, r.ok ? `🎨 Yönetmen başladı (2D, ${esc(ad)}). Video buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
+      }
+    } else if (islem === 'cek' && MODLAR.includes(film || '')) {
+      const fikir = fikirAl(cq.message && cq.message.text);
+      if (!fikir) not = 'Fikir bulunamadı';
+      else {
+        const r = await yonet(env, { istek: fikir, mod: foto ? 'ornek' : film === 'sen' ? '' : film, foto });
         not = r.ok ? 'Yönetmen başladı' : 'Başlatılamadı';
         await tg(env, 'editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
         await yaz(env, cq.message.chat.id, r.ok ? `🎬 Yönetmen başladı (${esc(film === 'sen' ? 'görünümü o seçecek' : film)}). Senaryo, deneme ve düzeltme ~5–10 dk; prova videosu buraya gelecek.` : `⚠️ ${esc(r.hata)}`);
@@ -139,11 +196,10 @@ async function webhook(req, env) {
     await belgeAl(env, chat, m.document, m.caption || '');
     return new Response('ok');
   }
-  if (m.photo && m.photo.length) {   // referans görsel → galeriden stil seçimi
-    const enBuyuk = m.photo[m.photo.length - 1];
-    const fikir = (m.caption || '').trim();
-    await yaz(env, chat, '🖼️ Görsel alındı. Galeriyi aç: görselin kendi stilini ya da bir konsept seç.',
-      { reply_markup: { inline_keyboard: [[galeriDugmesi(req, { fikir, foto: enBuyuk.file_id })]] } });
+  if (m.photo && m.photo.length) {   // referans görsel: fotoğrafa yanıt olarak 3D/2D sorulur (dosya kimliği oradan okunur)
+    const fikir = (m.caption || '').trim() || 'Bu görselin havasında, ışığında ve renklerinde kısa bir film.';
+    await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(fikir.slice(0, 3000))}\n\nGörünümü seç:`,
+      { reply_to_message_id: m.message_id, reply_markup: boyutKlavyesi() });
     return new Response('ok');
   }
 
@@ -152,6 +208,8 @@ async function webhook(req, env) {
   const k = komut.toLowerCase().replace(/@.*$/, '');
   if (k === '/start' || k === '/yardim' || k === '/help') {
     await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
+  } else if (k === '/liste') {
+    await yaz(env, chat, listeMetni(), { reply_markup: { inline_keyboard: [[galeriDugmesi(req)]] } });
   } else if (k === '/konsept' || k === '/galeri') {
     await yaz(env, chat, '🎨 Galeriden bir stil seç, fikrini yaz, gönder.',
       { reply_markup: { inline_keyboard: [[galeriDugmesi(req, { fikir: arg.join(' ') })]] } });
@@ -178,11 +236,7 @@ async function webhook(req, env) {
     await yaz(env, chat, 'Kodu düz mesajla gönderme: Telegram biçimlendirmesi kodu bozar. <b>📋 Yapıştır ve gönder</b> düğmesini kullan ya da dosya olarak at.',
       { reply_markup: yapistirDugmesi(req) });
   } else if (!k.startsWith('/') && metin.length >= 8) {   // düz mesaj: film fikri → görünüm seçimi
-    await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(metin.slice(0, 3000))}\n\nGörünümü seç:`, { reply_markup: { inline_keyboard: [
-      [{ text: '🎬 Sinematik', callback_data: 'cek:sinematik' }, { text: '🧸 Çizgi film', callback_data: 'cek:cizgi-film' }],
-      [{ text: '◻️ Basit', callback_data: 'cek:basit' }, { text: '🎲 Sen seç', callback_data: 'cek:sen' }],
-      [galeriDugmesi(req, { fikir: metin })],
-    ] } });
+    await yaz(env, chat, `🎬 <b>Fikir:</b>\n${esc(metin.slice(0, 3000))}\n\nGörünümü seç:`, { reply_markup: boyutKlavyesi() });
   } else {
     await yaz(env, chat, YARDIM, { reply_markup: yapistirDugmesi(req) });
   }

@@ -85,7 +85,8 @@ def telegram():
                                              'web_app': {'url': f'{url}/galeri?v={ORT.get("GITHUB_SHA", "0")[:7]}'}}})
     tg('setMyCommands', {'commands': [
         {'command': 'yardim', 'description': 'Nasıl kullanılır'},
-        {'command': 'konsept', 'description': 'Resimli konsept galerisi'},
+        {'command': 'liste', 'description': 'Stillerin kısa listesi'},
+        {'command': 'konsept', 'description': 'Resimli konsept galerisi (tümü)'},
         {'command': 'prova', 'description': 'Prova üret: /prova film-kimligi'},
         {'command': 'final', 'description': 'Final üret: /final film-kimligi'},
         {'command': 'paket', 'description': 'GPT paketi: /paket film-kimligi [konsept]'},
