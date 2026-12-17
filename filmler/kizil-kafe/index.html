@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kızıl Kafe Buluşması</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #0c0c10; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: papercut-red (Kırmızı Kâğıt Kesme)
+// Karakterler zengin kâğıt kesim siluetleri; 12 fps stepped pozlar, 24 fps kamera ve buhar
+// Yakın plan ve dengeli kompozisyon (C11.5, G1, G7)
+import { clamp, lerp, seg, ss, eio, eo, ei, mulberry, hash, vnoise, TAU } from '/core/lib.js';
+
+// ---------- 1. Film bilgisi ----------
+window.FILM = {
+  id: 'kizil-kafe',
+  revizyon: 'r02',
+  konsept: 'papercut-red',
+  fps: 24,
+  w: 1920,
+  h: 1080,
+  dil: 'tr',
+  gren: 0
+};
+window.DUR = 16.0;
+
+// ---------- 2. Zaman çizelgesi ----------
+const SC = {
+  S01: [0.0, 5.2],
+  S02: [5.2, 9.8],
+  S03: [9.8, 16.0]
+};
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1 }));
+
+const T = {
+  bardakTik: 1.8,
+  kapi: 5.2,
+  ayaklar: [5.8, 6.4, 7.0, 7.6, 8.2],
+  tokus: 11.2,
+  sonTini: 15.0
+};
+
+// ---------- 3. Kabul ölçütleri ----------
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 2.50, olcut: 'Ön masada sarışın siyahlı kız ve esmer beyazlı erkek net görünür; arka planda en az 6 oturan figür seçilir; kırmızı kâğıt kesim fenerler ve motifler belirgindir' },
+  { id: 'S02-K08-1', t: 7.50, olcut: 'Kapıdan giren 3 yeni müşteri içeri doğru adımlamaktadır; ön masadaki kız el hareketiyle konuşmaktadır' },
+  { id: 'S03-K08-1', t: 12.00, olcut: 'Kızın sarı saçları ve siyah elbisesi, erkeğin esmer teni ve beyaz gömleği yakından okunur; aralarında çay buharı yükselmektedir; fincanlar havada' }
+];
+
+// ---------- 4. Tuval ve palet ----------
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+const PAL = {
+  zemin: '#101014',
+  duvar: '#1c1c24',
+  ahsapKoyu: '#252630',
+  ahsapOrta: '#3c3e4a',
+  kagitGri: '#c8c8ce',
+  kirmizi: '#d2201f',
+  kirmiziKoyu: '#8c1214',
+  kirmiziSicak: '#e83835',
+  altin: '#e8aa38',
+  sarisinSac: '#efc652',
+  esmerTen: '#905d3e',
+  esmerSac: '#1a1412',
+  kizTen: '#f6d8bb',
+  beyazGomlek: '#dedee4',
+  siyahElbise: '#16161c'
+};
+
+// ---------- 5. Kâğıt dokusu ve motifler ----------
+const lifDokusu = (() => {
+  const tc = document.createElement('canvas');
+  tc.width = 256; tc.height = 256;
+  const tg = tc.getContext('2d');
+  const r = mulberry(77);
+  tg.fillStyle = '#808080';
+  tg.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) {
+    const v = Math.floor(100 + r() * 60);
+    tg.strokeStyle = `rgba(${v},${v},${v},${0.18 + r() * 0.25})`;
+    tg.lineWidth = 0.6 + r() * 1.0;
+    const x = r() * 256, y = r() * 256, a = r() * TAU, l = 4 + r() * 12;
+    tg.beginPath(); tg.moveTo(x, y); tg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); tg.stroke();
+  }
+  return tc;
+})();
+
+function cizRozet(g, r, renk) {
+  g.save();
+  g.fillStyle = renk;
+  g.beginPath();
+  g.arc(0, 0, r, 0, TAU);
+  g.fill();
+  g.globalCompositeOperation = 'destination-out';
+  g.beginPath();
+  g.arc(0, 0, r * 0.22, 0, TAU);
+  g.fill();
+  for (let i = 0; i < 8; i++) {
+    g.save();
+    g.rotate((i * TAU) / 8);
+    g.beginPath();
+    g.ellipse(r * 0.55, 0, r * 0.24, r * 0.08, 0, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.arc(r * 0.82, 0, r * 0.06, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+
+// ---------- 6. Fizik: Buhar Benzetimi (C21.4) ----------
+const FZ_DT = 1 / 120;
+const BUHAR_ADET = 32;
+function buharBenzet(sure) {
+  const adimSayisi = Math.ceil(sure / FZ_DT);
+  const data = [];
+  const r = mulberry(31);
+  const taneler = [];
+  for (let i = 0; i < BUHAR_ADET; i++) {
+    taneler.push({
+      x: (r() - 0.5) * 50,
+      y: r() * 240,
+      vx: (r() - 0.5) * 16,
+      vy: -55 - r() * 35,
+      omur: r(),
+      hiz: 0.4 + r() * 0.35
+    });
+  }
+
+  for (let s = 0; s < adimSayisi; s++) {
+    const t = s * FZ_DT;
+    const anlik = [];
+    for (let i = 0; i < BUHAR_ADET; i++) {
+      const p = taneler[i];
+      p.y += p.vy * FZ_DT;
+      p.x += Math.sin(t * 3.2 + i * 1.4) * 30 * FZ_DT + p.vx * FZ_DT;
+      p.omur += p.hiz * FZ_DT;
+      if (p.omur > 1.0 || p.y < -260) {
+        p.omur = 0;
+        p.y = 0;
+        p.x = (hash(i + s * 0.1) - 0.5) * 35;
+      }
+      anlik.push({ x: p.x, y: p.y, alfa: Math.sin(p.omur * Math.PI) * (1 - p.omur * 0.5) });
+    }
+    data.push(anlik);
+  }
+
+  return (t) => {
+    const idx = clamp(Math.floor(t / FZ_DT), 0, adimSayisi - 1);
+    return data[idx];
+  };
+}
+const buharAl = buharBenzet(window.DUR);
+
+// ---------- 7. Kamera (Dengeli Ölçek ve Yakın Plan) ----------
+const KAMERA = [
+  [0.0, 5.2, { x: 0, y: -40, z: 1.15 }],          // S01: Geniş-orta (karakterler kadrajda belirgin)
+  [5.2, 9.8, { x: 30, y: 10, z: 1.42 }],          // S02: Orta plan (kapı ve konuşan çift)
+  [9.8, 16.0, { x: 90, y: 80, z: 1.95 }]          // S03: YAKIN PLAN (özne kadrajın ~%50'si)
+];
+
+function cam(t) {
+  let c = { ...KAMERA[0][2] };
+  for (const [a, b, h] of KAMERA) {
+    const k = eio(seg(t, a, b));
+    c = { x: lerp(c.x, h.x, k), y: lerp(c.y, h.y, k), z: lerp(c.z, h.z, k) };
+  }
+  c.x += (vnoise(t * 0.8 + 10) - 0.5) * 0.6;
+  c.y += (vnoise(t * 0.7 + 20) - 0.5) * 0.6;
+  return c;
+}
+
+function toScreen(p, c, depth = 1) {
+  const k = U * (1 + (c.z - 1) * (0.55 + 0.45 * depth));
+  const par = 0.35 + 0.65 * depth;
+  return { x: W / 2 + (p.x - c.x * par) * k, y: H / 2 + (p.y - c.y * par) * k, s: k };
+}
+
+// ---------- 8. Fenerler ----------
+const FENERLER = [
+  { x: -580, y: -420, r: 85, col: PAL.kirmiziSicak },
+  { x: 0,    y: -460, r: 105, col: PAL.kirmizi },
+  { x: 580,  y: -420, r: 85, col: PAL.kirmiziSicak }
+];
+
+function fenerCiz(f, c) {
+  const p = toScreen(f, c, 0.75);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s, p.s);
+
+  ctx.strokeStyle = PAL.ahsapKoyu;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -220); ctx.lineTo(0, 0); ctx.stroke();
+
+  ctx.fillStyle = f.col;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, f.r, f.r * 1.25, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.fillStyle = PAL.altin;
+  ctx.fillRect(-f.r * 0.65, -f.r * 1.25, f.r * 1.3, 16);
+  ctx.fillRect(-f.r * 0.65, f.r * 1.25 - 16, f.r * 1.3, 16);
+  for (let i = -3; i <= 3; i++) ctx.fillRect(i * 10, f.r * 1.25, 3.5, 45);
+
+  ctx.strokeStyle = 'rgba(255, 230, 180, 0.5)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, f.r * 0.55, f.r * 1.2, 0, 0, TAU);
+  ctx.stroke();
+
+  // Sıcak ışıma havuzu
+  const g = ctx.createRadialGradient(0, 0, f.r * 0.4, 0, 0, f.r * 3.2);
+  g.addColorStop(0, 'rgba(230, 57, 53, 0.4)');
+  g.addColorStop(1, 'rgba(230, 57, 53, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, f.r * 3.2, 0, TAU); ctx.fill();
+
+  ctx.restore();
+}
+
+// ---------- 9. Müşteriler (Yaşayan Dünya: 6 Oturan + 3 Giren) ----------
+const OTURANLAR = [
+  { x: -740, y: 150, yon: 1,  rol: 'gazete' },
+  { x: -560, y: 165, yon: -1, rol: 'cay' },
+  { x: -290, y: 130, yon: 1,  rol: 'sohbet1' },
+  { x: -160, y: 135, yon: -1, rol: 'sohbet2' },
+  { x: 390,  y: 130, yon: 1,  rol: 'yalniz' },
+  { x: 710,  y: 155, yon: -1, rol: 'dalgili' }
+];
+
+function oturanCiz(m, t, c) {
+  const p = toScreen({ x: m.x, y: m.y }, c, 0.65);
+  const step = Math.floor(t * 12) / 12;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.s * 1.15 * m.yon, p.s * 1.15);
+
+  // Sandalye
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.fillRect(-22, -60, 8, 90);
+  ctx.fillRect(-22, 0, 44, 10);
+
+  // Gövde
+  ctx.fillStyle = PAL.ahsapOrta;
+  ctx.beginPath();
+  ctx.ellipse(0, -35, 30, 52, 0.08, 0, TAU);
+  ctx.fill();
+
+  // Baş
+  ctx.beginPath();
+  ctx.arc(12, -100, 22, 0, TAU);
+  ctx.fill();
+
+  // Fular
+  ctx.fillStyle = PAL.kirmiziKoyu;
+  ctx.beginPath();
+  ctx.ellipse(12, -80, 16, 8, 0.2, 0, TAU);
+  ctx.fill();
+
+  const sallan = Math.sin(step * 2.2 + m.x) * 4;
+  if (m.rol === 'gazete') {
+    ctx.fillStyle = PAL.kagitGri;
+    ctx.fillRect(18, -75 + sallan, 50, 62);
+  } else {
+    ctx.fillStyle = PAL.kirmizi;
+    ctx.fillRect(24, -45 + sallan, 20, 18);
+  }
+  ctx.restore();
+}
+
+function girenlerCiz(t, c) {
+  if (t < T.kapi) return;
+  const adimProg = clamp((t - T.kapi) / 3.8, 0, 1);
+  const step = Math.floor(t * 12) / 12;
+
+  const GIRISLER = [
+    { basX: -880, hedefX: -650, y: 165, sapka: true, boy: 1.18 },
+    { basX: -950, hedefX: -720, y: 185, sapka: false, boy: 1.22 },
+    { basX: -1020, hedefX: -790, y: 175, sapka: true, boy: 1.15 }
+  ];
+
+  GIRISLER.forEach((g, idx) => {
+    const curX = lerp(g.basX, g.hedefX, eo(adimProg));
+    const p = toScreen({ x: curX, y: g.y }, c, 0.75);
+    const yuruFaz = Math.sin(step * 10 + idx * 2.2);
+
+    ctx.save();
+    ctx.translate(p.x, p.y + Math.abs(yuruFaz) * 6);
+    ctx.scale(p.s * g.boy, p.s * g.boy);
+
+    // Kaban
+    ctx.fillStyle = idx === 1 ? PAL.kirmiziKoyu : PAL.ahsapOrta;
+    ctx.beginPath();
+    ctx.moveTo(-24, -110);
+    ctx.lineTo(28, -110);
+    ctx.lineTo(38, 28);
+    ctx.lineTo(-30, 28);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bacaklar
+    ctx.strokeStyle = PAL.ahsapKoyu;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(-10, 28); ctx.lineTo(-10 + yuruFaz * 18, 70);
+    ctx.moveTo(14, 28); ctx.lineTo(14 - yuruFaz * 18, 70);
+    ctx.stroke();
+
+    // Baş
+    ctx.fillStyle = PAL.kagitGri;
+    ctx.beginPath(); ctx.arc(6, -132, 22, 0, TAU); ctx.fill();
+
+    if (g.sapka) {
+      ctx.fillStyle = PAL.kirmizi;
+      ctx.beginPath();
+      ctx.ellipse(6, -146, 28, 9, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+// ---------- 10. Ana Karakterler (Büyük Boyut ve Detaylı Rig) ----------
+function anaKarakterlerCiz(t, c) {
+  const step = Math.floor(t * 12) / 12;
+  const pMasa = toScreen({ x: 90, y: 340 }, c, 1.0);
+
+  // MASA
+  ctx.save();
+  ctx.translate(pMasa.x, pMasa.y);
+  ctx.scale(pMasa.s, pMasa.s);
+
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 360, 65, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = PAL.ahsapOrta;
+  ctx.fillRect(-320, 0, 640, 24);
+  ctx.fillRect(-28, 24, 56, 190);
+
+  // Kırmızı testere dişi masa örtüsü
+  ctx.fillStyle = PAL.kirmizi;
+  for (let x = -300; x < 300; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 24);
+    ctx.lineTo(x + 16, 52);
+    ctx.lineTo(x + 32, 24);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // ERKEK: Esmer, Beyaz Gömlekli (Solda)
+  const pErkek = toScreen({ x: -110, y: 310 }, c, 1.0);
+  ctx.save();
+  ctx.translate(pErkek.x, pErkek.y);
+  ctx.scale(pErkek.s * 1.55, pErkek.s * 1.55); // 1.55x boy artışı (C11.5)
+
+  // Sandalye sırtlığı
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.fillRect(-62, -180, 14, 210);
+
+  // Beyaz Gömlek
+  ctx.fillStyle = PAL.beyazGomlek;
+  ctx.beginPath();
+  ctx.moveTo(-50, -135);
+  ctx.lineTo(45, -130);
+  ctx.lineTo(40, 20);
+  ctx.lineTo(-45, 20);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kırmızı kravat
+  ctx.fillStyle = PAL.kirmizi;
+  ctx.beginPath();
+  ctx.moveTo(-6, -125); ctx.lineTo(12, -125); ctx.lineTo(8, -45); ctx.lineTo(-2, -45);
+  ctx.closePath(); ctx.fill();
+
+  // Boyun ve Baş (Esmer ten: #905d3e)
+  ctx.fillStyle = PAL.esmerTen;
+  ctx.fillRect(-10, -158, 22, 30);
+  ctx.beginPath();
+  ctx.ellipse(2, -188, 32, 40, 0.05, 0, TAU);
+  ctx.fill();
+
+  // Esmer Saçlar (Kâğıt kesim bukleler)
+  ctx.fillStyle = PAL.esmerSac;
+  ctx.beginPath();
+  ctx.arc(0, -200, 36, Math.PI * 0.78, Math.PI * 2.15);
+  ctx.fill();
+  for (let a = -1.3; a < 0.9; a += 0.42) {
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 34, -200 + Math.sin(a) * 32);
+    ctx.lineTo(Math.cos(a) * 44, -215 + Math.sin(a) * 32);
+    ctx.lineTo(Math.cos(a + 0.28) * 34, -200 + Math.sin(a + 0.28) * 32);
+    ctx.fill();
+  }
+
+  // Yüz kâğıt oyukları
+  ctx.fillStyle = '#220f08';
+  ctx.beginPath(); ctx.ellipse(16, -188, 5, 3.5, 0, 0, TAU); ctx.fill(); // göz
+
+  const gulumseProg = ss(seg(t, 9.5, 12.0));
+  ctx.strokeStyle = '#220f08';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(18, -170 + gulumseProg * 2, 9, 0.15, Math.PI * 0.85);
+  ctx.stroke();
+
+  // Erkek Kolu ve Çay Fincanı
+  const tokusProg = ss(seg(t, 10.2, 11.5));
+  const erkekKolAci = lerp(-0.15, -0.62, tokusProg) + Math.sin(step * 1.6) * 0.04;
+  ctx.save();
+  ctx.translate(18, -100);
+  ctx.rotate(erkekKolAci);
+  ctx.fillStyle = PAL.beyazGomlek;
+  ctx.fillRect(0, -12, 100, 28);
+  // El
+  ctx.fillStyle = PAL.esmerTen;
+  ctx.beginPath(); ctx.arc(104, 2, 12, 0, TAU); ctx.fill();
+  // Kırmızı Çay Fincanı
+  ctx.fillStyle = PAL.kirmizi;
+  ctx.beginPath();
+  ctx.moveTo(100, -22); ctx.lineTo(138, -22); ctx.lineTo(132, 10); ctx.lineTo(104, 10);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PAL.altin;
+  ctx.fillRect(102, -22, 34, 5);
+  ctx.restore();
+
+  ctx.restore();
+
+  // KIZ: Sarışın, Siyah Elbiseli (Sağda)
+  const pKiz = toScreen({ x: 280, y: 310 }, c, 1.0);
+  ctx.save();
+  ctx.translate(pKiz.x, pKiz.y);
+  ctx.scale(pKiz.s * 1.55, pKiz.s * 1.55); // 1.55x boy artışı
+
+  // Sandalye sırtlığı
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.fillRect(52, -180, 14, 210);
+
+  // Siyah Elbise
+  ctx.fillStyle = PAL.siyahElbise;
+  ctx.beginPath();
+  ctx.moveTo(-40, -130);
+  ctx.lineTo(46, -125);
+  ctx.lineTo(54, 22);
+  ctx.lineTo(-48, 22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kırmızı yaka bordürü
+  ctx.fillStyle = PAL.kirmizi;
+  ctx.beginPath();
+  ctx.moveTo(-22, -130); ctx.lineTo(14, -127); ctx.lineTo(-2, -95);
+  ctx.closePath(); ctx.fill();
+
+  // Boyun ve Baş
+  ctx.fillStyle = PAL.kizTen;
+  ctx.fillRect(-14, -152, 20, 28);
+  ctx.beginPath();
+  ctx.ellipse(-6, -182, 29, 37, -0.05, 0, TAU);
+  ctx.fill();
+
+  // Sarışın Saçlar
+  ctx.fillStyle = PAL.sarisinSac;
+  ctx.beginPath();
+  ctx.arc(-8, -195, 38, 0, TAU);
+  ctx.fill();
+  // Bukleler
+  ctx.beginPath();
+  ctx.moveTo(-38, -180);
+  ctx.quadraticCurveTo(-55, -100, -38, -20);
+  ctx.lineTo(-24, -20);
+  ctx.quadraticCurveTo(-42, -100, -22, -170);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(14, -180);
+  ctx.quadraticCurveTo(40, -110, 28, -30);
+  ctx.lineTo(16, -30);
+  ctx.quadraticCurveTo(28, -110, 4, -170);
+  ctx.fill();
+
+  // Yüz Detayları
+  ctx.fillStyle = '#401e10';
+  ctx.beginPath(); ctx.ellipse(-18, -182, 4.5, 3.5, 0, 0, TAU); ctx.fill();
+
+  const konusFaz = Math.sin(step * 6) * 1.8;
+  ctx.strokeStyle = PAL.kirmizi;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(-20, -166 + (t < 9.5 ? konusFaz : 1.2), 7, 0.1, Math.PI * 0.85);
+  ctx.stroke();
+
+  // Kız Kolu ve Çay Fincanı
+  const kizKolAci = lerp(0.25, 0.82, tokusProg) + (t < 9.5 ? Math.sin(step * 3) * 0.08 : 0);
+  ctx.save();
+  ctx.translate(-18, -98);
+  ctx.rotate(-kizKolAci);
+  ctx.fillStyle = PAL.siyahElbise;
+  ctx.fillRect(-100, -11, 100, 25);
+  // El
+  ctx.fillStyle = PAL.kizTen;
+  ctx.beginPath(); ctx.arc(-104, 1, 11, 0, TAU); ctx.fill();
+  // Kırmızı Çay Fincanı
+  ctx.fillStyle = PAL.kirmiziSicak;
+  ctx.beginPath();
+  ctx.moveTo(-138, -22); ctx.lineTo(-100, -22); ctx.lineTo(-104, 10); ctx.lineTo(-132, 10);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PAL.altin;
+  ctx.fillRect(-136, -22, 34, 5);
+  ctx.restore();
+
+  ctx.restore();
+
+  // Çaydanlık ve Buhar (Ölçekli)
+  const pBuhar = toScreen({ x: 90, y: 300 }, c, 1.0);
+  ctx.save();
+  ctx.translate(pBuhar.x, pBuhar.y);
+  ctx.scale(pBuhar.s * 1.4, pBuhar.s * 1.4);
+
+  ctx.fillStyle = PAL.kirmiziKoyu;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 30, 24, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillRect(-10, -32, 20, 10);
+  ctx.beginPath(); ctx.arc(0, -35, 5, 0, TAU); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(22, -10); ctx.lineTo(42, -26); ctx.lineTo(39, -19); ctx.lineTo(26, 5);
+  ctx.fill();
+
+  // Buhar
+  const taneler = buharAl(t);
+  ctx.fillStyle = 'rgba(240, 184, 64, 0.55)';
+  for (const b of taneler) {
+    ctx.save();
+    ctx.globalAlpha = b.alfa * (0.45 + 0.55 * ss(seg(t, 1.5, 4)));
+    ctx.beginPath();
+    ctx.ellipse(b.x + 36, b.y - 25, 10, 20, 0.35, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------- 11. Arka Plan Mimarisi ----------
+function arkaPlanCiz(t, c) {
+  ctx.fillStyle = PAL.duvar;
+  ctx.fillRect(0, 0, W, H);
+
+  // Zemin çizgisi ve ahşap kafe tabanı
+  const pZemin = toScreen({ x: 0, y: 380 }, c, 0.9);
+  ctx.fillStyle = PAL.zemin;
+  ctx.fillRect(0, pZemin.y, W, H - pZemin.y);
+
+  // 3 Rozet Tablosu
+  [-520, 0, 520].forEach((rx, idx) => {
+    const pr = toScreen({ x: rx, y: -200 }, c, 0.45);
+    ctx.save();
+    ctx.translate(pr.x, pr.y);
+    ctx.scale(pr.s * 1.1, pr.s * 1.1);
+    ctx.fillStyle = PAL.ahsapKoyu;
+    ctx.fillRect(-100, -100, 200, 200);
+    ctx.fillStyle = PAL.zemin;
+    ctx.fillRect(-88, -88, 176, 176);
+    cizRozet(ctx, 76, idx === 1 ? PAL.kirmizi : PAL.kirmiziKoyu);
+    ctx.restore();
+  });
+
+  // Raflar ve Kaplar
+  const pRaf = toScreen({ x: 0, y: -20 }, c, 0.5);
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.fillRect(0, pRaf.y, W, 16 * pRaf.s);
+  for (let x = -850; x <= 850; x += 170) {
+    const pKap = toScreen({ x: x + 40, y: -42 }, c, 0.5);
+    ctx.fillStyle = (Math.abs(x) % 340 === 0) ? PAL.kirmizi : PAL.ahsapOrta;
+    ctx.beginPath();
+    ctx.arc(pKap.x, pKap.y, 16 * pKap.s, 0, TAU);
+    ctx.fill();
+  }
+
+  // Sol kapı
+  const pKapi = toScreen({ x: -840, y: 90 }, c, 0.6);
+  ctx.save();
+  ctx.translate(pKapi.x, pKapi.y);
+  ctx.scale(pKapi.s * 1.2, pKapi.s * 1.2);
+  ctx.fillStyle = PAL.ahsapKoyu;
+  ctx.fillRect(-110, -290, 220, 360);
+  const acilma = ss(seg(t, T.kapi - 0.2, T.kapi + 1.2));
+  ctx.fillStyle = PAL.kirmiziKoyu;
+  ctx.fillRect(-100 + acilma * 55, -280, 200 - acilma * 55, 345);
+  ctx.fillStyle = PAL.altin;
+  ctx.beginPath(); ctx.arc(-80, -285, 9, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- 12. Kare Render ----------
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.fillStyle = PAL.zemin;
+  ctx.fillRect(0, 0, W, H);
+
+  const c = cam(t);
+
+  arkaPlanCiz(t, c);
+  FENERLER.forEach(f => fenerCiz(f, c));
+  OTURANLAR.forEach(m => oturanCiz(m, t, c));
+  girenlerCiz(t, c);
+  anaKarakterlerCiz(t, c);
+
+  // Kâğıt dokusu
+  ctx.save();
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = ctx.createPattern(lifDokusu, 'repeat');
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  // Sıcak vinyet
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.96);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(12,12,16,0.65)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
+};
+
+// ---------- 13. Ses (Doğal Türler, C15.11) ----------
+const EV = [
+  { t: 0.0,  type: 'amb:kalabalik', d: 16.0, fade: 1.5, gain: 0.45 },
+  { t: 0.0,  type: 'amb:oda', d: 16.0, gain: 0.25 },
+  { t: T.bardakTik, type: 'cam', pitch: 1.25, gain: 0.35, pan: -0.2 },
+  { t: T.kapi, type: 'creak', gain: 0.45, pan: -0.7 },
+  { t: T.kapi + 0.1, type: 'click', pitch: 1.8, gain: 0.4, pan: -0.7 },
+  { t: T.tokus, type: 'cam', pitch: 1.1, gain: 0.5, pan: 0.1 },
+  { t: T.sonTini, type: 'cam', pitch: 1.6, gain: 0.35, pan: 0.0 } // ding yerine doğal bardak tınlaması
+];
+
+T.ayaklar.forEach((ta, idx) => {
+  EV.push({
+    t: ta,
+    type: 'ayak',
+    pitch: 0.9 + (idx % 3) * 0.12,
+    gain: 0.34,
+    pan: -0.65 + idx * 0.08
+  });
+});
+
+window.EV = EV;
+
+// ---------- 14. Müzik ----------
+const BPM = 84, B = 60 / BPM;
+const MUSIC = [];
+const EZGI = [
+  { n: 'D4', d: 1 }, { n: 'F4', d: 1 }, { n: 'G4', d: 2 },
+  { n: 'A4', d: 1 }, { n: 'C5', d: 1 }, { n: 'D5', d: 2 },
+  { n: 'C5', d: 1 }, { n: 'A4', d: 1 }, { n: 'G4', d: 1 }, { n: 'F4', d: 1 }, { n: 'D4', d: 3 }
+];
+
+let currT = 0.6;
+EZGI.forEach((m, idx) => {
+  MUSIC.push({
+    t: currT,
+    inst: 'synth:pluck',
+    pitch: m.n,
+    dur: m.d * B * 0.9,
+    vel: 0.55 + (idx % 2 === 0 ? 0.1 : 0),
+    pan: 0.15
+  });
+  if (idx % 2 === 0) {
+    MUSIC.push({
+      t: currT,
+      inst: 'synth:tick',
+      pitch: null,
+      dur: 0.15,
+      vel: 0.4,
+      pan: -0.1
+    });
+  }
+  currT += m.d * B;
+});
+
+['D4', 'A4', 'D5'].forEach(p => {
+  MUSIC.push({
+    t: T.tokus,
+    inst: 'synth:bell',
+    pitch: p,
+    dur: 2.2,
+    vel: 0.48,
+    pan: 0.0
+  });
+});
+
+window.MUSIC = MUSIC;
+window.MIX = { muzik: 0.9, efekt: 1.0, ambiyans: 0.75, oda: 0.25 };
+
+// ---------- 15. Hazır ----------
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
