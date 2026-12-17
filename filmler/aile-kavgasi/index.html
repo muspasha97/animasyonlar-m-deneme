@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Pazar Akşamı</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #06040b; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// STIL: cel-anime-80s
+// Malzeme: Düz 2 tonlu sert selüloit boyama, 3/4 açılı anime baş ve el anatomisi, CRT fosfor ve tarama dokusu
+// Renk: Salon zeytin/hardal #363223, abajur #ffc642, kızda mercan kazak #dc4640, babada kahve triko #4a2818, ten #fed2b0
+// Çekim: Orta-geniş salon -> Kız 3/4 yakın plan (bıkkın nefes, havalanan perçem) -> Baba 3/4 alçak açı (perspektif parmak, speed lines)
+// Kurallar: Simetrik düz önden çizim YASAK; badem gözler, keskin saç tutamları, gölge kavisleri
+
+import { clamp, lerp, seg, ss, eio, eo, ei, mulberry, hash, vnoise, TAU } from '/core/lib.js';
+
+window.FILM = {
+  id: 'aile-kavgasi',
+  revizyon: 'r03',
+  konsept: 'cel-anime-80s',
+  fps: 24,
+  w: 1920,
+  h: 1080,
+  dil: 'tr',
+  gren: 1
+};
+window.DUR = 14.0;
+
+const SC = {
+  S01: [0.0, 4.5],
+  S02: [4.5, 9.0],
+  S03: [9.0, 14.0]
+};
+window.SCENES = Object.entries(SC).map(([id, [t0, t1]]) => ({ id, t0, t1 }));
+
+const T = {
+  vurus: 0.8,
+  nefesBasla: 6.2,
+  nefesBit: 7.7,
+  babaGiris: 9.0,
+  parmakVurgu: 10.2
+};
+
+window.CHECKS = [
+  { id: 'S01-K08-1', t: 2.50, olcut: 'Geniş çekimde Türk salonu: dantelli sehpa, çay bardağı, ayakta bağıran baba silueti, oturan kız' },
+  { id: 'S02-K08-1', t: 6.80, olcut: 'Kızın yüzü yakın planda; nefes verirken perçemi kalkmış, gözleri bıkkınlıkla tavana çevrilmiş' },
+  { id: 'S03-K08-1', t: 10.50, olcut: 'Babanın çatık kaşlı öfkeli yüzü, ileri uzanmış işaret parmağı ve arkasında 80\'ler speed lines' }
+];
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = innerWidth, H = innerHeight;
+cv.width = W; cv.height = H;
+const U = Math.min(W, H) / 1080;
+
+const PAL = {
+  duvarUst: '#242018',
+  duvarAlt: '#383224',
+  duvarBordur: '#1a1610',
+  haliKoyu: '#3d161b',
+  haliBordur: '#5e242a',
+  abajurSari: '#ffd15c',
+  abajurGlow: 'rgba(255, 209, 92, 0.28)',
+  sehpaAhsap: '#331c10',
+  sehpaGolge: '#1c0d06',
+  dantel: '#ede5d4',
+  cay: '#b5380c',
+  ten: '#fed2b0',
+  tenGolge: '#d69376',
+  kizSac: '#281c33',
+  kizSacGolge: '#160e1d',
+  kizKazak: '#dc4640',
+  kizKazakGolge: '#982528',
+  babaTen: '#f0bc98',
+  babaTenGolge: '#b47756',
+  babaSac: '#908a96',
+  babaSacGolge: '#5d5763',
+  babaYelek: '#4a2818',
+  babaYelekGolge: '#29140a',
+  babaGomlek: '#caced3',
+  babaGomlekGolge: '#848d94',
+  kontur: '#221428',
+  hizCizgi: '#ffd464'
+};
+
+const ISIK = { x: 960, y: 100 };
+
+// Hazırlık: El boyaması salon plakası
+const bgPlaka = document.createElement('canvas');
+bgPlaka.width = 1920; bgPlaka.height = 1080;
+const bgG = bgPlaka.getContext('2d');
+
+function renderSalonBackground() {
+  const g = bgG.createLinearGradient(0, 0, 0, 700);
+  g.addColorStop(0, PAL.duvarUst);
+  g.addColorStop(1, PAL.duvarAlt);
+  bgG.fillStyle = g;
+  bgG.fillRect(0, 0, 1920, 700);
+
+  // Klasik Türk evi duvar şeritleri
+  bgG.fillStyle = 'rgba(255,255,255,0.025)';
+  for (let x = 0; x < 1920; x += 55) {
+    bgG.fillRect(x, 0, 26, 700);
+  }
+
+  // Ahşap lambri şeridi
+  bgG.fillStyle = PAL.duvarBordur;
+  bgG.fillRect(0, 680, 1920, 30);
+
+  // Bordo desenli Türk halısı
+  const hg = bgG.createLinearGradient(0, 710, 0, 1080);
+  hg.addColorStop(0, PAL.haliKoyu);
+  hg.addColorStop(1, '#230b0f');
+  bgG.fillStyle = hg;
+  bgG.fillRect(0, 710, 1920, 370);
+
+  bgG.strokeStyle = PAL.haliBordur;
+  bgG.lineWidth = 16;
+  bgG.strokeRect(100, 750, 1720, 300);
+
+  // Duvarda Çerçeveli Manzara Tablosu (G7 kuralı)
+  bgG.fillStyle = '#422616';
+  bgG.fillRect(280, 180, 260, 170);
+  bgG.strokeStyle = '#1a0d06'; bgG.lineWidth = 6;
+  bgG.strokeRect(280, 180, 260, 170);
+  const rg = bgG.createLinearGradient(290, 190, 290, 340);
+  rg.addColorStop(0, '#de8c4a'); rg.addColorStop(1, '#263b52');
+  bgG.fillStyle = rg; bgG.fillRect(290, 190, 240, 150);
+  // Göl & Çam silueti
+  bgG.fillStyle = '#111c26';
+  bgG.beginPath();
+  bgG.moveTo(290, 320); bgG.lineTo(370, 260); bgG.lineTo(430, 295); bgG.lineTo(530, 230); bgG.lineTo(530, 340); bgG.lineTo(290, 340);
+  bgG.closePath(); bgG.fill();
+
+  // Duvarda Ahşap Guguklu Saat
+  bgG.fillStyle = '#301a0e';
+  bgG.beginPath();
+  bgG.moveTo(880, 170); bgG.lineTo(960, 120); bgG.lineTo(1040, 170); bgG.lineTo(1020, 320); bgG.lineTo(900, 320);
+  bgG.closePath(); bgG.fill();
+  bgG.strokeStyle = PAL.kontur; bgG.lineWidth = 4; bgG.stroke();
+  bgG.fillStyle = '#f5eedc';
+  bgG.beginPath(); bgG.arc(960, 230, 36, 0, TAU); bgG.fill();
+  bgG.strokeStyle = '#22141a'; bgG.lineWidth = 3; bgG.stroke();
+  // Saat kolları
+  bgG.beginPath(); bgG.moveTo(960, 230); bgG.lineTo(960, 206); bgG.moveTo(960, 230); bgG.lineTo(978, 236); bgG.stroke();
+}
+renderSalonBackground();
+
+// CRT Scanline
+const crtTuval = document.createElement('canvas');
+crtTuval.width = 32; crtTuval.height = 32;
+const crtG = crtTuval.getContext('2d');
+crtG.fillStyle = 'rgba(0,0,0,0.22)';
+for (let y = 0; y < 32; y += 4) crtG.fillRect(0, y, 32, 2);
+
+function cam(t) {
+  let x = 0, y = 0, z = 1.0;
+  if (t < SC.S01[1]) {
+    x = (vnoise(t * 1.5) - 0.5) * 5;
+    y = (vnoise(t * 1.2 + 9) - 0.5) * 4;
+    z = 1.0;
+  } else if (t < SC.S02[1]) {
+    const k = eio(seg(t, SC.S02[0], SC.S02[1]));
+    x = lerp(40, 15, k);
+    y = lerp(-10, -30, k);
+    z = lerp(1.5, 1.68, k);
+  } else {
+    const sarsinti = Math.exp(-(t - 9.0) * 4) * Math.sin((t - 9.0) * 36) * 18;
+    x = -25 + sarsinti;
+    y = 15;
+    z = 1.48;
+  }
+  return { x, y, z };
+}
+
+function toScreen(p, c, depth = 1) {
+  const k = U * (1 + (c.z - 1) * (0.6 + 0.4 * depth));
+  const par = 0.3 + 0.7 * depth;
+  return {
+    x: W / 2 + (p.x - c.x * par) * k,
+    y: H / 2 + (p.y - c.y * par) * k,
+    s: k
+  };
+}
+
+// S01: Orta-Geniş Türk Salonu
+function drawS01(t, c) {
+  const pBg = toScreen({ x: -960, y: -540 }, c, 0.2);
+  ctx.drawImage(bgPlaka, 0, 0, 1920, 1080, pBg.x, pBg.y, 1920 * pBg.s, 1080 * pBg.s);
+
+  // Tavan ışığı huzmesi
+  const pIsik = toScreen({ x: ISIK.x - 960, y: ISIK.y - 540 }, c, 0.4);
+  const glow = ctx.createRadialGradient(pIsik.x, pIsik.y, 25 * pIsik.s, pIsik.x, pIsik.y, 650 * pIsik.s);
+  glow.addColorStop(0, PAL.abajurGlow);
+  glow.addColorStop(0.6, 'rgba(255, 209, 92, 0.08)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  const stepT = Math.floor(t * 12) / 12;
+
+  // 1. Yaşlı Baba: Sol-Orta planda ayakta, 3/4 açıyla sağa eğilmiş, öfkeyle parmak sallıyor
+  const babaYaylanma = Math.sin(stepT * 16) * 6;
+  const pBaba = toScreen({ x: -280, y: -50 + babaYaylanma }, c, 0.7);
+  const bs = pBaba.s * 1.35;
+
+  ctx.save();
+  ctx.translate(pBaba.x, pBaba.y);
+
+  // Pantolon (Koyu antrasit)
+  ctx.fillStyle = '#222329';
+  ctx.beginPath();
+  ctx.moveTo(-45 * bs, 200 * bs); ctx.lineTo(-10 * bs, 200 * bs); ctx.lineTo(-20 * bs, 340 * bs); ctx.lineTo(-55 * bs, 340 * bs);
+  ctx.moveTo(0, 200 * bs); ctx.lineTo(38 * bs, 200 * bs); ctx.lineTo(50 * bs, 340 * bs); ctx.lineTo(15 * bs, 340 * bs);
+  ctx.fill();
+
+  // Gövde ve Yelek (3/4 duruş: sağa doğru dönük)
+  ctx.fillStyle = PAL.babaGomlek;
+  ctx.beginPath();
+  ctx.moveTo(-60 * bs, 30 * bs);
+  ctx.quadraticCurveTo(0, 15 * bs, 55 * bs, 35 * bs);
+  ctx.lineTo(65 * bs, 200 * bs);
+  ctx.lineTo(-65 * bs, 200 * bs);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kahverengi Yelek (Dikişli ve dökümlü)
+  ctx.fillStyle = PAL.babaYelek;
+  ctx.beginPath();
+  ctx.moveTo(-60 * bs, 30 * bs); ctx.lineTo(-10 * bs, 50 * bs); ctx.lineTo(-25 * bs, 200 * bs); ctx.lineTo(-65 * bs, 200 * bs);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(55 * bs, 35 * bs); ctx.lineTo(10 * bs, 50 * bs); ctx.lineTo(25 * bs, 200 * bs); ctx.lineTo(65 * bs, 200 * bs);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 3 * U; ctx.stroke();
+
+  // Kollar: Sol el arkada/belde, sağ kol hiddetle öne uzanmış
+  ctx.fillStyle = PAL.babaGomlek;
+  // Sol kol
+  ctx.beginPath();
+  ctx.moveTo(-55 * bs, 40 * bs); ctx.lineTo(-85 * bs, 110 * bs); ctx.lineTo(-50 * bs, 130 * bs);
+  ctx.stroke();
+
+  // Sağ kol (Perspektifle kıza doğru uzanmış)
+  const kolTitreme = Math.sin(stepT * 20) * 12;
+  ctx.beginPath();
+  ctx.moveTo(50 * bs, 45 * bs);
+  ctx.lineTo(120 * bs, 5 * bs + kolTitreme);
+  ctx.lineTo(170 * bs, -15 * bs + kolTitreme);
+  ctx.lineWidth = 6 * U; ctx.stroke();
+  // El ve işaret parmağı
+  ctx.fillStyle = PAL.babaTen;
+  ctx.beginPath(); ctx.ellipse(170 * bs, -15 * bs + kolTitreme, 14 * bs, 10 * bs, 0.2, 0, TAU); ctx.fill();
+  ctx.fillRect(175 * bs, -20 * bs + kolTitreme, 25 * bs, 9 * bs); // Parmak
+
+  // Baş & Yüz (3/4 sağa dönük, öfkeli)
+  ctx.fillStyle = PAL.babaTen;
+  ctx.beginPath();
+  ctx.moveTo(-25 * bs, -40 * bs);
+  ctx.quadraticCurveTo(20 * bs, -40 * bs, 40 * bs, -10 * bs);
+  ctx.quadraticCurveTo(35 * bs, 25 * bs, 15 * bs, 35 * bs);
+  ctx.quadraticCurveTo(-15 * bs, 35 * bs, -35 * bs, 0);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Kır saçlar
+  ctx.fillStyle = PAL.babaSac;
+  ctx.beginPath();
+  ctx.arc(0, -25 * bs, 42 * bs, Math.PI * 0.85, TAU * 1.05);
+  ctx.fill();
+
+  // Pos Bıyık
+  ctx.fillStyle = PAL.babaSacGolge;
+  ctx.beginPath();
+  ctx.ellipse(18 * bs, 5 * bs, 24 * bs, 10 * bs, 0.2, 0, TAU);
+  ctx.fill();
+
+  // Açık bağıran ağız
+  ctx.fillStyle = '#551118';
+  const agizH = (Math.sin(stepT * 18) > 0) ? 14 : 6;
+  ctx.beginPath(); ctx.ellipse(20 * bs, 18 * bs, 11 * bs, agizH * bs, 0.1, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  // 2. Koltuktaki Genç Kız: Sağ planda, 3/4 açıyla arkasını dönmüş, küskün oturuyor
+  const pKiz = toScreen({ x: 280, y: 150 }, c, 0.85);
+  const ks = pKiz.s * 1.4;
+
+  ctx.save();
+  ctx.translate(pKiz.x, pKiz.y);
+
+  // Klasik kadife koltuk (3/4 açılı arkalık)
+  ctx.fillStyle = '#3b2440';
+  ctx.beginPath();
+  ctx.moveTo(-130 * ks, -150 * ks);
+  ctx.quadraticCurveTo(0, -170 * ks, 130 * ks, -140 * ks);
+  ctx.lineTo(145 * ks, 130 * ks);
+  ctx.lineTo(-145 * ks, 130 * ks);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4 * U; ctx.stroke();
+
+  // Koltuk kolçağı
+  ctx.fillStyle = '#4c2f52';
+  ctx.beginPath();
+  ctx.roundRect(-160 * ks, 0, 45 * ks, 130 * ks, 18 * ks);
+  ctx.fill(); ctx.stroke();
+
+  // Kızın Gövdesi (Mercan kazak, kollar kavuşturulmuş)
+  ctx.fillStyle = PAL.kizKazak;
+  ctx.beginPath();
+  ctx.moveTo(-50 * ks, -15 * ks);
+  ctx.quadraticCurveTo(-90 * ks, 60 * ks, -65 * ks, 140 * ks);
+  ctx.lineTo(65 * ks, 140 * ks);
+  ctx.quadraticCurveTo(80 * ks, 50 * ks, 45 * ks, -15 * ks);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Kollar göğüste kavuşuk (Katmanlı gölge)
+  ctx.fillStyle = PAL.kizKazakGolge;
+  ctx.beginPath();
+  ctx.roundRect(-70 * ks, 40 * ks, 135 * ks, 42 * ks, 14 * ks);
+  ctx.fill(); ctx.stroke();
+
+  // Baş ve 3/4 açıyla sola-arkaya bakış
+  ctx.fillStyle = PAL.ten;
+  ctx.beginPath();
+  ctx.ellipse(-15 * ks, -65 * ks, 38 * ks, 46 * ks, -0.2, 0, TAU);
+  ctx.fill(); ctx.stroke();
+
+  // 80s Hacimli Küt Saçlar ve Melek Halkası
+  ctx.fillStyle = PAL.kizSac;
+  ctx.beginPath();
+  ctx.arc(-18 * ks, -75 * ks, 54 * ks, 0, TAU);
+  ctx.fill();
+  // Küt saç yan kilitleri
+  ctx.fillRect(-72 * ks, -65 * ks, 32 * ks, 88 * ks);
+  ctx.fillRect(8 * ks, -65 * ks, 32 * ks, 88 * ks);
+
+  // Angel Ring (Zigzag ışıltı)
+  ctx.strokeStyle = 'rgba(220, 195, 255, 0.55)';
+  ctx.lineWidth = 5 * U;
+  ctx.beginPath();
+  ctx.arc(-18 * ks, -92 * ks, 38 * ks, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Ön Plan: Dantelli Ahşap Sehpa + İnce Belli Çay Bardağı (Büyük, detaylı, ön planda!)
+  const pSehpa = toScreen({ x: -40, y: 380 }, c, 0.95);
+  const ssP = pSehpa.s * 1.15;
+
+  // Ahşap tabla gövdesi
+  ctx.fillStyle = PAL.sehpaAhsap;
+  ctx.beginPath();
+  ctx.ellipse(pSehpa.x, pSehpa.y, 400 * ssP, 95 * ssP, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 5 * U; ctx.stroke();
+
+  // Sehpa kalınlığı ve koyu alt gölge
+  ctx.fillStyle = PAL.sehpaGolge;
+  ctx.beginPath();
+  ctx.ellipse(pSehpa.x, pSehpa.y + 24 * ssP, 390 * ssP, 75 * ssP, 0, 0, TAU);
+  ctx.fill();
+
+  // Beyaz Dantel Örtü (Oval kumaş dokusu)
+  ctx.fillStyle = PAL.dantel;
+  ctx.beginPath();
+  ctx.ellipse(pSehpa.x, pSehpa.y - 6 * ssP, 320 * ssP, 68 * ssP, 0, 0, TAU);
+  ctx.fill();
+  // Dantelin oymalı kenar desenleri
+  ctx.strokeStyle = '#ded4c0'; ctx.lineWidth = 2.5 * U;
+  for (let a = 0; a < TAU; a += 0.12) {
+    const ox = pSehpa.x + Math.cos(a) * 318 * ssP;
+    const oy = (pSehpa.y - 6 * ssP) + Math.sin(a) * 66 * ssP;
+    ctx.beginPath(); ctx.arc(ox, oy, 7 * ssP, 0, TAU); ctx.stroke();
+  }
+
+  // İnce Belli Türk Çay Bardağı (Ön planda büyük, masaya vurulunca titriyor)
+  const bardakTitreme = (t > T.vurus && t < T.vurus + 0.5) ? Math.sin((t - T.vurus) * 38) * Math.exp(-(t - T.vurus) * 6) * 8 : 0;
+  const bx = pSehpa.x + 110 * ssP + bardakTitreme;
+  const by = pSehpa.y - 25 * ssP;
+
+  // Çay Tabağı (Kırmızı-beyaz desenli Türk çay tabağı)
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.ellipse(bx, by + 42 * ssP, 65 * ssP, 18 * ssP, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#c8282e'; ctx.lineWidth = 4 * U; ctx.stroke();
+
+  // Çay Sıvısı (Tavşan kanı amber)
+  ctx.fillStyle = PAL.cay;
+  ctx.beginPath();
+  ctx.moveTo(bx - 22 * ssP, by + 12 * ssP);
+  ctx.quadraticCurveTo(bx - 14 * ssP, by + 22 * ssP, bx - 18 * ssP, by + 36 * ssP);
+  ctx.lineTo(bx + 18 * ssP, by + 36 * ssP);
+  ctx.quadraticCurveTo(bx + 14 * ssP, by + 22 * ssP, bx + 22 * ssP, by + 12 * ssP);
+  ctx.closePath();
+  ctx.fill();
+
+  // İnce belli cam silueti
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 3 * U;
+  ctx.beginPath();
+  ctx.moveTo(bx - 25 * ssP, by - 30 * ssP);
+  ctx.bezierCurveTo(bx - 14 * ssP, by + 4 * ssP, bx - 32 * ssP, by + 34 * ssP, bx - 14 * ssP, by + 40 * ssP);
+  ctx.lineTo(bx + 14 * ssP, by + 40 * ssP);
+  ctx.bezierCurveTo(bx + 32 * ssP, by + 34 * ssP, bx + 14 * ssP, by + 4 * ssP, bx + 25 * ssP, by - 30 * ssP);
+  ctx.stroke();
+
+  // Tüten Çay Buharı
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; ctx.lineWidth = 3.5 * U;
+  ctx.beginPath();
+  const buharY = (t * 45) % 80;
+  ctx.moveTo(bx, by - 32 * ssP);
+  ctx.bezierCurveTo(bx - 12 * ssP, by - 55 * ssP - buharY, bx + 15 * ssP, by - 80 * ssP - buharY, bx, by - 110 * ssP - buharY);
+  ctx.stroke();
+}
+
+// S02: Genç Kız 3/4 Yakın Plan (Badem gözler, bıkkın nefes & uçuşan perçem)
+function drawS02(t, c) {
+  // Arka plan: Loş mor-zeytin salon atmosferi
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#1c1528');
+  g.addColorStop(0.7, '#2e261a');
+  g.addColorStop(1, '#16111f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // Sıcak tavan ışığı arkadan kontur parlaklığı
+  const pGlow = toScreen({ x: 300, y: -100 }, c, 0.3);
+  const glow = ctx.createRadialGradient(pGlow.x, pGlow.y, 20 * U, pGlow.x, pGlow.y, 550 * U);
+  glow.addColorStop(0, 'rgba(255, 215, 120, 0.38)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+  const isNefes = (t >= T.nefesBasla && t < T.nefesBit);
+  const nefesProg = clamp((t - T.nefesBasla) / (T.nefesBit - T.nefesBasla), 0, 1);
+
+  // 3/4 kafa konumu: Yüz hafifçe sola dönük (G2 kuralı)
+  const pKaf = toScreen({ x: 30, y: 40 }, c, 1.0);
+  const s = pKaf.s * 2.0;
+
+  ctx.save();
+  ctx.translate(pKaf.x, pKaf.y);
+
+  // Omuzlar (Mercan kazak, 3/4 açılı duruş)
+  ctx.fillStyle = PAL.kizKazak;
+  ctx.beginPath();
+  ctx.moveTo(-180 * s, 260 * s);
+  ctx.quadraticCurveTo(-90 * s, 110 * s, -30 * s, 120 * s);
+  ctx.quadraticCurveTo(20 * s, 125 * s, 60 * s, 115 * s);
+  ctx.quadraticCurveTo(120 * s, 110 * s, 200 * s, 260 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4.5 * U; ctx.stroke();
+
+  // Boyun ve Çene Anatomisi (3/4 OVA egg-shape çene)
+  ctx.fillStyle = PAL.tenGolge;
+  ctx.fillRect(-25 * s, 50 * s, 55 * s, 75 * s);
+
+  ctx.fillStyle = PAL.ten;
+  ctx.beginPath();
+  // 3/4 dönük çene kemiği
+  ctx.moveTo(-75 * s, -35 * s);
+  ctx.quadraticCurveTo(-82 * s, 40 * s, -18 * s, 94 * s);
+  ctx.lineTo(5 * s, 96 * s);
+  ctx.quadraticCurveTo(70 * s, 50 * s, 72 * s, -35 * s);
+  ctx.quadraticCurveTo(70 * s, -125 * s, -5 * s, -125 * s);
+  ctx.quadraticCurveTo(-75 * s, -125 * s, -75 * s, -35 * s);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // 80s Sert Selüloit Yanak Gölgesi
+  ctx.fillStyle = PAL.tenGolge;
+  ctx.beginPath();
+  ctx.moveTo(5 * s, 96 * s);
+  ctx.quadraticCurveTo(45 * s, 60 * s, 68 * s, -10 * s);
+  ctx.quadraticCurveTo(55 * s, 70 * s, -10 * s, 94 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kulak & 80'ler Altın Halka Küpe (Sağ tarafta belirgin)
+  ctx.fillStyle = PAL.ten;
+  ctx.beginPath(); ctx.ellipse(72 * s, -5 * s, 11 * s, 19 * s, 0.12, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#f5c53d'; ctx.lineWidth = 4 * U;
+  ctx.beginPath(); ctx.arc(74 * s, 15 * s, 12 * s, 0, TAU); ctx.stroke();
+
+  // Gözler (3/4 badem anime gözü; nefes verirken yukarı sola devrilir)
+  const devrilmeY = isNefes ? -Math.sin(nefesProg * Math.PI) * 16 * s : 0;
+  const devrilmeX = isNefes ? -Math.sin(nefesProg * Math.PI) * 8 * s : 0;
+
+  function ciz34Goz(gx, gy, yakinlik) {
+    ctx.save();
+    ctx.translate(gx, gy);
+    const scaleX = yakinlik; // 3/4 açıda uzak göz basıktır
+
+    // Göz Akı
+    ctx.fillStyle = '#f6f4f0';
+    ctx.beginPath();
+    ctx.moveTo(-28 * s * scaleX, -2 * s);
+    ctx.quadraticCurveTo(0, -20 * s, 28 * s * scaleX, -8 * s);
+    ctx.quadraticCurveTo(0, 15 * s, -28 * s * scaleX, -2 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // İris
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#3c2847';
+    ctx.beginPath();
+    ctx.ellipse(devrilmeX * scaleX, -2 * s + devrilmeY, 12 * s * scaleX, 16 * s, 0, 0, TAU);
+    ctx.fill();
+    // İris alt parıltı
+    ctx.fillStyle = '#7a528e';
+    ctx.beginPath();
+    ctx.ellipse(devrilmeX * scaleX, 4 * s + devrilmeY, 8 * s * scaleX, 6 * s, 0, 0, TAU);
+    ctx.fill();
+    // Göz bebeği
+    ctx.fillStyle = '#120b18';
+    ctx.beginPath();
+    ctx.arc(devrilmeX * scaleX, -2 * s + devrilmeY, 5 * s, 0, TAU);
+    ctx.fill();
+    // Çift highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc((devrilmeX - 3) * scaleX, -5 * s + devrilmeY, 3.2 * s, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc((devrilmeX + 3) * scaleX, 2 * s + devrilmeY, 1.8 * s, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // Kalın üst kirpik çizgisi (Dışa doğru sivrilir)
+    ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 5 * U;
+    ctx.beginPath();
+    ctx.moveTo(-30 * s * scaleX, -2 * s);
+    ctx.quadraticCurveTo(0, -22 * s, 30 * s * scaleX, -10 * s);
+    ctx.lineTo(40 * s * scaleX, -18 * s);
+    ctx.stroke();
+
+    // Alt kirpik çizgisi
+    ctx.lineWidth = 2.4 * U;
+    ctx.beginPath();
+    ctx.moveTo(-16 * s * scaleX, 10 * s);
+    ctx.quadraticCurveTo(0, 16 * s, 16 * s * scaleX, 8 * s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sol (uzak) ve Sağ (yakın) 3/4 gözler
+  ciz34Goz(-40 * s, -14 * s, 0.78);
+  ciz34Goz(32 * s, -14 * s, 1.05);
+
+  // Çatık & Bıkkın İnce Kaşlar
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4 * U;
+  ctx.beginPath();
+  ctx.moveTo(-62 * s, -40 * s); ctx.lineTo(-18 * s, -30 * s);
+  ctx.moveTo(14 * s, -30 * s); ctx.lineTo(58 * s, -42 * s);
+  ctx.stroke();
+
+  // Burun (3/4 açılı gölge düzlemi + çizgi)
+  ctx.fillStyle = PAL.tenGolge;
+  ctx.beginPath();
+  ctx.moveTo(-4 * s, -18 * s);
+  ctx.lineTo(4 * s, 14 * s);
+  ctx.lineTo(-4 * s, 16 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 2.2 * U;
+  ctx.beginPath(); ctx.moveTo(-4 * s, 14 * s); ctx.lineTo(4 * s, 14 * s); ctx.stroke();
+
+  // Ağız & Nefes Eylemi
+  if (isNefes) {
+    // Şişen yanak tonu
+    ctx.fillStyle = 'rgba(225, 95, 95, 0.32)';
+    ctx.beginPath(); ctx.arc(-35 * s, 26 * s, 16 * s, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(35 * s, 26 * s, 18 * s, 0, TAU); ctx.fill();
+
+    // Büzülmüş üfleyen dudaklar
+    ctx.fillStyle = '#b6464c';
+    ctx.beginPath();
+    ctx.ellipse(-6 * s, 48 * s, 11 * s, 10 * s, -0.1, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 3.2 * U; ctx.stroke();
+    ctx.fillStyle = '#450d12';
+    ctx.beginPath(); ctx.arc(-6 * s, 48 * s, 4.5 * s, 0, TAU); ctx.fill();
+
+    // Üflenen rüzgâr çizgileri (Sola-yukarı doğru)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 2.6 * U;
+    const havaL = nefesProg * 95 * s;
+    ctx.beginPath();
+    ctx.moveTo(-12 * s, 48 * s); ctx.lineTo(-30 * s - havaL, 40 * s - havaL * 0.3);
+    ctx.moveTo(-4 * s, 52 * s); ctx.lineTo(-15 * s - havaL, 56 * s);
+    ctx.stroke();
+  } else {
+    // Bıkkın düz somurtma
+    ctx.strokeStyle = '#8d3036'; ctx.lineWidth = 3.5 * U;
+    ctx.beginPath();
+    ctx.moveTo(-18 * s, 50 * s);
+    ctx.quadraticCurveTo(0, 44 * s, 16 * s, 50 * s);
+    ctx.stroke();
+  }
+
+  // Saçlar: 80s Hacimli küt saç + Üflemeyle havalanan perçem tutamları (Sharp uneven tips)
+  const percemKalkis = isNefes ? Math.sin(nefesProg * Math.PI) * 38 * s : 0;
+
+  ctx.fillStyle = PAL.kizSac;
+  ctx.beginPath();
+  // Sol yan hacimli küt saç
+  ctx.moveTo(-75 * s, -40 * s);
+  ctx.quadraticCurveTo(-115 * s, 45 * s, -88 * s, 155 * s);
+  ctx.lineTo(-52 * s, 140 * s);
+  ctx.quadraticCurveTo(-65 * s, 30 * s, -65 * s, -40 * s);
+  // Sağ yan küt saç
+  ctx.moveTo(72 * s, -40 * s);
+  ctx.quadraticCurveTo(105 * s, 45 * s, 82 * s, 155 * s);
+  ctx.lineTo(48 * s, 140 * s);
+  ctx.quadraticCurveTo(62 * s, 30 * s, 62 * s, -40 * s);
+  // Tepe kask kütlesi
+  ctx.arc(-5 * s, -78 * s, 96 * s, Math.PI * 0.82, Math.PI * 0.16);
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4.5 * U; ctx.stroke();
+
+  // Alındaki Katmanlı Perçemler (Keskin uçlu anime tutamları)
+  ctx.fillStyle = PAL.kizSac;
+  ctx.beginPath();
+  ctx.moveTo(-60 * s, -70 * s);
+  // Havalanan sol tutam
+  ctx.quadraticCurveTo(-35 * s, -55 * s - percemKalkis * 1.2, -18 * s, -18 * s - percemKalkis * 1.2);
+  ctx.lineTo(-8 * s, -35 * s - percemKalkis * 0.8);
+  // Orta tutam
+  ctx.quadraticCurveTo(10 * s, -50 * s - percemKalkis, 18 * s, -20 * s - percemKalkis);
+  ctx.lineTo(26 * s, -40 * s - percemKalkis * 0.5);
+  // Sağ tutam
+  ctx.quadraticCurveTo(45 * s, -55 * s, 62 * s, -70 * s);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Melek Halkası (Angel Ring Highlight)
+  ctx.strokeStyle = 'rgba(225, 200, 255, 0.6)';
+  ctx.lineWidth = 6 * U;
+  ctx.beginPath();
+  ctx.arc(-5 * s, -95 * s, 74 * s, Math.PI * 1.14, Math.PI * 1.86);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// S03: Babanın 3/4 Alçak Açı Çıkışı (Perspektif parmak sallama & altın sarısı speed lines)
+function drawS03(t, c) {
+  // Arka plan: Koyu mor-lacivert
+  ctx.fillStyle = '#140b1d';
+  ctx.fillRect(0, 0, W, H);
+
+  // 80s OVA Yoğun Anime Speed Lines (Dramatik merkez)
+  const cx = W * 0.35, cy = H * 0.44;
+  const seed = Math.floor(t * 12);
+  ctx.save();
+  ctx.fillStyle = PAL.hizCizgi;
+  ctx.globalAlpha = 0.38;
+  const hatSayisi = 52;
+  for (let i = 0; i < hatSayisi; i++) {
+    const aci = (i / hatSayisi) * TAU + (hash(i + seed * 5) - 0.5) * 0.05;
+    const gen = 0.035 + hash(i * 9 + seed) * 0.035;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(aci - gen) * W, cy + Math.sin(aci - gen) * H);
+    ctx.lineTo(cx + Math.cos(aci + gen) * W, cy + Math.sin(aci + gen) * H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const stepT = Math.floor(t * 12) / 12;
+  const parmakAci = Math.sin(stepT * 18) * 0.24;
+
+  // 3/4 Alçak Açı (Low Angle): Öne doğru eğilmiş baba
+  const pBaba = toScreen({ x: -40, y: 35 }, c, 1.0);
+  const s = pBaba.s * 1.95;
+
+  ctx.save();
+  ctx.translate(pBaba.x, pBaba.y);
+
+  // Gövde & Yelek (Alçak açı: gövde geniş ve perspektifli)
+  ctx.fillStyle = PAL.babaGomlek;
+  ctx.beginPath();
+  ctx.moveTo(-150 * s, 110 * s);
+  ctx.lineTo(130 * s, 100 * s);
+  ctx.lineTo(160 * s, 330 * s);
+  ctx.lineTo(-170 * s, 330 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4.5 * U; ctx.stroke();
+
+  // Kahverengi Yelek
+  ctx.fillStyle = PAL.babaYelek;
+  ctx.beginPath();
+  ctx.moveTo(-150 * s, 110 * s); ctx.lineTo(-20 * s, 130 * s); ctx.lineTo(-40 * s, 330 * s); ctx.lineTo(-170 * s, 330 * s);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(130 * s, 100 * s); ctx.lineTo(25 * s, 130 * s); ctx.lineTo(45 * s, 330 * s); ctx.lineTo(160 * s, 330 * s);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Boyun ve Kas Kirişleri
+  ctx.fillStyle = PAL.babaTenGolge;
+  ctx.fillRect(-35 * s, 45 * s, 70 * s, 75 * s);
+  ctx.strokeStyle = PAL.babaTenGolge; ctx.lineWidth = 4.5 * U;
+  ctx.beginPath();
+  ctx.moveTo(-28 * s, 45 * s); ctx.lineTo(-15 * s, 115 * s);
+  ctx.moveTo(25 * s, 45 * s); ctx.lineTo(18 * s, 115 * s);
+  ctx.stroke();
+
+  // Baş & Yüz Anatomisi (3/4 hafif sağa dönük, öfkeden kasılmış)
+  ctx.fillStyle = PAL.babaTen;
+  ctx.beginPath();
+  ctx.moveTo(-45 * s, -70 * s);
+  ctx.quadraticCurveTo(40 * s, -80 * s, 75 * s, -20 * s);
+  ctx.quadraticCurveTo(70 * s, 45 * s, 25 * s, 75 * s);
+  ctx.quadraticCurveTo(-35 * s, 70 * s, -65 * s, 20 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 5 * U; ctx.stroke();
+
+  // Alındaki Öfke Kırışıklıkları & Damar
+  ctx.strokeStyle = '#c83840'; ctx.lineWidth = 4 * U;
+  ctx.beginPath();
+  ctx.moveTo(38 * s, -60 * s); ctx.lineTo(48 * s, -50 * s); ctx.lineTo(42 * s, -40 * s); ctx.lineTo(55 * s, -30 * s);
+  ctx.stroke();
+
+  // Kır Saçlar (Şakaklardan taşan hacimli saç)
+  ctx.fillStyle = PAL.babaSac;
+  ctx.beginPath();
+  ctx.moveTo(-75 * s, -20 * s);
+  ctx.quadraticCurveTo(-115 * s, -45 * s, -68 * s, -95 * s);
+  ctx.quadraticCurveTo(10 * s, -125 * s, 75 * s, -85 * s);
+  ctx.quadraticCurveTo(115 * s, -40 * s, 78 * s, -15 * s);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Çatık Kalın Kaşlar (3/4 hiddetli açı)
+  ctx.fillStyle = PAL.babaSacGolge;
+  ctx.beginPath();
+  ctx.moveTo(-70 * s, -18 * s); ctx.lineTo(-10 * s, -5 * s); ctx.lineTo(-15 * s, -18 * s); ctx.lineTo(-68 * s, -34 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(70 * s, -22 * s); ctx.lineTo(12 * s, -8 * s); ctx.lineTo(15 * s, -22 * s); ctx.lineTo(68 * s, -38 * s);
+  ctx.closePath(); ctx.fill();
+
+  // Çıkışık Öfkeli Gözler (3/4 perspektif)
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.ellipse(-35 * s, 2 * s, 16 * s, 13 * s, -0.15, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(32 * s, 0, 18 * s, 14 * s, 0.15, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#11080e';
+  ctx.beginPath(); ctx.arc(-33 * s, 2 * s, 5 * s, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(32 * s, 0, 5 * s, 0, TAU); ctx.fill();
+
+  // Pos Bıyık (3/4 kıvrımlı gür Türk bıyığı)
+  ctx.fillStyle = PAL.babaSacGolge;
+  ctx.beginPath();
+  ctx.moveTo(-65 * s, 34 * s);
+  ctx.quadraticCurveTo(-15 * s, 15 * s, 5 * s, 20 * s);
+  ctx.quadraticCurveTo(25 * s, 15 * s, 68 * s, 34 * s);
+  ctx.quadraticCurveTo(35 * s, 62 * s, 5 * s, 50 * s);
+  ctx.quadraticCurveTo(-35 * s, 62 * s, -65 * s, 34 * s);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Bağıran Geniş Ağız & Diş Sırası
+  const agizY = 24 + Math.sin(stepT * 22) * 11;
+  ctx.fillStyle = '#450b10';
+  ctx.beginPath();
+  ctx.ellipse(5 * s, 52 * s, 28 * s, agizY * s, 0.05, 0, TAU);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ede8dd';
+  ctx.fillRect(-15 * s, (52 - agizY) * s, 38 * s, 9 * s);
+  ctx.fillRect(-12 * s, (52 + agizY - 8) * s, 32 * s, 8 * s);
+
+  // İleri Uzanmış İşaret Parmağı (Foreshortening / Perspektif El)
+  ctx.save();
+  ctx.translate(60 * s, 95 * s);
+  ctx.rotate(parmakAci);
+
+  // Kol kılıfı
+  ctx.fillStyle = PAL.babaGomlek;
+  ctx.beginPath();
+  ctx.moveTo(0, -32 * s); ctx.lineTo(105 * s, -22 * s); ctx.lineTo(100 * s, 32 * s); ctx.lineTo(0, 32 * s);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Yumruk ve Boğumlar
+  ctx.fillStyle = PAL.babaTen;
+  ctx.beginPath();
+  ctx.roundRect(90 * s, -20 * s, 48 * s, 52 * s, 12 * s);
+  ctx.fill(); ctx.stroke();
+
+  // Kıvrık parmak boğum çizgileri
+  ctx.strokeStyle = PAL.babaTenGolge; ctx.lineWidth = 3.5 * U;
+  ctx.beginPath();
+  ctx.moveTo(115 * s, -4 * s); ctx.lineTo(132 * s, -4 * s);
+  ctx.moveTo(112 * s, 14 * s); ctx.lineTo(132 * s, 14 * s);
+  ctx.stroke();
+
+  // Öne doğru uzanmış işaret parmağı (Perspektifle kalınlaşan boğum)
+  ctx.fillStyle = PAL.babaTen;
+  ctx.strokeStyle = PAL.kontur; ctx.lineWidth = 4.5 * U;
+  ctx.beginPath();
+  ctx.roundRect(120 * s, -25 * s, 85 * s, 22 * s, [4 * s, 12 * s, 12 * s, 4 * s]);
+  ctx.fill(); ctx.stroke();
+
+  // Tırnak ve eklem çizgisi
+  ctx.fillStyle = '#fbe2cf';
+  ctx.beginPath(); ctx.ellipse(194 * s, -14 * s, 7 * s, 6 * s, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = PAL.babaTenGolge; ctx.lineWidth = 3 * U;
+  ctx.beginPath(); ctx.moveTo(160 * s, -24 * s); ctx.lineTo(160 * s, -4 * s); ctx.stroke();
+
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function applyCRT() {
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = ctx.createPattern(crtTuval, 'repeat');
+  ctx.fillRect(0, 0, W, H);
+
+  // CRT Köşe Karartması
+  ctx.globalAlpha = 0.42;
+  const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.92);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, '#050209');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+window.render = (t) => {
+  t = clamp(t, 0, window.DUR);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+
+  const c = cam(t);
+
+  if (t < SC.S01[1]) {
+    drawS01(t, c);
+  } else if (t < SC.S02[1]) {
+    drawS02(t, c);
+  } else {
+    drawS03(t, c);
+  }
+
+  applyCRT();
+};
+
+window.EV = [
+  { t: 0.0, type: 'amb:oda', d: 14.0, gain: 0.45 },
+  { t: T.vurus, type: 'thump', f: 85, gain: 0.75, pan: -0.2 },
+  { t: T.vurus + 0.05, type: 'cam', pitch: 1.25, gain: 0.4, pan: 0.1 },
+  { t: T.nefesBasla, type: 'nefes', d: 1.3, gain: 0.7, pan: 0.2 },
+  { t: T.nefesBasla + 0.1, type: 'whoosh', d: 0.5, gain: 0.25, pan: 0.2 },
+  { t: T.babaGiris, type: 'thump', f: 110, gain: 0.8, pan: -0.1 },
+  { t: T.parmakVurgu, type: 'clack', pitch: 1.4, gain: 0.35, pan: 0.3 }
+];
+
+window.MUSIC = [
+  { t: 0.0, inst: 'synth:pad', pitch: 'C2', dur: 4.4, vel: 0.4, pan: 0 },
+  { t: 4.5, inst: 'synth:pad', pitch: 'Eb2', dur: 4.4, vel: 0.45, pan: 0.1 },
+  { t: 9.0, inst: 'synth:bass', pitch: 'G1', dur: 1.8, vel: 0.85, pan: -0.2 },
+  { t: 9.8, inst: 'synth:bass', pitch: 'Ab1', dur: 1.2, vel: 0.75, pan: -0.1 },
+  { t: 10.6, inst: 'synth:bass', pitch: 'G1', dur: 3.2, vel: 0.8, pan: 0 }
+];
+
+window.MIX = { muzik: 0.85, efekt: 1.0, ambiyans: 0.5, oda: 0.2 };
+
+await document.fonts.ready;
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
