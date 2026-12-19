@@ -63,3 +63,21 @@ try:
     print('DuckDuckGo görsel:', [x.get('image', '')[:70] for x in g])
 except Exception as e:
     print('DuckDuckGo hata:', type(e).__name__, str(e)[:200])
+
+# --- anahtarsız ücretsiz kaynaklar ---
+import re
+import xml.etree.ElementTree as ET
+UA = {'User-Agent': 'film-fabrikasi/1.0'}
+try:
+    q = urllib.parse.quote('Beşiktaş Leverkusen')
+    x = urllib.request.urlopen(urllib.request.Request(f'https://news.google.com/rss/search?q={q}&hl=tr&gl=TR&ceid=TR:tr', headers=UA), timeout=60).read()
+    ogeler = ET.fromstring(x).findall('.//item')
+    print('Google Haberler RSS:', len(ogeler), 'haber;', [o.findtext('title')[:70] for o in ogeler[:3]], [o.findtext('pubDate') for o in ogeler[:2]])
+except Exception as e:
+    print('Google Haberler RSS hata:', type(e).__name__, str(e)[:150])
+try:
+    q = urllib.parse.quote('Beşiktaş')
+    j = json.loads(urllib.request.urlopen(urllib.request.Request(f'https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}&format=json&srlimit=3', headers=UA), timeout=60).read())
+    print('Wikipedia araması:', [r['title'] for r in j['query']['search']])
+except Exception as e:
+    print('Wikipedia hata:', type(e).__name__, str(e)[:150])
