@@ -3,7 +3,7 @@
  "sure": 15,
  "stil": "high quality 1990s Japanese anime film still, richly detailed hand-painted background, clean cel shading, expressive faces, warm interior lighting, vivid saturated colors, no text, no watermark",
  "not": [
-  "Aynı fikir, yeni yöntem: detaylı anime çizimleri + derinlikli animasyon + konuşma sesleri. 1920x1080."
+  "Aynı fikir, yeni yöntem: ayrıntılı çizimler + derinlikli animasyon. Sessiz. 1920x1080."
  ],
  "gorseller": {
   "aile1": {
@@ -198,93 +198,5 @@
    ]
   }
  ],
- "ses": {
-  "ev": [
-   {
-    "t": 0,
-    "type": "amb:oda",
-    "d": 15,
-    "fade": 0.8,
-    "gain": 0.7
-   },
-   {
-    "t": 0,
-    "type": "amb:sehir",
-    "d": 15,
-    "fade": 1.0,
-    "gain": 0.35,
-    "uzak": 0.6
-   },
-   {
-    "t": 0.2,
-    "type": "cam",
-    "pitch": 0.8,
-    "gain": 0.2,
-    "pan": -0.4
-   },
-   {
-    "t": 6.6,
-    "type": "nefes",
-    "d": 0.9,
-    "gain": 0.55
-   },
-   {
-    "t": 7.9,
-    "type": "nefes",
-    "d": 0.7,
-    "gain": 0.45
-   },
-   {
-    "t": 12.5,
-    "type": "thump",
-    "f": 60,
-    "gain": 0.5
-   },
-   {
-    "t": 13.4,
-    "type": "creak",
-    "gain": 0.3
-   },
-   {
-    "t": 14.0,
-    "type": "nefes",
-    "d": 0.8,
-    "gain": 0.4
-   }
-  ],
-  "muzik": [],
-  "vo": [
-   {
-    "t": 0.5,
-    "text": "Aman efendim, yeter artık!",
-    "ses": "kadin",
-    "hiz": "+20%"
-   },
-   {
-    "t": 2.0,
-    "text": "Sen karışma!",
-    "ses": "erkek",
-    "hiz": "+30%"
-   },
-   {
-    "t": 3.45,
-    "text": "Ben bu evin büyüğüyüm! Bana laf anlatma!",
-    "ses": "erkek",
-    "hiz": "+20%"
-   },
-   {
-    "t": 9.1,
-    "text": "Biz sizin yaşınızdayken sofrada ağzımızı açmazdık!",
-    "ses": "kadin",
-    "hiz": "+20%"
-   }
-  ],
-  "mix": {
-   "muzik": 1,
-   "efekt": 1.0,
-   "ambiyans": 1.0,
-   "anlatici": 1.6,
-   "oda": 0.2
-  }
- }
+ "sessiz": true
 }

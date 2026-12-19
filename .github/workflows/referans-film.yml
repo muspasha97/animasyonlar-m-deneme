@@ -49,7 +49,10 @@ jobs:
       - name: Ses ve video
         run: |
           mkdir -p cikti sonuc
-          if [ -z "$SEC" ]; then
+          SESSIZ="$(python3 -c "import json;print(1 if json.load(open('${{ inputs.tarif }}',encoding='utf-8')).get('sessiz', True) else 0)")"
+          if [ -z "$SEC" ] && [ "$SESSIZ" = 1 ]; then
+            ffmpeg -loglevel error -framerate 24 -i kare/k_%04d.jpg -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -an -movflags +faststart sonuc/film.mp4
+          elif [ -z "$SEC" ]; then
             python3 scripts/referans_film.py ses "${{ inputs.tarif }}" cikti/meta.json
             lib/.venv/bin/python -m pip install -q edge-tts || true
             lib/.venv/bin/python scripts/ses.py --meta cikti/meta.json --lib lib --out cikti/mix.wav
