@@ -27,7 +27,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: gorsel
-          key: referans-gorsel-${{ hashFiles(inputs.tarif) }}
+          key: referans-gorsel-${{ inputs.tarif }}-${{ hashFiles(inputs.tarif) }}
+          restore-keys: referans-gorsel-${{ inputs.tarif }}-
       - name: Çizimler
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

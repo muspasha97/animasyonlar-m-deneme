@@ -66,7 +66,11 @@ def gorsel(tarif, klasor):
 
     for n, (ad, g) in enumerate(tarif['gorseller'].items()):
         yol = os.path.join(klasor, ad + '.jpg')
-        if not os.path.isfile(yol):
+        yenile = ad in (tarif.get('yenile') or [])      # yalnız bu çizimler (kota tasarrufu) baştan üretilir
+        if yenile or not os.path.isfile(yol):
+            for eski in (yol, os.path.join(klasor, ad + '-d.png')):
+                if yenile and os.path.isfile(eski):
+                    os.remove(eski)
             # ref: Commons kaynağı ("vlahovic") ya da önceden üretilen çizim ("@kafe1": düzenleme / aynı sahnenin sonraki kareleri)
             refler = [kucuk(os.path.join(klasor, r[1:] + '.jpg')) if r.startswith('@') else fotolar[r] for r in g.get('ref', [])]
             veri = {'model': g.get('model', 'flux-2-klein-4b'), 'prompt': f'{g["istem"]}, {tarif["stil"]}', 'gen': g.get('gen', 1344), 'yuk': g.get('yuk', 768),

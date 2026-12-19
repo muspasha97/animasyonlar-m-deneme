@@ -127,5 +127,8 @@
    "salla": 0.02
   }
  ],
- "sessiz": true
+ "sessiz": true,
+ "yenile": [
+  "kafe3"
+ ]
 }
