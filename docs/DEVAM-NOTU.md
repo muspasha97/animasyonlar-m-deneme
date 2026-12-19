@@ -134,6 +134,12 @@ Kullanıcı: "daha iyi ama profesyonel değil" + referans "Dino Ailesi" (sinema 
 - Deney `referans-dene.yml`: Commons fotoğrafı → eskiz. Stadyum ve tekli portre iyi; çok referanslı grup karesi bozuk (tekli portrelerden kurgula).
 - Kullanıcı hedefi: istek + referanslar → yönetmen Commons'tan resim bulsun, çizdirsin, animasyona çevirsin. Henüz hatta bağlı değil. Yönetmenin internete erişimi yok; yapamadığını söylemeli.
 
+## 3i. 2026-12-19: ücretli model ve arama değerlendirmesi
+
+- Ölçüm: yönetmen sistem metni konsept yolunda ~160 KB; film başına 2–3 tur. Tahmini API maliyeti (3 tur, ~240k giriş + ~60k çıkış token): Haiku 5.5 ≈ 0,05$, Sonnet 5.5 ≈ 0,8–1,1$, Opus 5.5 ≈ 1,8–2,2$, Fable 5.2 ≈ 4,3$. Render ve görsel üretimi ücretsiz kalır.
+- Test (`arama-dene.yml`): ücretsiz Gemini anahtarıyla `google_search` aracı **429** (aynı modeller aramasız 200). Gemini 2.5 Flash yeni kullanıcıya kapalı (404). Çalışanlar: Google Haberler RSS (anahtarsız, güncel haberler), Wikipedia API, Wikimedia Commons.
+- Plan: araştırma adımı (RSS + Wikipedia + Commons → özet ve fotoğraf adayları), görüntü eleştirmeni (üretilen çizimleri kontrol), ücretli yazar yalnız ücretsiz model 2 turda geçemezse.
+
 ## 4. Sıradaki işler (öncelik sırasıyla)
 
 0. Kullanıcı onayıyla köprüyü yayınla; Telegram'dan ilk yönetmen filmini dene. İsteğe bağlı yedek anahtarlar: `OPENROUTER_API_KEY`, `GROQ_API_KEY`. Model sırası `YONETMEN_MODELLER` değişkeniyle değiştirilebilir (`gemini:model,openrouter:model`).
