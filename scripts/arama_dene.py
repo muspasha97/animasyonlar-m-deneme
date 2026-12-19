@@ -48,22 +48,6 @@ def ara(model):
     print(f'  {model}: 200 · arama sorgusu {meta.get("webSearchQueries", [])} · kaynak {len(meta.get("groundingChunks", []))} · cevap: {metin[:200]!r}')
 
 
-print('modeller:', [m for m in liste() if m.startswith('gemini')][:30])
-for m in ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']:
-    duz(m)
-    ara(m)
-try:
-    import subprocess
-    r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'ddgs'], capture_output=True, text=True)
-    print('pip:', r.returncode, r.stderr[-200:])
-    from ddgs import DDGS
-    s = DDGS().text('Beşiktaş Leverkusen', max_results=3)
-    print('DuckDuckGo:', [x.get('title', '')[:60] for x in s])
-    g = DDGS().images('Vodafone Park Beşiktaş stadyum', max_results=3)
-    print('DuckDuckGo görsel:', [x.get('image', '')[:70] for x in g])
-except Exception as e:
-    print('DuckDuckGo hata:', type(e).__name__, str(e)[:200])
-
 # --- anahtarsız ücretsiz kaynaklar ---
 import re
 import xml.etree.ElementTree as ET
@@ -81,3 +65,11 @@ try:
     print('Wikipedia araması:', [r['title'] for r in j['query']['search']])
 except Exception as e:
     print('Wikipedia hata:', type(e).__name__, str(e)[:150])
+
+# Gemini'yi en sonda ve hata yutarak dene (zaman aşımı diğerlerini engellemesin)
+try:
+    for m in ['gemini-3.8-flash', 'gemini-3.5-flash-lite']:
+        duz(m)
+        ara(m)
+except Exception as e:
+    print('Gemini hata:', type(e).__name__)
