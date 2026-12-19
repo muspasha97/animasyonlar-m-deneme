@@ -9,26 +9,19 @@
   "aile1": {
    "model": "flux-2-klein-9b",
    "tohum": 21,
-   "istem": "Wide shot of a typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television. An elderly grey-haired man with a moustache in a cardigan stands pointing angrily, an elderly woman in a headscarf shouts with raised hands, a middle-aged mother and father in the middle try to calm them down, and on the sofa two teenagers look bored: a teenage boy puffing out his cheeks and blowing air, and a teenage girl scrolling on her phone"
+   "istem": "Wide shot of a typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, a framed landscape painting on the wall, heavy curtains, a covered television. An elderly grey-haired man with a moustache in a cardigan stands pointing angrily, an elderly woman in a headscarf shouts with raised hands, a middle-aged mother and father in the middle try to calm them down, and on the sofa two teenagers look bored: a teenage boy puffing out his cheeks and blowing air, and a teenage girl scrolling on her phone"
   },
   "dede1": {
    "tohum": 22,
-   "istem": "Close-up of an angry elderly man with grey hair and a thick grey moustache in a brown cardigan, mouth wide open shouting, veins on his forehead, finger pointing at the viewer, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind him"
-  },
-  "dede2": {
-   "tohum": 23,
-   "ref": [
-    "@dede1"
-   ],
-   "istem": "The same angry elderly man in the same pose and same room, but with his mouth closed and jaw clenched, glaring furiously, finger still pointing"
+   "istem": "Close-up of an angry elderly man with grey hair and a thick grey moustache in a brown cardigan, mouth wide open shouting, veins on his forehead, finger pointing at the viewer, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, a framed landscape painting on the wall, heavy curtains, a covered television behind him"
   },
   "genc": {
    "tohum": 24,
-   "istem": "Close-up of a bored teenage boy slumped on a floral sofa, cheeks puffed out as he blows air, eyes rolled upward, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind him, arguing adults blurred in the background"
+   "istem": "Close-up of a bored teenage boy slumped on a floral sofa, cheeks puffed out as he blows air, eyes rolled upward, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, a framed landscape painting on the wall, heavy curtains, a covered television behind him, arguing adults blurred in the background"
   },
   "nine1": {
    "tohum": 25,
-   "istem": "Close-up of an angry elderly woman in a white headscarf and a cardigan, mouth wide open shouting, one hand raised in a shaking fist gesture, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind her"
+   "istem": "Close-up of an angry elderly woman in a white headscarf and a cardigan, mouth wide open shouting, one hand raised in a shaking fist gesture, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, a framed landscape painting on the wall, heavy curtains, a covered television behind her"
   },
   "nine2": {
    "tohum": 26,
@@ -104,17 +97,6 @@
     3.2,
     6.4
    ],
-   "agiz": {
-    "g": [
-     "dede1",
-     "dede2"
-    ],
-    "t": [
-     3.4,
-     6.0
-    ],
-    "hz": 6
-   },
    "altyazi": [
     {
      "t": [
