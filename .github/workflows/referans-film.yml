@@ -51,6 +51,7 @@ jobs:
           mkdir -p cikti sonuc
           if [ -z "$SEC" ]; then
             python3 scripts/referans_film.py ses "${{ inputs.tarif }}" cikti/meta.json
+            lib/.venv/bin/python -m pip install -q edge-tts || true
             lib/.venv/bin/python scripts/ses.py --meta cikti/meta.json --lib lib --out cikti/mix.wav
             ffmpeg -loglevel error -framerate 24 -i kare/k_%04d.jpg -i cikti/mix.wav -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p \
               -af loudnorm=I=-14:TP=-1.5 -c:a aac -b:a 192k -shortest -movflags +faststart sonuc/film.mp4
@@ -69,16 +70,18 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FILM: besiktas-kupa-gecesi
+          TARIF: ${{ inputs.tarif }}
           ISLEM: referansli
         run: |
           cp sonuc/film.mp4 cikti/film.mp4
           python3 - <<'PY'
-          import json
+          import json, os
+          t = json.load(open(os.environ['TARIF'], encoding='utf-8'))
           atif = open('gorsel/atif.txt', encoding='utf-8').read().strip().splitlines()
-          satirlar = ['İnternetten (Wikimedia Commons) alınan fotoğraflar çizime çevrildi; 1920x1080, sesli.',
-                      'Not: herkese açık paylaşırsan şu fotoğrafları belirt:'] + atif
-          json.dump({'basarili': True, 'satirlar': satirlar, 'ayar': {'width': 1920, 'height': 1080, 'duration': 26}},
+          satirlar = t.get('not', ['Referanslı film: çizimler + derinlikli 2,5B animasyon + ses.'])
+          if atif:
+              satirlar = satirlar + ['Not: herkese açık paylaşırsan şu fotoğrafları belirt:'] + atif
+          json.dump({'basarili': True, 'satirlar': satirlar, 'ayar': {'width': 1920, 'height': 1080, 'duration': t['sure']}},
                     open('cikti/telegram.json', 'w', encoding='utf-8'), ensure_ascii=False)
           PY
-          python3 scripts/telegram.py sonuc
+          FILM="$(python3 -c "import json,os;print(json.load(open(os.environ['TARIF'],encoding='utf-8'))['ad'])")" python3 scripts/telegram.py sonuc

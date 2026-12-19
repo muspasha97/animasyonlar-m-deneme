@@ -1,0 +1,308 @@
+{
+ "ad": "aile-kavgasi-opus",
+ "sure": 15,
+ "stil": "high quality 1990s Japanese anime film still, richly detailed hand-painted background, clean cel shading, expressive faces, warm interior lighting, vivid saturated colors, no text, no watermark",
+ "not": [
+  "Aynı fikir, yeni yöntem: detaylı anime çizimleri + derinlikli animasyon + konuşma sesleri. 1920x1080."
+ ],
+ "gorseller": {
+  "aile1": {
+   "model": "flux-2-klein-9b",
+   "tohum": 21,
+   "istem": "Wide shot of a typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television. An elderly grey-haired man with a moustache in a cardigan stands pointing angrily, an elderly woman in a headscarf shouts with raised hands, a middle-aged mother and father in the middle try to calm them down, and on the sofa two teenagers look bored: a teenage boy puffing out his cheeks and blowing air, and a teenage girl scrolling on her phone"
+  },
+  "dede1": {
+   "tohum": 22,
+   "istem": "Close-up of an angry elderly man with grey hair and a thick grey moustache in a brown cardigan, mouth wide open shouting, veins on his forehead, finger pointing at the viewer, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind him"
+  },
+  "dede2": {
+   "tohum": 23,
+   "ref": [
+    "@dede1"
+   ],
+   "istem": "The same angry elderly man in the same pose and same room, but with his mouth closed and jaw clenched, glaring furiously, finger still pointing"
+  },
+  "genc": {
+   "tohum": 24,
+   "istem": "Close-up of a bored teenage boy slumped on a floral sofa, cheeks puffed out as he blows air, eyes rolled upward, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind him, arguing adults blurred in the background"
+  },
+  "nine1": {
+   "tohum": 25,
+   "istem": "Close-up of an angry elderly woman in a white headscarf and a cardigan, mouth wide open shouting, one hand raised in a shaking fist gesture, blurred typical Turkish family living room with a floral patterned sofa, crocheted blanket, lace doilies, tea glasses on a copper tray, a wall clock, framed calligraphy on the wall, heavy curtains, a covered television behind her"
+  },
+  "nine2": {
+   "tohum": 26,
+   "ref": [
+    "@nine1"
+   ],
+   "istem": "The same elderly woman in the same pose and same room, but with her mouth closed and lips pressed tight, glaring angrily, fist still raised"
+  }
+ },
+ "cekimler": [
+  {
+   "g": "aile1",
+   "t": [
+    0,
+    3.2
+   ],
+   "z": [
+    1.06,
+    1.2
+   ],
+   "x": [
+    -0.01,
+    0.015
+   ],
+   "y": [
+    0.01,
+    0
+   ],
+   "salla": 0.016,
+   "titre": [
+    0.4,
+    3.2
+   ],
+   "altyazi": [
+    {
+     "t": [
+      0.5,
+      1.9
+     ],
+     "kim": "ANNE",
+     "metin": "Aman efendim, yeter artık!"
+    },
+    {
+     "t": [
+      2.0,
+      3.2
+     ],
+     "kim": "DEDE",
+     "metin": "Sen karışma!"
+    }
+   ]
+  },
+  {
+   "g": "dede1",
+   "t": [
+    3.2,
+    6.4
+   ],
+   "z": [
+    1.08,
+    1.2
+   ],
+   "x": [
+    -0.01,
+    0.01
+   ],
+   "y": [
+    0,
+    0
+   ],
+   "salla": 0.02,
+   "titre": [
+    3.2,
+    6.4
+   ],
+   "agiz": {
+    "g": [
+     "dede1",
+     "dede2"
+    ],
+    "t": [
+     3.4,
+     6.0
+    ],
+    "hz": 6
+   },
+   "altyazi": [
+    {
+     "t": [
+      3.4,
+      6.2
+     ],
+     "kim": "DEDE",
+     "metin": "Ben bu evin büyüğüyüm! Bana laf anlatma!"
+    }
+   ]
+  },
+  {
+   "g": "genc",
+   "t": [
+    6.4,
+    8.8
+   ],
+   "z": [
+    1.1,
+    1.18
+   ],
+   "x": [
+    0.01,
+    -0.01
+   ],
+   "y": [
+    0.005,
+    -0.005
+   ],
+   "salla": 0.018
+  },
+  {
+   "g": "nine1",
+   "t": [
+    8.8,
+    12.2
+   ],
+   "z": [
+    1.08,
+    1.2
+   ],
+   "x": [
+    0.01,
+    -0.01
+   ],
+   "y": [
+    0,
+    0
+   ],
+   "salla": 0.02,
+   "titre": [
+    8.8,
+    12.2
+   ],
+   "agiz": {
+    "g": [
+     "nine1",
+     "nine2"
+    ],
+    "t": [
+     9.0,
+     11.9
+    ],
+    "hz": 6
+   },
+   "altyazi": [
+    {
+     "t": [
+      9.0,
+      12.0
+     ],
+     "kim": "NİNE",
+     "metin": "Biz sizin yaşınızdayken sofrada ağzımızı açmazdık!"
+    }
+   ]
+  },
+  {
+   "g": "aile1",
+   "t": [
+    12.2,
+    15
+   ],
+   "z": [
+    1.2,
+    1.04
+   ],
+   "x": [
+    0.015,
+    -0.01
+   ],
+   "y": [
+    0,
+    0.01
+   ],
+   "salla": 0.016,
+   "titre": [
+    12.2,
+    15
+   ]
+  }
+ ],
+ "ses": {
+  "ev": [
+   {
+    "t": 0,
+    "type": "amb:oda",
+    "d": 15,
+    "fade": 0.8,
+    "gain": 0.7
+   },
+   {
+    "t": 0,
+    "type": "amb:sehir",
+    "d": 15,
+    "fade": 1.0,
+    "gain": 0.35,
+    "uzak": 0.6
+   },
+   {
+    "t": 0.2,
+    "type": "cam",
+    "pitch": 0.8,
+    "gain": 0.2,
+    "pan": -0.4
+   },
+   {
+    "t": 6.6,
+    "type": "nefes",
+    "d": 0.9,
+    "gain": 0.55
+   },
+   {
+    "t": 7.9,
+    "type": "nefes",
+    "d": 0.7,
+    "gain": 0.45
+   },
+   {
+    "t": 12.5,
+    "type": "thump",
+    "f": 60,
+    "gain": 0.5
+   },
+   {
+    "t": 13.4,
+    "type": "creak",
+    "gain": 0.3
+   },
+   {
+    "t": 14.0,
+    "type": "nefes",
+    "d": 0.8,
+    "gain": 0.4
+   }
+  ],
+  "muzik": [],
+  "vo": [
+   {
+    "t": 0.5,
+    "text": "Aman efendim, yeter artık!",
+    "ses": "kadin",
+    "hiz": "+20%"
+   },
+   {
+    "t": 2.0,
+    "text": "Sen karışma!",
+    "ses": "erkek",
+    "hiz": "+30%"
+   },
+   {
+    "t": 3.45,
+    "text": "Ben bu evin büyüğüyüm! Bana laf anlatma!",
+    "ses": "erkek",
+    "hiz": "+20%"
+   },
+   {
+    "t": 9.1,
+    "text": "Biz sizin yaşınızdayken sofrada ağzımızı açmazdık!",
+    "ses": "kadin",
+    "hiz": "+20%"
+   }
+  ],
+  "mix": {
+   "muzik": 1,
+   "efekt": 1.0,
+   "ambiyans": 1.0,
+   "anlatici": 1.6,
+   "oda": 0.2
+  }
+ }
+}

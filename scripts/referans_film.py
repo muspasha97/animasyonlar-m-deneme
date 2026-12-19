@@ -53,15 +53,24 @@ def gorsel(tarif, klasor):
     from gorsel import KOPRU_URL, anahtar, derinlik
     os.makedirs(klasor, exist_ok=True)
     atif, fotolar = [], {}
-    for k, baslik in tarif['kaynaklar'].items():
+    for k, baslik in (tarif.get('kaynaklar') or {}).items():
         fotolar[k] = fotograf(baslik, atif)
         time.sleep(2)
     open(os.path.join(klasor, 'atif.txt'), 'w', encoding='utf-8').write('\n'.join(atif) + '\n')
+    def kucuk(yol):
+        im = Image.open(yol).convert('RGB')
+        im.thumbnail((504, 504))
+        b = io.BytesIO()
+        im.save(b, 'JPEG', quality=92)
+        return b.getvalue()
+
     for n, (ad, g) in enumerate(tarif['gorseller'].items()):
         yol = os.path.join(klasor, ad + '.jpg')
         if not os.path.isfile(yol):
-            veri = {'model': g.get('model', 'flux-2-klein-4b'), 'prompt': f'{g["istem"]}, {tarif["stil"]}', 'gen': 1344, 'yuk': 768,
-                    'tohum': 7 + n, 'resimler': [base64.b64encode(fotolar[r]).decode() for r in g.get('ref', [])]}
+            # ref: Commons kaynağı ("vlahovic") ya da önceden üretilen çizim ("@kafe1": düzenleme / aynı sahnenin sonraki kareleri)
+            refler = [kucuk(os.path.join(klasor, r[1:] + '.jpg')) if r.startswith('@') else fotolar[r] for r in g.get('ref', [])]
+            veri = {'model': g.get('model', 'flux-2-klein-4b'), 'prompt': f'{g["istem"]}, {tarif["stil"]}', 'gen': g.get('gen', 1344), 'yuk': g.get('yuk', 768),
+                    'tohum': g.get('tohum', 7 + n), 'resimler': [base64.b64encode(r).decode() for r in refler]}
             j = json.loads(al(KOPRU_URL + '/gorsel', json.dumps(veri).encode(),
                               {'content-type': 'application/json', 'x-gorsel-anahtar': anahtar()}))
             Image.open(io.BytesIO(base64.b64decode(j['image']))).convert('RGB').save(yol, quality=95)
@@ -72,6 +81,11 @@ def gorsel(tarif, klasor):
 
 
 def ses(tarif, meta_yol):
+    if tarif.get('ses'):   # tarifte hazır ses planı varsa olduğu gibi kullan
+        s = tarif['ses']
+        json.dump({'DUR': tarif['sure'], 'EV': s.get('ev', []), 'MUSIC': s.get('muzik', []), 'VO': s.get('vo', []),
+                   'MIX': s.get('mix', {})}, open(meta_yol, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        return
     r = random.Random(5)
     sure = tarif['sure']
     ev = [{'t': 0, 'type': 'amb:kalabalik', 'd': sure, 'fade': 1.0, 'gain': 1.3},

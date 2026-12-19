@@ -33,17 +33,31 @@ function doku(im) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, 
 function yukle(src) { return new Promise((tamam, hata) => { const i = new Image(); i.onload = () => tamam(i); i.onerror = () => hata(new Error('resim yok: ' + src)); i.src = src; }); }
 
 let T = null; const R = {};
+// bir çekimde hangi çizim(ler) görünür: sıralı liste [[kimlik, başlangıç sn]], çapraz geçiş ve ağız oynatma
+function secimler(c, t) {
+  const L = Array.isArray(c.g) ? c.g : [[c.g, 0]], y = t - c.t[0];
+  let i = 0; for (let k = 0; k < L.length; k++) if (y >= L[k][1]) i = k;
+  let id = L[i][0];
+  if (c.agiz && t >= c.agiz.t[0] && t < c.agiz.t[1]) { const k = Math.floor(t * c.agiz.hz * 2 + Math.sin(t * 9) * 1.3); id = c.agiz.g[((k % 2) + 2) % 2]; }
+  const dt = y - L[i][1];
+  if (i > 0 && dt < 0.4) return [[L[i - 1][0], 1], [id, ss(dt / 0.4)]];
+  return [[id, 1]];
+}
+function glCiz(id, zoom, kx, ky, goz) {
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R[id].resim); gl.uniform1i(U('resim'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R[id].derin); gl.uniform1i(U('derin'), 1);
+  gl.uniform1f(U('zoom'), zoom); gl.uniform2f(U('kay'), kx, ky); gl.uniform2f(U('goz'), goz[0], goz[1]);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
 function kareCiz(c, t) {
   const u = kis((t - c.t[0]) / (c.t[1] - c.t[0])), e = ss(u);
   const zoom = c.z[0] + (c.z[1] - c.z[0]) * u + (c.gol ? 0.05 * Math.max(0, 1 - Math.abs(t - c.gol) / 0.25) : 0);
   const sars = c.gol && t > c.gol ? Math.exp(-(t - c.gol) * 5) * 0.006 : 0;
-  const kx = c.x[0] + (c.x[1] - c.x[0]) * e + Math.sin(t * 61) * sars, ky = c.y[0] + (c.y[1] - c.y[0]) * e + Math.cos(t * 53) * sars;
+  const titre = c.titre && t >= c.titre[0] && t < c.titre[1] ? 0.004 : 0;
+  const kx = c.x[0] + (c.x[1] - c.x[0]) * e + Math.sin(t * 61) * (sars + titre), ky = c.y[0] + (c.y[1] - c.y[0]) * e + Math.cos(t * 53) * (sars + titre);
   const goz = [(e - 0.5) * c.salla * 2 + Math.sin(t * 0.9) * c.salla * 0.25, Math.sin(t * 0.7) * c.salla * 0.35];
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R[c.g].resim); gl.uniform1i(U('resim'), 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R[c.g].derin); gl.uniform1i(U('derin'), 1);
-  gl.uniform1f(U('zoom'), zoom); gl.uniform2f(U('kay'), kx, ky); gl.uniform2f(U('goz'), goz[0], goz[1]);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  X.drawImage(glT, 0, 0);
+  for (const [id, a] of secimler(c, t)) { glCiz(id, zoom, kx, ky, goz); X.globalAlpha = a; X.drawImage(glT, 0, 0); }
+  X.globalAlpha = 1;
 }
 
 // ---------- üst katman ----------
@@ -53,6 +67,7 @@ function yazi(metin, x, y, boy, renk, hiza = 'center', kontur = 0, kalin = 900) 
   X.fillStyle = renk; X.fillText(metin, x, y);
 }
 function skorTabelasi(t, gorun) {
+  if (!T.skor) return;
   const n = T.cekimler.filter(c => c.gol && t >= c.gol).length;
   const son = Math.max(-9, ...T.cekimler.filter(c => c.gol && t >= c.gol).map(c => c.gol));
   X.save(); X.globalAlpha = gorun; X.translate(378, 74 - (1 - gorun) * 90); X.scale(0.8, 0.8);   // sol üst köşe: yüzleri kapatmasın
@@ -94,6 +109,11 @@ window.render = t => {
   if (c.baslik) { const a = ss((yerel - 0.3) / 0.5) * (1 - ss((yerel - 3.3) / 0.5)); X.globalAlpha = a; yazi(c.baslik[0], W / 2, H - 190 + (1 - ss((yerel - 0.3) / 0.6)) * 40, 92, '#fff', 'center', 18); yazi(c.baslik[1], W / 2, H - 100, 44, '#ffd34a', 'center', 10, 700); X.globalAlpha = 1; }
   if (c.beste) { const a = ss((yerel - 0.4) / 0.4); X.globalAlpha = a; const n = 1 + 0.035 * Math.max(0, Math.sin(t * TAU * 118 / 60)); X.save(); X.translate(W / 2, H - 120); X.scale(n, n); yazi('♪ Ooo… Kara Kartal! ♪', 0, 0, 72, '#fff', 'center', 16); X.restore(); X.globalAlpha = 1; }
   if (c.final) { const g = geri((yerel - 0.5) / 0.6); X.save(); X.translate(W / 2, H * 0.72); X.scale(g, g); yazi(c.final[0], 0, -30, 190, '#ffffff', 'center', 30); yazi(c.final[1], 0, 110, 92, '#ffd34a', 'center', 20); X.restore(); }
+  if (c.altyazi) for (const a of c.altyazi) if (t >= a.t[0] && t < a.t[1]) { const g = ss((t - a.t[0]) / 0.18) * (1 - ss((t - a.t[1] + 0.15) / 0.15));
+    X.save(); X.globalAlpha = g; const w = Math.min(1700, 60 + a.metin.length * 34);
+    X.fillStyle = 'rgba(8,8,10,.78)'; X.beginPath(); X.roundRect(W / 2 - w / 2, H - 205, w, a.kim ? 150 : 110, 18); X.fill();
+    if (a.kim) yazi(a.kim, W / 2, H - 175, 34, '#ffd34a', 'center', 0, 800);
+    yazi(a.metin, W / 2, H - (a.kim ? 110 : 150), 54, '#ffffff', 'center', 0, 700); X.restore(); }
   skorTabelasi(t, c.final ? 1 : ss((t - 0.8) / 0.5));
   if (t > T.sure - 0.8) { X.fillStyle = `rgba(0,0,0,${ss((t - (T.sure - 0.8)) / 0.8)})`; X.fillRect(0, 0, W, H); }
 };
