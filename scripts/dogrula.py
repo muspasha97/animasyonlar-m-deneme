@@ -190,6 +190,8 @@ for i, e in enumerate(EV):
     if tp in EV_YATAK and not (sayi(e.get('d')) or 0) > 0:
         H('E11', 'C15.4', f'EV[{i}] {tp} için süre (d) gerekli.')
 SESSIZ = str((fm.get('ses_stili') or '')).lower().startswith('sessiz')
+if meta.get('MUSIC'):
+    W('E12', 'Y11', 'Müzik yasak (kullanıcı kararı): `window.MUSIC` boş dizi olmalı. Notaları kaldır.')
 if meta and not EV and not SESSIZ:
     W('E11', 'S9.1', 'EV boş: filmde efekt ve ambiyans sesi olmayacak.')
 if EV and senaryo and re.search(r'\b(araba|otomobil|kamyon|otobüs|taksi|minibüs|motosiklet)', senaryo, flags=re.I) \
