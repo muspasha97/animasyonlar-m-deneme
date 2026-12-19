@@ -29,6 +29,12 @@ def liste():
         return [m['name'].split('/')[-1] for m in json.loads(y.read().decode()).get('models', []) if 'generateContent' in m.get('supportedGenerationMethods', [])]
 
 
+def duz(model):
+    kod, j = post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                  {'contents': [{'role': 'user', 'parts': [{'text': 'Merhaba de.'}]}]}, {'x-goog-api-key': ANAHTAR})
+    print(f'  {model} (aramasız): HTTP {kod} {str((j.get("error") or {}).get("message", ""))[:120]}')
+
+
 def ara(model):
     kod, j = post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                   {'contents': [{'role': 'user', 'parts': [{'text': SORU}]}], 'tools': [{'google_search': {}}]},
@@ -43,11 +49,13 @@ def ara(model):
 
 
 print('modeller:', [m for m in liste() if m.startswith('gemini')][:30])
-for m in ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen']:
+for m in ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']:
+    duz(m)
     ara(m)
 try:
     import subprocess
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'ddgs'], check=True)
+    r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'ddgs'], capture_output=True, text=True)
+    print('pip:', r.returncode, r.stderr[-200:])
     from ddgs import DDGS
     s = DDGS().text('Beşiktaş Leverkusen', max_results=3)
     print('DuckDuckGo:', [x.get('title', '')[:60] for x in s])
