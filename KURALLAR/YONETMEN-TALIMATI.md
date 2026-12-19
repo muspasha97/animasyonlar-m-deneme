@@ -91,3 +91,6 @@ Görseldeki ışık saatini, renk paletini, doygunluğu, kontrastı ve mekânı 
 ## Y10. Ses görüntüye uyar (KOD-KURALLARI §15.9)
 - Ana öznenin sesini mutlaka ver (araba → `ses.ev` içinde `amb:motor` + `amb:yol`, süre boyunca). Karede görünmeyen su/deniz/yağmur/kuş sesi koyma; istenmeyen nehir ya da deniz ekleme.
 
+## Y11. Filmler sessizdir (kullanıcı kararı, 2026-12-19)
+- Kullanıcı ses istemiyor: `senaryo.md` front matter'ına `ses_stili: sessiz` yaz, `window.EV`, `window.MUSIC`, `window.VO` boş dizi olsun. Ses ekleme, "ses planı" tablosuna "yok" yaz. Konuşma gerekiyorsa altyazı ile göster. Kullanıcı sesi açıkça isterse bu kural kalkar.
+

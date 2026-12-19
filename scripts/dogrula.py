@@ -189,7 +189,8 @@ for i, e in enumerate(EV):
         H('E11', 'C15.1', f'EV[{i}] zaman geçersiz: {e.get("t")}.')
     if tp in EV_YATAK and not (sayi(e.get('d')) or 0) > 0:
         H('E11', 'C15.4', f'EV[{i}] {tp} için süre (d) gerekli.')
-if meta and not EV:
+SESSIZ = str((fm.get('ses_stili') or '')).lower().startswith('sessiz')
+if meta and not EV and not SESSIZ:
     W('E11', 'S9.1', 'EV boş: filmde efekt ve ambiyans sesi olmayacak.')
 if EV and senaryo and re.search(r'\b(araba|otomobil|kamyon|otobüs|taksi|minibüs|motosiklet)', senaryo, flags=re.I) \
         and not any(e.get('type') in ('amb:motor', 'gecis') for e in EV):

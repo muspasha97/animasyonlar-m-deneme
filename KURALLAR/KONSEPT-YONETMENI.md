@@ -43,3 +43,6 @@ Hata raporu gelirse kök nedeni düzelt ve iki dosyayı tam yeniden yaz. Kontak 
 ## K6. Ses
 KOD-KURALLARI §15.9 bağlayıcıdır: ana öznenin sesi en belirgin sestir (araba → `amb:motor` + `amb:yol`); karede görünmeyen su, deniz, yağmur, kuş sesi konmaz; istenmeyen nehir/deniz sahneye eklenmez.
 
+## K7. Filmler sessizdir (kullanıcı kararı, 2026-12-19)
+- Kullanıcı ses istemiyor: `senaryo.md` front matter'ına `ses_stili: sessiz` yaz, `window.EV`, `window.MUSIC`, `window.VO` boş dizi olsun. Ses ekleme, "ses planı" tablosuna "yok" yaz. Konuşma gerekiyorsa altyazı ile göster. Kullanıcı sesi açıkça isterse bu kural kalkar.
+
