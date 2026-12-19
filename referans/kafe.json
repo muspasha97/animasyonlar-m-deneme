@@ -19,13 +19,14 @@
    "istem": "The same cafe from the same camera angle with the same blonde woman in black and the same dark-haired man in a white shirt at the window table still talking and the same six customers, but now three new customers are walking in through the glass door on the right: a woman in a red coat, a man in a grey coat and an older man with a flat cap, the door half open"
   },
   "kafe3": {
-   "tohum": 13,
+   "model": "flux-2-klein-9b",
+   "tohum": 33,
    "ref": [
     "@kafe1"
    ],
-   "istem": "Illustrated medium two-shot of the same young blonde woman in a black outfit and the same young dark-haired man in a white shirt at the same window table, both holding tulip-shaped Turkish tea glasses with rising steam, warm intimate conversation, she is smiling, blurred red and black cafe behind them",
    "gen": 1344,
-   "yuk": 768
+   "yuk": 768,
+   "istem": "Illustrated medium two-shot at the same window table of the same cafe: on the left ONE young blonde woman in a black outfit, on the right ONE young dark-haired bearded man in a white shirt, exactly two people at this table, a man and a woman, both holding tulip-shaped Turkish tea glasses with rising steam, warm conversation, she smiles, blurred red and black cafe behind them"
   },
   "kafe4": {
    "tohum": 14,
